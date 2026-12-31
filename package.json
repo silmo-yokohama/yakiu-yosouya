@@ -10,11 +10,13 @@
     "build": "astro build",
     "lint": "eslint --max-warnings 0",
     "typecheck": "astro check",
-    "format": "prettier --write . && uv run --directory batch --locked ruff format",
+    "format": "prettier --write . && npm run --silent batch -- ruff format",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "check:public": "node scripts/check-public.ts",
     "check:docs": "check-docs",
-    "check:batch": "uv lock --directory batch --check && uv run --directory batch --locked ruff format --check && uv run --directory batch --locked ruff check && uv run --directory batch --locked mypy && uv run --directory batch --locked pytest",
+    "batch": "uv run --directory batch --locked",
+    "check:batch": "uv lock --directory batch --check && npm run --silent batch -- ruff format --check && npm run --silent batch -- ruff check && npm run --silent batch -- mypy && npm run --silent batch -- pytest",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run check:batch && npm run check:docs && npm run build"
   },
   "dependencies": {

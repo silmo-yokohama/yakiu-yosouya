@@ -4,6 +4,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).parent.parent
 
 # 使ってよい層。ここにない層は、フォルダを足すときに docs/design/architecture.md と一緒に足す
@@ -116,8 +118,28 @@ def test_計算の層から計算の標準の部品は使える() -> None:
     assert problems("domain", "import math\nfrom datetime import date\nx = date(2027, 3, 26)") == []
 
 
-def test_取り込みとデータベースの層は互いに使えない() -> None:
-    assert problems("sources", "import yakiu.store.games") == ["sources から store は使わない"]
+@pytest.mark.parametrize(
+    ("layer", "target"),
+    [(a, b) for a in ALLOWED for b in ALLOWED if a != b and b not in ALLOWED[a]],
+)
+def test_決めていない向きはどれも止まる(layer: str, target: str) -> None:
+    assert problems(layer, f"import yakiu.{target}.x") == [f"{layer} から {target} は使わない"]
+
+
+@pytest.mark.parametrize(
+    ("layer", "target"), [(a, b) for a in ALLOWED for b in ALLOWED if a == b or b in ALLOWED[a]]
+)
+def test_決めた向きはどれも通る(layer: str, target: str) -> None:
+    assert problems(layer, f"import yakiu.{target}.x") == []
+
+
+@pytest.mark.parametrize("name", sorted(IMPURE_CALLS))
+def test_計算の層から外に触れる呼び方はどれも止まる(name: str) -> None:
+    assert problems("domain", f"{name}()") == [f"domain で {name}() は呼ばない"]
+
+
+def test_空のファイルは通る() -> None:
+    assert problems("domain", "") == []
 
 
 def test_入口の層はどの層も使える() -> None:

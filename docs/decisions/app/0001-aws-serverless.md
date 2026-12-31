@@ -27,4 +27,4 @@ EventBridge Scheduler、Lambda、Aurora DSQL、S3、CloudFront の無料プラ�
 
 ## 結果
 
-使わない間の費用がほとんどかからず、30分の処理も動かせる。その代わり、サービスの数が多く、お金を止める仕掛けを自分で作って確かめる必要がある。
+使わない間の費用がほとんどかからず、30分の処理も動かせる。Lambda の1回の上限は、2026-11-19 に15分から30分へ延びた（[AWS の発表](https://aws.amazon.com/blogs/compute/announcing-30-minute-timeout-for-on-demand-aws-lambda-event-functions/)、[設定の文書](https://docs.aws.amazon.com/lambda/latest/dg/configuration-timeout.html)）。その代わり、サービスの数が多く、お金を止める仕掛けを自分で作って確かめる必要がある。

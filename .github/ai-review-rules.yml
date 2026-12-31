@@ -41,6 +41,8 @@ approval:
       - tests/public-files.ts
       - tests/public-files.test.ts
       - tests/dev-guideline-version.test.ts
+      - tests/ai-review-rules.test.ts
+      - scripts/
       - batch/tests/test_layers.py
     # Dependabot の Actions の版上げは OK が要らないので当てない。AI レビューの呼び出し先は、上の項目で当てる
     except-dependabot: true
@@ -65,6 +67,7 @@ reviewers:
   # 汎用はいつも回すので書かない。書いた担当は、どれかのパターンに当たるファイルが変わったら回す
   security:
     - src/
+    - scripts/
     - public/
     - batch/
     - infra/
@@ -83,7 +86,13 @@ reviewers:
     - "src/**/*.ts"
     - "src/**/*.vue"
     - "batch/**/*.py"
+    - "scripts/**/*.ts"
     - tests/
     - .githooks/
+  # 値は「- 」の並びで書く。[ ] を次の行へ折り返すと、AI レビューがこの一覧を読めない
   refactoring:
-    ["src/**/*.ts", "src/**/*.astro", "src/**/*.vue", "batch/**/*.py"]
+    - "src/**/*.ts"
+    - "src/**/*.astro"
+    - "src/**/*.vue"
+    - "batch/**/*.py"
+    - "scripts/**/*.ts"

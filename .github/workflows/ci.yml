@@ -42,6 +42,13 @@ jobs:
       # 検査の並びは package.json の check が正本。ここに 1 つずつ書き写さない（QA-03）
       - name: 検査
         run: npm run check
+      # 途中のコミットで入れて消したものも、PR の履歴に残って読まれるので、全部のコミットを見る
+      - name: 入れないもの
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npm run --silent check:public -- --range "${BASE_SHA}..${HEAD_SHA}"
       # PR で変えた文書だけを見る（DOC-23）
       - name: 文章
         if: github.event_name == 'pull_request'

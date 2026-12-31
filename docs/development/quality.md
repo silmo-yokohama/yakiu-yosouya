@@ -4,27 +4,30 @@
 
 ## 自動の検査
 
-| 検査           | コマンド                                        | 確かめること                                                                                |
-| -------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| フォーマット   | `npm run format:check`                          | Astro の側と文書の書式。直すのは `npm run format`                                           |
-| Lint           | `npm run lint`                                  | TypeScript と Astro の書き方。`any` と、HTML の差し込みを止める                             |
-| 型             | `npm run typecheck`                             | Astro の側の型。設定は [tsconfig.json](../../tsconfig.json)                                 |
-| 単体テスト     | `npm run test`                                  | Astro の側の決まり。公開リポジトリに入れないものが混ざっていないかも見る                    |
-| Python の側    | `npm run check:batch`                           | 書式と Lint（Ruff）、型（mypy）、単体テスト（pytest）、部品の版の一覧が古くないか、層の向き |
-| 文書のつながり | `npm run check:docs`                            | リンク、ID、`仕様:` と `設計:` の行                                                         |
-| 組み立て       | `npm run build`                                 | ページを組み立てられるか                                                                    |
-| PR の題と版    | （CI だけ）                                     | 題の形（[版とリリースノート](workflow.md#版とリリースノート)）                              |
-| 秘密の鍵       | （CI だけ）                                     | 鍵やトークンの混入                                                                          |
-| 危ない書き方   | GitHub の CodeQL（既定の設定）と、Ruff の `S`   | 共通の QA-15                                                                                |
-| 文章           | `npx --no-install lint-text --base origin/main` | 変えた文書の読みやすさ                                                                      |
+| 検査           | コマンド                                            | 確かめること                                                                                |
+| -------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| フォーマット   | `npm run format:check`                              | Astro の側と文書の書式。直すのは `npm run format`                                           |
+| Lint           | `npm run lint`                                      | TypeScript と Astro の書き方。`any` と、HTML の差し込みを止める                             |
+| 型             | `npm run typecheck`                                 | Astro の側の型。設定は [tsconfig.json](../../tsconfig.json)                                 |
+| 単体テスト     | `npm run test`                                      | Astro の側の決まり。公開リポジトリに入れないものが混ざっていないかも見る                    |
+| Python の側    | `npm run check:batch`                               | 書式と Lint（Ruff）、型（mypy）、単体テスト（pytest）、部品の版の一覧が古くないか、層の向き |
+| 文書のつながり | `npm run check:docs`                                | リンク、ID、`仕様:` と `設計:` の行                                                         |
+| 組み立て       | `npm run build`                                     | ページを組み立てられるか                                                                    |
+| PR の題と版    | （CI だけ）                                         | 題の形（[版とリリースノート](workflow.md#版とリリースノート)）                              |
+| 秘密の鍵       | （CI だけ）                                         | 鍵やトークンの混入                                                                          |
+| 危ない書き方   | GitHub の CodeQL（既定の設定）と、Ruff の `S`       | 共通の QA-15                                                                                |
+| 入れないもの   | `npm run check:public -- --range origin/main..HEAD` | 途中のコミットにも、公開リポジトリに入れないものが混ざっていないか                          |
+| 文章           | `npx --no-install lint-text --base origin/main`     | 変えた文書の読みやすさ                                                                      |
 
-手元では `npm run check` で回せる。CI だけのもの、危ない書き方、文章のほかを、上から順に回す。
+手元では `npm run check` で回せる。回す順番は [package.json](../../package.json) の `check` が正本。「CI だけ」のもの、危ない書き方、文章は含まない。
 
-公開リポジトリに入れないものの検査（[public-files.ts](../../tests/public-files.ts)）は、ファイルの名前と、よくある形だけを見る。NPB公式の数字を書き写した文書までは見分けられないので、書く人が [守る約束](../specs/overview.md#ovw-promises-守る約束) を確かめる。
+公開リポジトリに入れないものの検査（[public-files.ts](../../tests/public-files.ts)）は、コミットの前に変えたファイルを、CI で PR の全部のコミットと最後の形を見る。見るのは、ファイルの名前とよくある形だけ。NPB公式の数字を書き写した文書までは見分けられないので、書く人が [守る約束](../specs/overview.md#ovw-promises-守る約束) を確かめる。
+
+CodeQL は、まだ有効にしていない。GitHub の設定の画面か、SilMo さんの権限でしか入れられないため、T3 の前の PC の作業で入れる（[用意するもの](../roadmap.md#用意するもの)）。入れたら、次の PR に CodeQL の結果が付くのを確かめて、この段落を消す。
 
 ## コミットの前の検査
 
-`.githooks/pre-commit` が、変えたファイルの書式と Lint、文書のつながり、文章を見る。`.githooks/pre-push` は、main へ直接 push するのを止める。有効にする手順は [AGENTS.md](../../AGENTS.md#作業の始めに) にある。
+`.githooks/pre-commit` が、変えたファイルの書式と Lint、入れないものの混入、文書のつながり、文章を見る。`.githooks/pre-push` は、main へ直接 push するのを止める。有効にする手順は [AGENTS.md](../../AGENTS.md#作業の始めに) にある。
 
 ## テスト
 

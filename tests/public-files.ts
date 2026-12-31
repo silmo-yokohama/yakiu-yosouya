@@ -3,17 +3,32 @@
 
 /** 絵、集めた記録、控えのファイル。絵は S3 に、記録はデータベースに置く */
 const BANNED_FILE =
-  /\.(png|jpe?g|gif|webp|avif|bmp|ico|pdf|csv|tsv|xlsx?|jsonl|ndjson|parquet|sqlite3?|db|dump|zip|gz)$/i;
+  /\.(png|jpe?g|gif|webp|avif|bmp|ico|tiff?|heic|psd|clip|ai|pdf|csv|tsv|xlsx?|jsonl|ndjson|parquet|sqlite3?|db|dump|zip|gz|tgz|tar|7z|rar)$/i;
 
 /** 取り込んだページの写しと、テストの見本を見分ける印。見本のページには、これを入れる */
 export const SAMPLE_MARK = "架空の見本";
 
-/** アカウント番号。AWS の住所（ARN）、コンテナの置き場、「account」と書いた行に入ったもの */
-const ACCOUNT =
-  /\barn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:\d{12}:|\b\d{12}\.dkr\.ecr\.|account[^\n]{0,40}?\b\d{12}\b/i;
+/** アカウント番号の並び。4桁ずつハイフンで区切った書き方も拾う */
+const DIGITS = String.raw`(?<!\d)\d{4}-?\d{4}-?\d{4}(?!\d)`;
+/**
+ * アカウント番号が入る所。AWS の住所（ARN）、コンテナの置き場、ログインの住所、
+ * 権限の JSON、「account」か「アカウント」と書いた行
+ */
+const ACCOUNT = new RegExp(
+  [
+    String.raw`\barn:aws[a-z-]*:[a-z0-9-]*:[a-z0-9-]*:${DIGITS}:`,
+    String.raw`${DIGITS}\.(dkr\.ecr|signin\.aws)\.`,
+    String.raw`"AWS"\s*:\s*\[?\s*"${DIGITS}"`,
+    String.raw`(account|アカウント)[^\n]{0,40}?${DIGITS}`,
+  ].join("|"),
+  "i",
+);
 
-/** 記録の形のファイルを置くフォルダ。ここの JSON は、見本だけを入れる */
-const DATA_JSON = /^batch\/.*\.json$/i;
+/** 記録が入りうるファイル。ここの JSON と YAML は、見本だけを入れる */
+const DATA_FILE = /^(batch|src|tests|public)\/.*\.(json|ya?ml)$/i;
+
+/** 文の中に埋め込んだ、写真やキャラの絵 */
+const EMBEDDED_IMAGE = /data:image\/(?!svg)[a-z.+-]+;base64,/i;
 
 const MAIL = /[\w.+-]+@([\w-]+\.)+[a-z]{2,}/gi;
 /** 宛先ではないもの。見本の住所、GitHub の決まった住所、lock に書かれる Git の住所 */
@@ -33,8 +48,9 @@ export function publicProblems(file: string, text: string): string[] {
   const problems: string[] = [];
   if (/\.html?$/i.test(file) && !text.includes(SAMPLE_MARK))
     problems.push(`ページの写しは入れない。見本なら「${SAMPLE_MARK}」と書く`);
-  if (DATA_JSON.test(file) && !text.includes(SAMPLE_MARK))
+  if (DATA_FILE.test(file) && !text.includes(SAMPLE_MARK))
     problems.push(`集めた記録は入れない。見本なら「${SAMPLE_MARK}」と書く`);
+  if (EMBEDDED_IMAGE.test(text)) problems.push("絵を埋め込まない");
   if (!LOCK.test(file) && ACCOUNT.test(text))
     problems.push("AWS のアカウント番号は入れない");
   if (

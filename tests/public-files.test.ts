@@ -29,6 +29,7 @@ describe("入れないものの見分け方", () => {
   // 検査に自分で引っかからないように、つなげて作る
   const account = ["123456", "789012"].join("");
   const mail = ["someone", "mail.test"].join("@");
+  const embedded = `<svg><image href="${["data:image/png", "base64,AAAA"].join(";")}"/></svg>`;
 
   test.each([
     ["キャラの絵", "public/fan.png", "", "絵、集めた記録"],
@@ -59,6 +60,43 @@ describe("入れないものの見分け方", () => {
       "アカウント番号",
     ],
     ["知らせの宛先", "infra/main.tf", `endpoint = "${mail}"`, "メールアドレス"],
+    ["絵の元のファイル", "public/fan.psd", "", "絵、集めた記録"],
+    ["固めた控え", "backup.tgz", "", "絵、集めた記録"],
+    ["絵を埋め込んだ SVG", "public/fan.svg", embedded, "絵を埋め込まない"],
+    ["画面の側の記録", "src/data/games.json", "[]", "集めた記録は"],
+    ["テストの側の記録", "tests/fixtures/games.YML", "", "集めた記録は"],
+    ["空のページの写し", "tests/page.htm", "", "ページの写し"],
+    ["大文字の拡張子の写し", "tests/page.HTML", "<p></p>", "ページの写し"],
+    [
+      "日本語で書いたアカウント番号",
+      "docs/operations/aws.md",
+      `アカウント番号: ${account}`,
+      "アカウント番号",
+    ],
+    [
+      "ハイフンで区切ったアカウント番号",
+      "docs/operations/aws.md",
+      `アカウントは ${account.replace(/(\d{4})(?=\d)/g, "$1-")}`,
+      "アカウント番号",
+    ],
+    [
+      "ログインの住所に入ったアカウント番号",
+      "README.md",
+      `https://${account}.signin.aws.amazon.com/console`,
+      "アカウント番号",
+    ],
+    [
+      "権限の JSON に入ったアカウント番号",
+      "infra/policy.json",
+      `{ "AWS": "${account}" }`,
+      "アカウント番号",
+    ],
+    [
+      "見本の住所に混ざった本物の宛先",
+      "README.md",
+      `alert@example.com と ${mail}`,
+      "メールアドレス",
+    ],
   ])("%sは止める", (_, file, text, reason) => {
     expect(publicProblems(file, text)).toEqual([
       expect.stringContaining(reason),
@@ -75,8 +113,23 @@ describe("入れないものの見分け方", () => {
     ["線で描いた絵（SVG）", "public/logo.svg", "<svg></svg>"],
     ["見本の住所", "infra/variables.tf", 'example = "alert@example.com"'],
     ["番号のない ARN", "infra/main.tf", "arn:aws:s3:::yakiu-prod-pages/*"],
+    ["空のファイル", "a.md", ""],
+    ["11桁の数字", "a.md", `アカウント ${account.slice(1)}`],
+    ["13桁の数字", "a.md", `アカウント ${account}0`],
+    ["アカウントと書いていない12桁", "a.md", account],
+    [
+      "GitHub の決まった住所",
+      "a.md",
+      ["1+silmo", "users.noreply.github.com"].join("@"),
+    ],
+    ["部品の名簿にある作者の住所", "package-lock.json", mail],
+    ["Python の名簿にある作者の住所", "batch/uv.lock", mail],
   ])("%sは通す", (_, file, text) => {
     expect(publicProblems(file, text)).toEqual([]);
+  });
+
+  test("名前の似たファイルは、部品の名簿として扱わない", () => {
+    expect(publicProblems("docs/package-lock.json.md", mail)).toHaveLength(1);
   });
 
   test("見つけた中身を、理由に書き写さない", () => {

@@ -3,6 +3,9 @@
 # 変えたファイルだけを軽く確かめる。全部の検査は CI が回す
 set -eu
 
+# 公開リポジトリに入れないものは、push したあとでは消せないので、先に見る
+npm run --silent check:public -- --staged
+
 staged() {
   git diff --cached --name-only --diff-filter=ACMR -z -- "$@"
 }
@@ -13,7 +16,7 @@ staged '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.astro' |
 staged_batch() {
   git diff --cached --name-only --diff-filter=ACMR --relative=batch/ -z -- 'batch/*.py'
 }
-staged_batch | xargs -0 -r uv run --directory batch --locked ruff format --check --
-staged_batch | xargs -0 -r uv run --directory batch --locked ruff check --
+staged_batch | xargs -0 -r npm run --silent batch -- ruff format --check --
+staged_batch | xargs -0 -r npm run --silent batch -- ruff check --
 npx --no-install check-docs
 npx --no-install lint-text --staged
