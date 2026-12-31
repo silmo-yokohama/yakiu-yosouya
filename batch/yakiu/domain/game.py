@@ -1,0 +1,249 @@
+# 設計: DAT-games, DAT-batting, DAT-plays, DAT-pitching, DAT-starters, DAT-moves
+"""試合の記録の形。取得元の書き方にも、データベースにもよらない。"""
+
+from dataclasses import dataclass, field
+from datetime import date
+from enum import StrEnum
+
+
+class Side(StrEnum):
+    """どちらのチームか。"""
+
+    VISITOR = "visitor"
+    HOME = "home"
+
+    @property
+    def other(self) -> "Side":
+        return Side.HOME if self is Side.VISITOR else Side.VISITOR
+
+
+class Competition(StrEnum):
+    """試合の種類。オールスターとオープン戦は取り込まない。"""
+
+    REGULAR = "regular"
+    INTERLEAGUE = "interleague"
+    CLIMAX = "climax"
+    JAPAN_SERIES = "japan_series"
+
+
+class Status(StrEnum):
+    """試合がどう終わったか。"""
+
+    SCHEDULED = "scheduled"
+    FINAL = "final"
+    CALLED = "called"
+    CANCELLED = "cancelled"
+    NO_GAME = "no_game"
+    SUSPENDED = "suspended"
+
+    @property
+    def has_result(self) -> bool:
+        """採点と集計に使える、成立した試合か。"""
+        return self in (Status.FINAL, Status.CALLED)
+
+    @property
+    def settled(self) -> bool:
+        """もう取りに行かなくてよいか。"""
+        return self not in (Status.SCHEDULED, Status.SUSPENDED)
+
+
+class Kind(StrEnum):
+    """打席の結果。"""
+
+    SINGLE = "single"
+    DOUBLE = "double"
+    TRIPLE = "triple"
+    HOME_RUN = "home_run"
+    GROUND_OUT = "ground_out"
+    FLY_OUT = "fly_out"
+    LINE_OUT = "line_out"
+    DOUBLE_PLAY = "double_play"
+    STRIKEOUT = "strikeout"
+    ERROR = "error"
+    FIELDERS_CHOICE = "fielders_choice"
+    SAC_BUNT = "sac_bunt"
+    SAC_BUNT_ERROR = "sac_bunt_error"
+    SAC_BUNT_CHOICE = "sac_bunt_choice"
+    SAC_FLY = "sac_fly"
+    WALK = "walk"
+    INTENTIONAL_WALK = "intentional_walk"
+    HIT_BY_PITCH = "hit_by_pitch"
+
+
+HITS = frozenset({Kind.SINGLE, Kind.DOUBLE, Kind.TRIPLE, Kind.HOME_RUN})
+WALKS = frozenset({Kind.WALK, Kind.INTENTIONAL_WALK})
+# 打数に数えない結果
+NOT_AT_BAT = WALKS | {
+    Kind.HIT_BY_PITCH,
+    Kind.SAC_BUNT,
+    Kind.SAC_BUNT_ERROR,
+    Kind.SAC_BUNT_CHOICE,
+    Kind.SAC_FLY,
+}
+
+
+class Decision(StrEnum):
+    """投手に付いた印。"""
+
+    NONE = ""
+    WIN = "win"
+    LOSS = "loss"
+    SAVE = "save"
+    HOLD = "hold"
+
+
+@dataclass(frozen=True, slots=True)
+class GameKey:
+    """1つの試合を指すもの。中止のあとの振替は、同じ回戦でも日付が違うので別の試合になる。"""
+
+    game_date: date
+    home: str
+    visitor: str
+    round_no: int
+
+    @property
+    def game_id(self) -> str:
+        return f"{self.game_date.isoformat()}-{self.home}-{self.visitor}-{self.round_no:02}"
+
+
+@dataclass(frozen=True, slots=True)
+class ScheduledGame:
+    """日程の1行。"""
+
+    key: GameKey
+    place: str
+    start_time: str
+    # 知らない書き方の状態は空。1試合のために、ほかの試合まで止めない
+    status: Status | None
+    # 途中の得点が入ることがあるので、終わったかどうかはここから決めない
+    home_runs: int | None = None
+    visitor_runs: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InningRuns:
+    """1つの回の得点。"""
+
+    side: Side
+    inning: int
+    runs: int
+
+
+@dataclass(frozen=True, slots=True)
+class BattingLine:
+    """打撃成績の1行。途中から出た選手も1行ずつ持つ。"""
+
+    side: Side
+    line_no: int
+    slot: int
+    player_id: str
+    name: str
+    # 取得元の書き方のまま。かっこの中が、先発したときの守備位置
+    positions: str
+    at_bats: int
+    runs: int
+    hits: int
+    rbi: int
+    steals: int
+
+    @property
+    def started(self) -> bool:
+        return self.positions.startswith("(")
+
+
+@dataclass(frozen=True, slots=True)
+class PlateAppearance:
+    """打席1つ。"""
+
+    side: Side
+    seq: int
+    inning: int
+    slot: int
+    batter_id: str
+    pitcher_id: str
+    kind: Kind
+    direction: str
+    rbi: int
+
+
+@dataclass(frozen=True, slots=True)
+class PitchingLine:
+    """投手成績の1行。並びは投げた順。"""
+
+    side: Side
+    line_no: int
+    player_id: str
+    name: str
+    decision: Decision
+    pitches: int
+    batters: int
+    outs: int
+    hits: int
+    home_runs: int
+    walks: int
+    hit_by_pitch: int
+    strikeouts: int
+    wild_pitches: int
+    balks: int
+    runs: int
+    earned_runs: int
+
+
+@dataclass(frozen=True, slots=True)
+class GameRecord:
+    """1試合ぶんの記録。成立しなかった試合は、選手の成績を持たない。"""
+
+    key: GameKey
+    competition: Competition
+    place: str
+    status: Status
+    # この日の夜に、記録が使えるようになった。続きをやった試合では、終わった日
+    ended_on: date | None = None
+    home_runs: int | None = None
+    visitor_runs: int | None = None
+    innings: tuple[InningRuns, ...] = ()
+    batting: tuple[BattingLine, ...] = ()
+    plays: tuple[PlateAppearance, ...] = ()
+    pitching: tuple[PitchingLine, ...] = ()
+
+    def runs_of(self, side: Side) -> int | None:
+        return self.home_runs if side is Side.HOME else self.visitor_runs
+
+
+class MoveKind(StrEnum):
+    """公示の種類。"""
+
+    REGISTERED = "registered"
+    REMOVED = "removed"
+
+
+@dataclass(frozen=True, slots=True)
+class RosterMove:
+    """出場選手の登録か抹消の1件。"""
+
+    move_date: date
+    team: str
+    kind: MoveKind
+    player_id: str
+    name: str
+    position: str
+
+
+@dataclass(frozen=True, slots=True)
+class Starter:
+    """1つの試合の、片方のチームの先発。"""
+
+    game_id: str
+    side: Side
+    name: str
+    # 予告先発のページに選手の番号がないときは空
+    player_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class DayPlan:
+    """その日の朝に分かっている、これからの試合。結果は入れない。"""
+
+    key: GameKey
+    place: str
+    starters: tuple[Starter, ...] = field(default=())
