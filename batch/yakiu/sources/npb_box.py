@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from datetime import date
 
 from yakiu.domain.game import (
+    OUTS_PER_INNING,
     BattingLine,
     Competition,
     Decision,
@@ -20,6 +21,7 @@ from yakiu.domain.game import (
 )
 from yakiu.domain.pairing import Cell, pair
 from yakiu.domain.teams import TEAMS
+from yakiu.sources.npb_paths import game_path
 from yakiu.sources.npb_result import read_result
 from yakiu.sources.page import Node, PageError, number, parse, player_id
 
@@ -37,14 +39,14 @@ MARKS = {
     "S": Decision.SAVE,
     "H": Decision.HOLD,
 }
-OUTS = {"": 0, "+": 0, ".1": 1, ".2": 2}
+# 投球回の端数と、アウトの数
+FRACTIONS = {"": 0, "+": 0, ".1": 1, ".2": 2}
 # 表の id の頭の字。上がビジター、下がホーム
 TABLES = {Side.VISITOR: "t", Side.HOME: "b"}
 
 
 def box_path(key: GameKey) -> str:
-    day = key.game_date
-    return f"/scores/{day.year}/{day:%m%d}/{key.home}-{key.visitor}-{key.round_no:02}/box.html"
+    return f"{game_path(key)}box.html"
 
 
 class NotFinishedError(ValueError):
@@ -177,10 +179,10 @@ def _batting(page: Node, side: Side) -> tuple[tuple[BattingLine, ...], list[Cell
 def _outs(cell: Node) -> int:
     inner = cell.one("tr").cells()
     fraction = inner[1].tight() if len(inner) == len(("回", "端数")) else "?"
-    if fraction not in OUTS:
+    if fraction not in FRACTIONS:
         message = "投球回の形が違う"
         raise PageError(message)
-    return number(inner[0].tight(), "投球回") * 3 + OUTS[fraction]
+    return number(inner[0].tight(), "投球回") * OUTS_PER_INNING + FRACTIONS[fraction]
 
 
 def _pitching(page: Node, side: Side) -> tuple[PitchingLine, ...]:

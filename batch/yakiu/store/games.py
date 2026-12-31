@@ -7,6 +7,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 
 from yakiu.domain.game import (
+    OPEN,
     BattingLine,
     Competition,
     Decision,
@@ -40,9 +41,9 @@ def save_schedule(database: Database, games: Iterable[ScheduledGame]) -> None:
             key = game.key
             cursor.execute(
                 "INSERT INTO games (game_id, season, game_date, home, visitor, round_no, place, "
-                "start_time, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'scheduled') "
+                "start_time, status) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 "ON CONFLICT (game_id) DO UPDATE SET place = excluded.place, "
-                "start_time = excluded.start_time WHERE games.status = 'scheduled'",
+                "start_time = excluded.start_time WHERE games.status = %s",
                 (
                     key.game_id,
                     key.game_date.year,
@@ -52,6 +53,8 @@ def save_schedule(database: Database, games: Iterable[ScheduledGame]) -> None:
                     key.round_no,
                     game.place,
                     game.start_time,
+                    Status.SCHEDULED.value,
+                    Status.SCHEDULED.value,
                 ),
             )
 
@@ -139,7 +142,10 @@ def _save_lines(cursor: Cursor, game: GameRecord) -> None:
 def mark_suspended(database: Database, key: GameKey) -> None:
     """始まった日のうちに終わらなかった試合に、続きありの印を付ける。"""
     with transaction(database) as cursor:
-        cursor.execute("UPDATE games SET status = 'suspended' WHERE game_id = %s", (key.game_id,))
+        cursor.execute(
+            "UPDATE games SET status = %s WHERE game_id = %s",
+            (Status.SUSPENDED.value, key.game_id),
+        )
 
 
 def last_day(database: Database, until: date) -> date | None:
@@ -154,13 +160,13 @@ def last_day(database: Database, until: date) -> date | None:
 
 
 def unsettled(database: Database, until: date) -> Mapping[GameKey, Status]:
-    """その日までの試合のうち、まだ結果を取り終えていないもの。"""
+    """その日までの試合のうち、まだ結果を取り終えていないもの。新しい日の試合から並べる。"""
     with transaction(database) as cursor:
         cursor.execute(
             "SELECT game_date, home, visitor, round_no, status FROM games "
-            "WHERE status IN ('scheduled', 'suspended') AND game_date <= %s "
-            "ORDER BY game_date, game_id",
-            (until,),
+            "WHERE status IN (%s, %s) AND game_date <= %s "
+            "ORDER BY game_date DESC, game_id",
+            (*(status.value for status in OPEN), until),
         )
         rows = cursor.fetchall()
     return {_key(row[:4]): Status(str(row[4])) for row in rows}
@@ -181,38 +187,38 @@ def games_on(database: Database, day: date) -> tuple[tuple[GameKey, str], ...]:
 def finished_between(database: Database, first: date, before: date) -> tuple[GameRecord, ...]:
     """first から before の前の日までに終わった試合の記録。before の日に終わった試合は入れない。
 
-    続きをやった試合は、始まった日ではなく終わった日で見る。始まった日で見ると、
+    終わった日を持つのは、成立した試合だけ。続きをやった試合は、始まった日ではなく終わった日で見る。始まった日で見ると、
     過去の日を動かし直したときに、まだ出ていない結果が混ざるため。
     """
     span = (first, before)
     with transaction(database) as cursor:
         cursor.execute(
             "SELECT game_date, home, visitor, round_no, place, status, competition, ended_on, "
-            "home_runs, visitor_runs FROM games WHERE status IN ('final', 'called') "
-            "AND ended_on >= %s AND ended_on < %s ORDER BY game_date, game_id",
+            "home_runs, visitor_runs FROM games WHERE "
+            "ended_on >= %s AND ended_on < %s ORDER BY game_date, game_id",
             span,
         )
         games = cursor.fetchall()
         cursor.execute(
             "SELECT t.game_id, t.side, t.inning, t.runs FROM inning_runs t "
-            "JOIN games g ON g.game_id = t.game_id WHERE g.status IN ('final', 'called') "
-            "AND g.ended_on >= %s AND g.ended_on < %s",
+            "JOIN games g ON g.game_id = t.game_id WHERE "
+            "g.ended_on >= %s AND g.ended_on < %s",
             span,
         )
         innings = _by_game(cursor.fetchall())
         cursor.execute(
             "SELECT t.game_id, t.side, t.line_no, t.slot, t.player_id, t.name, t.positions, "
             "t.at_bats, t.runs, t.hits, t.rbi, t.steals FROM batting_lines t "
-            "JOIN games g ON g.game_id = t.game_id WHERE g.status IN ('final', 'called') "
-            "AND g.ended_on >= %s AND g.ended_on < %s",
+            "JOIN games g ON g.game_id = t.game_id WHERE "
+            "g.ended_on >= %s AND g.ended_on < %s",
             span,
         )
         batting = _by_game(cursor.fetchall())
         cursor.execute(
             "SELECT t.game_id, t.side, t.seq, t.inning, t.slot, t.batter_id, t.pitcher_id, "
             "t.kind, t.direction, t.rbi FROM plate_appearances t "
-            "JOIN games g ON g.game_id = t.game_id WHERE g.status IN ('final', 'called') "
-            "AND g.ended_on >= %s AND g.ended_on < %s",
+            "JOIN games g ON g.game_id = t.game_id WHERE "
+            "g.ended_on >= %s AND g.ended_on < %s",
             span,
         )
         plays = _by_game(cursor.fetchall())
@@ -220,8 +226,8 @@ def finished_between(database: Database, first: date, before: date) -> tuple[Gam
             "SELECT t.game_id, t.side, t.line_no, t.player_id, t.name, t.decision, t.pitches, "
             "t.batters, t.outs, t.hits, t.home_runs, t.walks, t.hit_by_pitch, t.strikeouts, "
             "t.wild_pitches, t.balks, t.runs, t.earned_runs FROM pitching_lines t "
-            "JOIN games g ON g.game_id = t.game_id WHERE g.status IN ('final', 'called') "
-            "AND g.ended_on >= %s AND g.ended_on < %s",
+            "JOIN games g ON g.game_id = t.game_id WHERE "
+            "g.ended_on >= %s AND g.ended_on < %s",
             span,
         )
         pitching = _by_game(cursor.fetchall())

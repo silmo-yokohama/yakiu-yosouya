@@ -7,6 +7,7 @@ from datetime import date
 
 from yakiu.domain.game import MoveKind, RosterMove
 from yakiu.domain.teams import TEAMS
+from yakiu.sources.npb_paths import read_player_path
 from yakiu.sources.page import PageError, parse, player_id
 
 KINDS = {"出場選手登録": MoveKind.REGISTERED, "出場選手登録抹消": MoveKind.REMOVED}
@@ -26,7 +27,7 @@ def read_moves(html: str, day: date, *, teams: Mapping[str, str] = TEAMS) -> tup
         raise PageError(message)
     moves: list[RosterMove] = []
     boxes = page.find_all("div", class_="half_inner_wrap")
-    if not boxes and any("/bis/players/" in a.attrs.get("href", "") for a in page.find_all("a")):
+    if not boxes and any(read_player_path(a.attrs.get("href", "")) for a in page.find_all("a")):
         message = "公示の枠がないのに、選手が載っている"
         raise PageError(message)
     for box in boxes:

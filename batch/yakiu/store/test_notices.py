@@ -1,0 +1,32 @@
+# 仕様: PRC-materials, PRC-replay
+# 設計: DAT-starters, DAT-moves
+from dataclasses import replace
+from datetime import timedelta
+
+from tests.samples import DAY, MemoryDatabase
+from yakiu.domain.game import GameKey, MoveKind, RosterMove, ScheduledGame, Side, Starter, Status
+from yakiu.store.games import save_schedule
+from yakiu.store.notices import moves_between, save_moves, save_starters, starters_on
+
+KEY = GameKey(DAY, "kmm", "ymn", 4)
+NEXT = DAY + timedelta(days=1)
+
+
+def test_予告先発は取り直すと新しい方になる() -> None:
+    database = MemoryDatabase()
+    save_schedule(database, [ScheduledGame(KEY, "見本", "14:00", Status.SCHEDULED)])
+    first = Starter(KEY.game_id, Side.HOME, "見本 太郎")
+    save_starters(database, [first])
+    changed = replace(first, name="見本 次郎", player_id="2")
+    save_starters(database, [changed])
+    assert starters_on(database, DAY) == (changed,)
+    assert starters_on(database, NEXT) == ()
+
+
+def test_公示は2回入れても増えず最後の日を含まない() -> None:
+    database = MemoryDatabase()
+    move = RosterMove(DAY, "kmm", MoveKind.REMOVED, "1", "見本 太郎", "投手")
+    save_moves(database, [move])
+    save_moves(database, [move])
+    assert moves_between(database, DAY, NEXT) == (move,)
+    assert moves_between(database, DAY - timedelta(days=1), DAY) == ()

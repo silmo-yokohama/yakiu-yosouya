@@ -9,7 +9,7 @@ from typing import Protocol
 
 NPB_HOST = "npb.jp"
 TIMEOUT_SECONDS = 30
-# 相手のサーバーに続けて負担をかけないための間隔
+# 相手のサーバーに続けて負担をかけないための間隔（ARC-services）
 INTERVAL_SECONDS = 5.0
 OK = 200
 

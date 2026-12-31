@@ -7,12 +7,12 @@
 違っていたときに誤った先発を残さないよう、少しでも外れたら失敗する。
 """
 
-import re
 from collections.abc import Mapping, Sequence
 from datetime import date
 
 from yakiu.domain.game import ScheduledGame, Side, Starter
 from yakiu.domain.teams import TEAMS
+from yakiu.sources.npb_paths import read_game_path
 from yakiu.sources.page import Node, PageError, parse, player_id
 
 STARTERS_PATH = "/announcement/starter/"
@@ -40,8 +40,8 @@ def _game(unit: Node, pair: set[str], games: Sequence[ScheduledGame]) -> Schedul
     found = [game for game in games if {game.key.home, game.key.visitor} == pair]
     if len(found) > 1:
         # ダブルヘッダーは、試合の住所の回戦で見分ける
-        paths = " ".join(link.attrs.get("href", "") for link in unit.find_all("a"))
-        found = [game for game in found if re.search(rf"-0*{game.key.round_no}/", paths)]
+        keys = [read_game_path(link.attrs.get("href", "")) for link in unit.find_all("a")]
+        found = [game for game in found if game.key in keys]
     if len(found) != 1:
         message = "予告先発の試合を、日程の1試合に決められない"
         raise PageError(message)

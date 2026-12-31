@@ -1,6 +1,6 @@
 # 仕様: PRC-morning, PRC-results, PRC-stop, PRC-trouble
 # 設計: DAT-games, DAT-starters, DAT-moves, DAT-switches, ARC-guards
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -28,6 +28,7 @@ from yakiu.store.games import finished_between, games_on, unsettled
 from yakiu.store.notices import moves_between, starters_on
 from yakiu.store.switches import Source, set_enabled
 
+TOKYO = timezone(timedelta(hours=9))
 NEXT = DAY + timedelta(days=1)
 SCHEDULE = "/games/2031/schedule_05_detail.html"
 MOVES = "/announcement/roster/roster_0502.html"
@@ -41,9 +42,13 @@ COUNTS = (
 )
 
 
-def results(tools: Tools, today: date) -> Outcome:
+def at(day: date, hour: int = 23) -> datetime:
+    return datetime(day.year, day.month, day.day, hour, tzinfo=TOKYO)
+
+
+def results(tools: Tools, today: date, hour: int = 23) -> Outcome:
     outcome = Outcome()
-    take_results(tools, today, outcome)
+    take_results(tools, at(today, hour), outcome)
     return outcome
 
 
@@ -261,8 +266,57 @@ def test_夜遅くに終わり次の日に取った試合は始まった日の�
     site.pages[box()] = box_html(Team([ONE_RUN]), Team([QUIET]), status="9回裏")
     results(site.tools, DAY)
     site.pages[box()] = final
-    results(site.tools, NEXT)
+    results(site.tools, NEXT, hour=11)
     assert len(finished_between(site.database, DAY, NEXT)) == 1
+
+
+def test_次の日の昼より後に初めて取った試合は次の日の記録になる() -> None:
+    # 始まった日に「続きあり」と分からなくても、次の日の朝の材料に混ぜない
+    site = finished()
+    after = site.pages[SCHEDULE]
+    site.pages[SCHEDULE] = schedule_html(schedule_row(DAY, 4))
+    results(site.tools, DAY)
+    site.pages[SCHEDULE] = after
+    results(site.tools, NEXT, hour=18)
+    assert finished_between(site.database, DAY, NEXT) == ()
+    assert len(finished_between(site.database, NEXT, NEXT + timedelta(days=1))) == 1
+
+
+def test_残せない試合は14日までしか取り直さない() -> None:
+    site = finished()
+    site.pages[SCHEDULE] = schedule_html(
+        schedule_row(DAY, 4, (1, 0)),
+        *[empty_row(DAY + timedelta(days=n)) for n in range(1, 20)],
+    )
+    site.pages[box()] = home_win().replace("右中２①", "右中２")
+    results(site.tools, DAY)
+    last = results(site.tools, DAY + timedelta(days=14))
+    assert (list(last.rejected), last.given_up) == (["2031-05-03-kmm-ymn-04"], [])
+    site.kept.clear()
+    after = results(site.tools, DAY + timedelta(days=15))
+    assert (after.rejected, after.given_up) == ({}, ["2031-05-03-kmm-ymn-04"])
+    assert list(site.kept) == [SCHEDULE]
+
+
+def test_新しい日の試合から先に取る() -> None:
+    site = finished()
+    site.pages[box()] = home_win().replace("右中２①", "右中２")
+    site.pages[SCHEDULE] = schedule_html(
+        schedule_row(DAY, 4, (1, 0)), schedule_row(NEXT, 5, (1, 0))
+    )
+    results(site.tools, DAY)
+    site.pages["/scores/2031/0504/kmm-ymn-05/box.html"] = home_win(NEXT, 5)
+    site.kept.clear()
+    results(site.tools, NEXT)
+    assert list(site.kept) == [SCHEDULE, "/scores/2031/0504/kmm-ymn-05/box.html", box()]
+
+
+def test_日程から消えた試合は理由を返す() -> None:
+    site = finished()
+    site.pages[SCHEDULE] = schedule_html(schedule_row(DAY, 4))
+    results(site.tools, DAY)
+    site.pages[SCHEDULE] = schedule_html(schedule_row(DAY, 5))
+    assert results(site.tools, DAY).rejected == {"2031-05-03-kmm-ymn-04": ("日程から試合が消えた",)}
 
 
 def test_日程の状態を知らない試合があっても次の日の試合を取る() -> None:
@@ -298,7 +352,7 @@ def test_途中で止まってもそこまでに残した試合が分かる() ->
     site.pages[box(5)] = home_win(round_no=5).replace("打点", "打点数")
     outcome = Outcome()
     with pytest.raises(PageError):
-        take_results(site.tools, DAY, outcome)
+        take_results(site.tools, at(DAY), outcome)
     assert outcome.saved == ["2031-05-03-kmm-ymn-04"]
 
 

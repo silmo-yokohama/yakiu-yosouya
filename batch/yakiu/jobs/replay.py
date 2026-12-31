@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from yakiu.domain.checks import problems
-from yakiu.domain.game import DayPlan, GameRecord, RosterMove, Side, Starter
+from yakiu.domain.game import DayPlan, GameRecord, RosterMove
 from yakiu.store.database import Database
 from yakiu.store.games import finished_between, games_on
 from yakiu.store.notices import moves_between, starters_on
@@ -54,7 +54,7 @@ def replay(database: Database, day: date, *, since: date) -> Replay:
     """朝の材料と、その日の結果を分けて返す。"""
     results = finished_between(database, day, day + timedelta(days=1))
     morning = morning_of(database, day, since=since)
-    actual = {game.key.game_id: _actual_starters(game) for game in results}
+    actual = {game.key.game_id: game.starters() for game in results}
     plans = tuple(
         # 昨季の予告先発は残っていないので、実際に先発した投手を予告の代わりにする
         plan if plan.starters else DayPlan(plan.key, plan.place, actual.get(plan.key.game_id, ()))
@@ -65,13 +65,4 @@ def replay(database: Database, day: date, *, since: date) -> Replay:
         morning=Morning(day, plans, morning.past, morning.moves),
         results=results,
         problems={game_id: reasons for game_id, reasons in found.items() if reasons},
-    )
-
-
-def _actual_starters(game: GameRecord) -> tuple[Starter, ...]:
-    return tuple(
-        Starter(game.key.game_id, side, line.name, line.player_id)
-        for side in Side
-        for line in game.pitching
-        if line.side is side and line.line_no == 1
     )

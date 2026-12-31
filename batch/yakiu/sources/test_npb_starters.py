@@ -30,6 +30,16 @@ def test_まだ出ていない先発は入れない(name: str) -> None:
     assert [x.side for x in found] == [Side.HOME]
 
 
+def test_選手の番号があれば読む() -> None:
+    unit = starter_unit("甲", "乙", player="/bis/players/7.html")
+    assert [x.player_id for x in read(starters_html(DAY, unit))] == ["7", None]
+
+
+def test_選手のリンクの形が違えば失敗する() -> None:
+    with pytest.raises(PageError):
+        read(starters_html(DAY, starter_unit("甲", "乙", player="/players/7")))
+
+
 def test_ダブルヘッダーは回戦で見分ける() -> None:
     html = starters_html(DAY, starter_unit("甲", "乙", 5), starter_unit("丙", "丁", 4))
     assert [(x.game_id[-2:], x.name) for x in read(html, GAMES)] == [

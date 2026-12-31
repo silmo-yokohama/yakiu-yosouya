@@ -73,6 +73,23 @@ def test_サヨナラの試合を読む() -> None:
     assert [x.runs for x in game.innings if x.side is Side.HOME][-1] == 1
 
 
+def test_ノーアウトのサヨナラの試合を読む() -> None:
+    game = read(
+        box_html(
+            Team([QUIET] * 9, won("●")),
+            Team([*[QUIET] * 8, (("右越本①",), 1)], won("○")),
+        )
+    )
+    outs = [x.outs for x in game.pitching if x.side is Side.VISITOR]
+    assert (outs, game.home_runs) == ([24], 1)
+
+
+def test_延長で勝ち負けの付いた試合を読む() -> None:
+    game = read(box_html(Team([*[QUIET] * 9, ONE_RUN], won("○")), Team([QUIET] * 10, won("●"))))
+    assert (game.status, game.visitor_runs, game.home_runs) == (Status.FINAL, 1, 0)
+    assert max(x.inning for x in game.innings) == 10
+
+
 def test_打者が一巡した回を読む() -> None:
     big = (("中前安",) * 10 + ("三　振",) * 3, 5)
     game = read(box_html(Team([big, *[QUIET] * 8], won("○")), Team([QUIET] * 9, won("●"))))

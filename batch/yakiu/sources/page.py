@@ -6,6 +6,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
+from yakiu.sources.npb_paths import read_player_path
+
 # 閉じる印のない要素
 VOID = frozenset({"area", "base", "br", "col", "hr", "img", "input", "link", "meta", "source"})
 
@@ -113,12 +115,8 @@ def number(text: str, what: str) -> int:
 def player_id(node: Node) -> str:
     """選手のリンクから番号を取る。"""
     links = node.find_all("a")
-    found = (
-        re.fullmatch(r"/bis/players/([0-9]+)\.html", links[0].attrs.get("href", ""))
-        if (len(links) == 1)
-        else None
-    )
+    found = read_player_path(links[0].attrs.get("href", "")) if len(links) == 1 else None
     if not found:
         message = "選手のリンクの形が違う"
         raise PageError(message)
-    return found[1]
+    return found

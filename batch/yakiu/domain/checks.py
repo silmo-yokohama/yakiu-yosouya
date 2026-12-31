@@ -7,6 +7,7 @@ from collections.abc import Iterator
 from yakiu.domain.game import (
     HITS,
     NOT_AT_BAT,
+    OUTS_PER_INNING,
     WALKS,
     Decision,
     GameRecord,
@@ -16,9 +17,6 @@ from yakiu.domain.game import (
     Status,
 )
 from yakiu.domain.pairing import SLOTS
-
-# 1つの回のアウトの数
-OUTS = 3
 
 
 def _differ(what: str, left: object, right: object) -> Iterator[str]:
@@ -51,7 +49,7 @@ def _pitching(game: GameRecord, side: Side) -> Iterator[str]:
     attacked = sum(x.side is side.other for x in game.innings)
     outs = sum(x.outs for x in lines)
     # サヨナラとコールドでは、最後の回が3つのアウトの前に終わる
-    if not OUTS * (attacked - 1) <= outs <= OUTS * attacked:
+    if not OUTS_PER_INNING * (attacked - 1) <= outs <= OUTS_PER_INNING * attacked:
         yield f"{side}: 投球回の合計が、相手の攻撃した回の数と合わない"
     if any(x.earned_runs > x.runs for x in lines):
         yield f"{side}: 自責点が失点より多い"
@@ -83,8 +81,8 @@ def _decisions(game: GameRecord) -> Iterator[str]:
 def problems(game: GameRecord) -> tuple[str, ...]:
     """1試合の中で合わない所。成立しなかった試合は、選手の成績がないことだけを見る。"""
     if not game.status.has_result:
-        extra = game.innings or game.batting or game.plays or game.pitching
-        return ("成立していない試合に、成績が付いている",) if extra else ()
+        extra = game.innings or game.batting or game.plays or game.pitching or game.ended_on
+        return ("成立していない試合に、成績か終わった日が付いている",) if extra else ()
     found: list[str] = []
     if game.home_runs is None or game.visitor_runs is None or game.ended_on is None:
         found.append("終わった試合に、得点か終わった日がない")

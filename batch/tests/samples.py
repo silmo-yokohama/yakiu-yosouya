@@ -60,6 +60,12 @@ def _no_at_bat(text: str) -> bool:
     return any(word in text for word in ("球", "敬遠", "犠"))
 
 
+def _outs(text: str) -> int:
+    if "併打" in text:
+        return 2
+    return int(not _is_hit(text) and not any(word in text for word in ("球", "敬遠", "失", "野")))
+
+
 def _bat(team: Team, base: int) -> str:
     """打撃成績の表。"""
     heads: list[str] = []
@@ -100,7 +106,7 @@ def _bat(team: Team, base: int) -> str:
     return f"<thead><tr>{_cells(titles, 'th')}</tr></thead><tbody>{''.join(rows)}</tbody>"
 
 
-def _pitch(team: Team, base: int, faced: Sequence[str], runs: int, innings: int) -> str:
+def _pitch(team: Team, base: int, faced: Sequence[str], runs: int) -> str:
     rows = []
     start = 0
     for index, pitcher in enumerate(team.pitchers):
@@ -117,8 +123,7 @@ def _pitch(team: Team, base: int, faced: Sequence[str], runs: int, innings: int)
             sum("振" in x for x in mine),
             *(0, 0, lost, lost),
         ]
-        # あとから出た投手は3分の1回ずつ、残りは最初の投手が投げきる
-        outs = 1 if index else innings * 3 - len(team.pitchers) + 1
+        outs = sum(_outs(x) for x in mine)
         part = ["&nbsp;", ".1", ".2"][outs % 3]
         length = f"<table><tbody><tr><th>{outs // 3}</th><td>{part}</td></tr></tbody></table>"
         rows.append(
@@ -170,9 +175,9 @@ def box_html(
 <tbody>{_line(VISITOR, [runs for _, runs in visitor.attack], columns, _total(visitor))}
 {_line(HOME, _home_runs(visitor, home), columns, _total(home))}</tbody></table>
 <table id="tablefix_t_b">{_bat(visitor, 100)}</table>
-<table id="tablefix_t_p">{_pitch(visitor, 300, faced[1], _total(home), len(home.attack))}</table>
+<table id="tablefix_t_p">{_pitch(visitor, 300, faced[1], _total(home))}</table>
 <table id="tablefix_b_b">{_bat(home, 200)}</table>
-<table id="tablefix_b_p">{_pitch(home, 400, faced[0], _total(visitor), len(visitor.attack))}</table>
+<table id="tablefix_b_p">{_pitch(home, 400, faced[0], _total(visitor))}</table>
 </body></html>"""
 
 
@@ -224,10 +229,12 @@ def starters_html(day: date, *units: str) -> str:
 <h4>{day.month}月{day.day}日の予告先発投手</h4>{body}</div>"""
 
 
-def starter_unit(home: str, visitor: str, round_no: int = 4) -> str:
+def starter_unit(home: str, visitor: str, round_no: int = 4, player: str = "") -> str:
+    """player を渡すと、ホームの先発に選手のページへのリンクが付く。"""
+    profile = f'<a href="{player}">成績</a>' if player else ""
     link = f"/scores/2031/0503/kmm-ymn-{round_no:02}/"
     return f"""<div class="unit"><a class="link_box" href="{link}"></a>
-<div class="team_left"><img alt="{HOME}"><span>{home}</span></div>
+<div class="team_left"><img alt="{HOME}"><span>{home}</span>{profile}</div>
 <div class="team_right"><img alt="{VISITOR}"><span>{visitor}</span></div>
 <div class="info">見本</div></div>"""
 

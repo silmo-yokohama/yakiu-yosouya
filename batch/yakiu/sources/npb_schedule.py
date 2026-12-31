@@ -8,6 +8,7 @@ from datetime import date
 
 from yakiu.domain.game import GameKey, ScheduledGame, Status
 from yakiu.domain.teams import TEAMS
+from yakiu.sources.npb_paths import read_game_path
 from yakiu.sources.page import Node, PageError, number, parse
 
 COLUMNS = ["月日", "対戦カード", "球場・開始時間", "備考", "予告先発／責任投手"]
@@ -20,24 +21,21 @@ def schedule_path(day: date) -> str:
     return f"/games/{day.year}/schedule_{day.month:02}_detail.html"
 
 
+def _keys(row: Node) -> list[GameKey]:
+    keys = [read_game_path(link.attrs.get("href", "")) for link in row.find_all("a")]
+    return [key for key in keys if key]
+
+
 def _row(row: Node, day: date, teams: Mapping[str, str]) -> ScheduledGame | None:
-    links = [
-        link
-        for link in row.find_all("a")
-        if link.attrs.get("href", "").startswith(f"/scores/{day.year}/{day:%m%d}/")
-    ]
-    found = (
-        re.fullmatch(r"/scores/\d{4}/\d{4}/([a-z]+)-([a-z]+)-(\d+)/", links[0].attrs["href"])
-        if len(links) == 1
-        else None
-    )
-    if not found:
+    keys = [key for key in _keys(row) if key.game_date == day]
+    if len(keys) != 1:
         # 試合の番号は住所から作る。住所のない試合は、番号を推測で付けない
         message = f"{day.isoformat()} の日程に、試合の住所のない行がある"
         raise PageError(message)
-    if {found[1], found[2]} == ALL_STAR:
+    key = keys[0]
+    if {key.home, key.visitor} == ALL_STAR:
         return None
-    if not {found[1], found[2]} <= set(teams.values()):
+    if not {key.home, key.visitor} <= set(teams.values()):
         message = "日程に、知らない球団がある"
         raise PageError(message)
     state: Status | None = Status.SCHEDULED
@@ -50,7 +48,7 @@ def _row(row: Node, day: date, teams: Mapping[str, str]) -> ScheduledGame | None
     if any(scores):
         home_runs, visitor_runs = (number(score, "日程の得点") for score in scores)
     return ScheduledGame(
-        key=GameKey(day, found[1], found[2], int(found[3])),
+        key=key,
         place=row.one("div", class_="place").tight(),
         start_time=row.one("div", class_="time").tight(),
         status=state,
@@ -84,9 +82,7 @@ def read_schedule(
         return ()
     rows = [row for row in box.one("tbody").find_all("tr") if row.attrs["id"] == today]
     # 試合のない日も、日付だけの行がある
-    if len(rows) == 1 and not any(
-        "/scores/" in a.attrs.get("href", "") for a in rows[0].find_all("a")
-    ):
+    if len(rows) == 1 and not _keys(rows[0]):
         if rows[0].find_all("div"):
             message = f"{day.isoformat()} の日程に、試合の住所のない行がある"
             raise PageError(message)

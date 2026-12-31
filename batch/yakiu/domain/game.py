@@ -39,12 +39,19 @@ class Status(StrEnum):
     @property
     def has_result(self) -> bool:
         """採点と集計に使える、成立した試合か。"""
-        return self in (Status.FINAL, Status.CALLED)
+        return self in PLAYED
 
     @property
     def settled(self) -> bool:
         """もう取りに行かなくてよいか。"""
-        return self not in (Status.SCHEDULED, Status.SUSPENDED)
+        return self not in OPEN
+
+
+# 成立した試合と、まだ取り終えていない試合
+PLAYED = (Status.FINAL, Status.CALLED)
+OPEN = (Status.SCHEDULED, Status.SUSPENDED)
+# 1つの回のアウトの数
+OUTS_PER_INNING = 3
 
 
 class Kind(StrEnum):
@@ -190,6 +197,17 @@ class PitchingLine:
 
 
 @dataclass(frozen=True, slots=True)
+class Starter:
+    """1つの試合の、片方のチームの先発。"""
+
+    game_id: str
+    side: Side
+    name: str
+    # 予告先発のページに選手の番号がないときは空
+    player_id: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class GameRecord:
     """1試合ぶんの記録。成立しなかった試合は、選手の成績を持たない。"""
 
@@ -197,7 +215,7 @@ class GameRecord:
     competition: Competition
     place: str
     status: Status
-    # この日の夜に、記録が使えるようになった。続きをやった試合では、終わった日
+    # 終わった日。成立した試合だけが持つ。続きをやった試合では、取り込んだ日
     ended_on: date | None = None
     home_runs: int | None = None
     visitor_runs: int | None = None
@@ -208,6 +226,15 @@ class GameRecord:
 
     def runs_of(self, side: Side) -> int | None:
         return self.home_runs if side is Side.HOME else self.visitor_runs
+
+    def starters(self) -> tuple[Starter, ...]:
+        """実際に先発した投手。投手成績の1人目。"""
+        return tuple(
+            Starter(self.key.game_id, line.side, line.name, line.player_id)
+            for side in Side
+            for line in self.pitching
+            if line.side is side and line.line_no == 1
+        )
 
 
 class MoveKind(StrEnum):
@@ -227,17 +254,6 @@ class RosterMove:
     player_id: str
     name: str
     position: str
-
-
-@dataclass(frozen=True, slots=True)
-class Starter:
-    """1つの試合の、片方のチームの先発。"""
-
-    game_id: str
-    side: Side
-    name: str
-    # 予告先発のページに選手の番号がないときは空
-    player_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

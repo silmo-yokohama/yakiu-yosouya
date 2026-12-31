@@ -4,7 +4,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from yakiu.domain.checks import against_schedule, problems
 from yakiu.domain.game import ScheduledGame, Status
@@ -19,8 +19,11 @@ from yakiu.store.games import last_day, mark_suspended, save_game, save_schedule
 from yakiu.store.notices import save_moves, save_starters
 from yakiu.store.switches import Source, is_enabled
 
-# 取り込みが止まっていた間の試合を、さかのぼって拾う日数
+# さかのぼって試合を拾う日数。残せない試合を取り直すのも、この日数まで（DAT-games）
 CATCH_UP_DAYS = 14
+# 次の日のこの時刻より前に取った試合は、前の夜に終わったと見る。
+# 続きの試合は午後に始まるため（DAT-games）
+NOON = 12
 
 
 class StoppedError(RuntimeError):
@@ -55,6 +58,8 @@ class Outcome:
     saved: list[str] = field(default_factory=list)
     waiting: dict[str, str] = field(default_factory=dict)
     rejected: dict[str, Sequence[str]] = field(default_factory=dict)
+    # 日数を過ぎても残せず、もう取り直さない試合。人が見る
+    given_up: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,32 +101,48 @@ def take_morning(tools: Tools, today: date) -> tuple[ScheduledGame, ...]:
     return games
 
 
-def take_results(tools: Tools, today: date, outcome: Outcome) -> None:
-    """その日までの、まだ取り終えていない試合の結果を取る。
+def take_results(tools: Tools, now: datetime, outcome: Outcome) -> None:
+    """今日までの、まだ取り終えていない試合の結果を取る。now は日本の時刻。
 
     結果は、渡された outcome に1試合ずつ足す。途中で止まっても、そこまでに残した試合が分かる。
     """
+    today = now.date()
+    oldest = today - timedelta(days=CATCH_UP_DAYS)
     schedule = Schedule(tools)
     schedule.catch_up(today)
     for key, before in unsettled(tools.database, today).items():
+        if before is Status.SCHEDULED and key.game_date < oldest:
+            outcome.given_up.append(key.game_id)
+            continue
         row = next((game for game in schedule.on(key.game_date) if game.key == key), None)
         if row is None:
             outcome.rejected[key.game_id] = ("日程から試合が消えた",)
         elif key.game_date == today and row.status is Status.SCHEDULED and row.home_runs is None:
             outcome.waiting[key.game_id] = "まだ始まっていない"
         else:
-            _take_game(tools, row, outcome, today=today, before=before)
+            _take_game(tools, row, outcome, now=now, before=before)
+
+
+def _ended_on(game_date: date, now: datetime, before: Status) -> date:
+    """終わった日。前の夜に終わったと言い切れなければ、取り込んだ日にする。
+
+    早い日に決めると、過去の日を動かし直したときに、まだ出ていない結果が混ざるため。
+    """
+    last_night = now.date() == game_date + timedelta(days=1) and now.hour < NOON
+    if before is Status.SCHEDULED and last_night:
+        return game_date
+    return now.date()
 
 
 def _take_game(
-    tools: Tools, row: ScheduledGame, outcome: Outcome, *, today: date, before: Status
+    tools: Tools, row: ScheduledGame, outcome: Outcome, *, now: datetime, before: Status
 ) -> None:
     key = row.key
-    ended_on = today if before is Status.SUSPENDED else None
+    ended_on = _ended_on(key.game_date, now, before)
     try:
         game = read_box(tools.page(box_path(key)), ended_on=ended_on, teams=tools.teams)
     except NotFinishedError as error:
-        if key.game_date < today:
+        if key.game_date < now.date():
             # 次の日になっても終わっていない。このあと終わったら、終わった日の記録にする
             mark_suspended(tools.database, key)
         outcome.waiting[key.game_id] = str(error)
