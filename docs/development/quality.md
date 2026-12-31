@@ -33,7 +33,7 @@ CodeQL は、既定の設定で有効にしてある。見る言語は、GitHub 
 
 - 置き場所と名前は共通の [QA-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/quality.md#qa-12)、期待値の決め方は [QA-13](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/quality.md#qa-13) に従う
 - 1つの対象に決まらない検査は、Astro の側は `tests/`、Python の側は `batch/tests/` に置く
-- 取得元のページの見本は、架空の球団と選手を使って自分で書く。本物のページを写さない。見本の HTML、JSON、YAML には「架空の見本」と書く。設定の JSON と YAML は、`config` という名前のフォルダに置く（見本の印は要らない）
+- 取得元のページの見本は、架空の球団と選手を使って自分で書く。本物のページを写さない。見本の HTML、JSON、YAML には「架空の見本」と書く。設定の JSON と YAML には要らない。どれを設定と見るかの一覧と、設定を足すときの置き場所は、[public-files.ts](../../scripts/public-files.ts) の `CONFIG_FILES` が正本
 - テストから、取得元のページ、AI、AWS を呼ばない。返ってくる形をまねたデータを渡す
 - 時刻と乱数は引数で渡し、いつ動かしても答えが変わらないようにする
 

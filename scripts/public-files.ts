@@ -24,10 +24,18 @@ const ACCOUNT = new RegExp(
   "i",
 );
 
-/** 記録が入りうる JSON と YAML。見本だけを入れる */
-const DATA_FILE = /^(batch|src|scripts|tests|public)\/.*\.(json|ya?ml)$/i;
-/** そのうち、設定なので見本の印が要らないもの。`config` のフォルダと、ブラウザが決まった名前で読むファイル */
-const CONFIG_FILE = /(^|\/)config\/|^public\/manifest\.json$/;
+/** 記録が入りうる形のファイル。リポジトリのどこにあっても、設定の一覧になければ見本だけを入れる */
+const DATA_FILE = /\.(json|ya?ml)$/i;
+/**
+ * 設定のファイルの一覧。見本の印は要らない。設定を足すときは、`config` という名前のフォルダに置く。
+ * 道具が置き場所を決めているものだけを、ここに1つずつ足す
+ */
+const CONFIG_FILES = [
+  /(^|\/)config\//,
+  /^\.(github|claude)\//,
+  /^(package|package-lock|tsconfig|\.prettierrc)\.json$/,
+  /^public\/manifest\.json$/,
+];
 
 /** 文の中に埋め込んだ、写真やキャラの絵 */
 const EMBEDDED_IMAGE = /data:image\/(?!svg)[a-z.+-]+;base64,/i;
@@ -52,7 +60,7 @@ export function publicProblems(file: string, text: string): string[] {
     problems.push(`ページの写しは入れない。見本なら「${SAMPLE_MARK}」と書く`);
   if (
     DATA_FILE.test(file) &&
-    !CONFIG_FILE.test(file) &&
+    !CONFIG_FILES.some((config) => config.test(file)) &&
     !text.includes(SAMPLE_MARK)
   )
     problems.push(`集めた記録は入れない。見本なら「${SAMPLE_MARK}」と書く`);
