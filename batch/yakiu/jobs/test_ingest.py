@@ -156,18 +156,18 @@ def test_続きありの試合は終わった日の記録になる() -> None:
     assert list(unsettled(site.database, DAY).values()) == [Status.SUSPENDED]
 
     site.pages[box()] = final
-    later = date(2031, 5, 20)
+    later = date(2031, 5, 17)
     site.pages[SCHEDULE] = schedule_html(
         schedule_row(DAY, 4, (1, 0)),
-        *[empty_row(DAY + timedelta(days=n)) for n in range(1, 17)],
+        *[empty_row(DAY + timedelta(days=n)) for n in range(1, 14)],
         schedule_row(later, 6, (0, 0)),
     )
-    site.pages["/scores/2031/0520/kmm-ymn-06/box.html"] = box_html(
+    site.pages["/scores/2031/0517/kmm-ymn-06/box.html"] = box_html(
         Team([QUIET]), Team([QUIET]), day=later, round_no=6, status="1回裏"
     )
     outcome = results(site.tools, later)
     assert outcome.saved == ["2031-05-03-kmm-ymn-04"]
-    assert list(outcome.waiting) == ["2031-05-20-kmm-ymn-06"]
+    assert list(outcome.waiting) == ["2031-05-17-kmm-ymn-06"]
     assert finished_between(site.database, DAY, later) == ()
     (game,) = finished_between(site.database, later, later + timedelta(days=1))
     assert (game.key.game_date, game.ended_on) == (DAY, later)
@@ -295,6 +295,22 @@ def test_残せない試合は14日までしか取り直さない() -> None:
     site.kept.clear()
     after = results(site.tools, DAY + timedelta(days=15))
     assert (after.rejected, after.given_up) == ({}, ["2031-05-03-kmm-ymn-04"])
+    assert list(site.kept) == [SCHEDULE]
+
+
+def test_続きありのままの試合も14日までしか取り直さない() -> None:
+    site = finished()
+    site.pages[SCHEDULE] = schedule_html(
+        schedule_row(DAY, 4, (1, 0)),
+        *[empty_row(DAY + timedelta(days=n)) for n in range(1, 20)],
+    )
+    site.pages[box()] = box_html(Team([ONE_RUN]), Team([QUIET]), status="見本の言葉")
+    results(site.tools, DAY)
+    results(site.tools, NEXT)
+    assert list(unsettled(site.database, DAY).values()) == [Status.SUSPENDED]
+    assert list(results(site.tools, DAY + timedelta(days=14)).waiting) == ["2031-05-03-kmm-ymn-04"]
+    site.kept.clear()
+    assert results(site.tools, DAY + timedelta(days=15)).given_up == ["2031-05-03-kmm-ymn-04"]
     assert list(site.kept) == [SCHEDULE]
 
 

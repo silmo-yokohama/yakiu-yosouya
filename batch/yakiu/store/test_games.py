@@ -20,7 +20,7 @@ from yakiu.store.games import (
     unsettled,
 )
 
-GAME = read_box(home_win(), teams=TEAMS)
+GAME = read_box(home_win(), ended_on=DAY, teams=TEAMS)
 ROW = ScheduledGame(GAME.key, "見本", "14:00", Status.SCHEDULED)
 NEXT = DAY + timedelta(days=1)
 

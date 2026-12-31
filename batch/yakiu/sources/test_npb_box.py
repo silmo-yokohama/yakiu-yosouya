@@ -23,7 +23,7 @@ from yakiu.sources.npb_box import NotFinishedError, box_path, read_box
 from yakiu.sources.page import PageError
 
 
-def read(html: str, ended_on: date | None = None) -> GameRecord:
+def read(html: str, ended_on: date = DAY) -> GameRecord:
     game = read_box(html, ended_on=ended_on, teams=TEAMS)
     assert problems(game) == ()
     return game
@@ -163,12 +163,12 @@ def test_ページの形が見本と違えば失敗する(before: str, after: st
     html = home_win()
     assert before in html
     with pytest.raises(PageError):
-        read_box(html.replace(before, after), teams=TEAMS)
+        read_box(html.replace(before, after), ended_on=DAY, teams=TEAMS)
 
 
 def test_知らない打席の書き方は推測で読まない() -> None:
     with pytest.raises(RecordError, match="知らない"):
-        read_box(home_win().replace("右中２①", "右中？①"), teams=TEAMS)
+        read_box(home_win().replace("右中２①", "右中？①"), ended_on=DAY, teams=TEAMS)
 
 
 @pytest.mark.parametrize(
@@ -185,12 +185,14 @@ def test_知らない打席の書き方は推測で読まない() -> None:
 def test_数字の合わない試合は理由が出る(before: str, after: str, reason: str) -> None:
     html = home_win()
     assert before in html
-    game = read_box(html.replace(before, after, 1), teams=TEAMS)
+    game = read_box(html.replace(before, after, 1), ended_on=DAY, teams=TEAMS)
     assert any(reason in problem for problem in problems(game))
 
 
 def test_打席の数と投手の対した打者の数が合わなければ止まる() -> None:
     with pytest.raises(RecordError, match="合わない"):
         read_box(
-            home_win().replace("<td>10</td><td>27</td>", "<td>10</td><td>26</td>"), teams=TEAMS
+            home_win().replace("<td>10</td><td>27</td>", "<td>10</td><td>26</td>"),
+            ended_on=DAY,
+            teams=TEAMS,
         )

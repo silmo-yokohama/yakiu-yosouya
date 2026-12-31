@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 from yakiu.domain.checks import against_schedule, problems
+from yakiu.domain.ended import ended_on
 from yakiu.domain.game import ScheduledGame, Status
 from yakiu.domain.pairing import RecordError
 from yakiu.domain.teams import TEAMS
@@ -21,9 +22,6 @@ from yakiu.store.switches import Source, is_enabled
 
 # さかのぼって試合を拾う日数。残せない試合を取り直すのも、この日数まで（DAT-games）
 CATCH_UP_DAYS = 14
-# 次の日のこの時刻より前に取った試合は、前の夜に終わったと見る。
-# 続きの試合は午後に始まるため（DAT-games）
-NOON = 12
 
 
 class StoppedError(RuntimeError):
@@ -111,7 +109,7 @@ def take_results(tools: Tools, now: datetime, outcome: Outcome) -> None:
     schedule = Schedule(tools)
     schedule.catch_up(today)
     for key, before in unsettled(tools.database, today).items():
-        if before is Status.SCHEDULED and key.game_date < oldest:
+        if key.game_date < oldest:
             outcome.given_up.append(key.game_id)
             continue
         row = next((game for game in schedule.on(key.game_date) if game.key == key), None)
@@ -123,24 +121,13 @@ def take_results(tools: Tools, now: datetime, outcome: Outcome) -> None:
             _take_game(tools, row, outcome, now=now, before=before)
 
 
-def _ended_on(game_date: date, now: datetime, before: Status) -> date:
-    """終わった日。前の夜に終わったと言い切れなければ、取り込んだ日にする。
-
-    早い日に決めると、過去の日を動かし直したときに、まだ出ていない結果が混ざるため。
-    """
-    last_night = now.date() == game_date + timedelta(days=1) and now.hour < NOON
-    if before is Status.SCHEDULED and last_night:
-        return game_date
-    return now.date()
-
-
 def _take_game(
     tools: Tools, row: ScheduledGame, outcome: Outcome, *, now: datetime, before: Status
 ) -> None:
     key = row.key
-    ended_on = _ended_on(key.game_date, now, before)
+    done = ended_on(key.game_date, now, before)
     try:
-        game = read_box(tools.page(box_path(key)), ended_on=ended_on, teams=tools.teams)
+        game = read_box(tools.page(box_path(key)), ended_on=done, teams=tools.teams)
     except NotFinishedError as error:
         if key.game_date < now.date():
             # 次の日になっても終わっていない。このあと終わったら、終わった日の記録にする

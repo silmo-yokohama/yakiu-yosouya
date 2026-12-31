@@ -13,8 +13,9 @@ SINCE = date(2031, 1, 1)
 
 
 def game(offset: int, ended_on: date | None = None) -> GameRecord:
-    html = home_win(day=DAY + timedelta(days=offset), round_no=offset + 5)
-    return read_box(html, ended_on=ended_on, teams=TEAMS)
+    day = DAY + timedelta(days=offset)
+    html = home_win(day=day, round_no=offset + 5)
+    return read_box(html, ended_on=ended_on or day, teams=TEAMS)
 
 
 def move(offset: int) -> RosterMove:

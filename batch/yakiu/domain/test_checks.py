@@ -17,8 +17,8 @@ from yakiu.domain.game import (
 )
 from yakiu.sources.npb_box import read_box
 
-GAME = read_box(home_win(), teams=TEAMS)
-TIE = read_box(box_html(Team([QUIET] * 12), Team([QUIET] * 12)), teams=TEAMS)
+GAME = read_box(home_win(), ended_on=DAY, teams=TEAMS)
+TIE = read_box(box_html(Team([QUIET] * 12), Team([QUIET] * 12)), ended_on=DAY, teams=TEAMS)
 
 
 FIRST = next(x for x in GAME.batting if x.side is Side.HOME)

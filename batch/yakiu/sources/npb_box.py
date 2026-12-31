@@ -227,10 +227,8 @@ def _pitching(page: Node, side: Side) -> tuple[PitchingLine, ...]:
     return tuple(lines)
 
 
-def read_box(
-    html: str, *, ended_on: date | None = None, teams: Mapping[str, str] = TEAMS
-) -> GameRecord:
-    """1試合の記録を読む。続きをやった試合のときだけ、終わった日を渡す。"""
+def read_box(html: str, *, ended_on: date, teams: Mapping[str, str] = TEAMS) -> GameRecord:
+    """1試合の記録を読む。終わった日は、呼ぶ側が決めて渡す（DAT-games）。"""
     page = parse(html)
     key, competition = _title(page, teams)
     place = page.one("div", class_="game_tit").one("span", class_="place").tight()
@@ -253,7 +251,7 @@ def read_box(
         competition=competition,
         place=place,
         status=status,
-        ended_on=ended_on or key.game_date,
+        ended_on=ended_on,
         home_runs=totals[Side.HOME],
         visitor_runs=totals[Side.VISITOR],
         innings=innings,
