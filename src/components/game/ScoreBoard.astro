@@ -4,9 +4,12 @@
 import TeamTag from "../TeamTag.astro";
 import ChanceBar from "./ChanceBar.astro";
 import { clock } from "../../domain/dates";
+import { scoreText } from "../../domain/format";
 import {
+  finalOf,
   isOverdue,
   markOf,
+  markTone,
   matchName,
   statusLabel,
   verdict,
@@ -21,13 +24,14 @@ interface Props {
   today: IsoDate;
 }
 const { game, today } = Astro.props;
-const { prediction, result, home, visitor } = game;
+const { prediction, home, visitor } = game;
 const view = viewOf(game);
 const label = statusLabel(game);
 const mark = markOf(game);
 const overdue = isOverdue(game, today);
-const answered = view === "after" && result !== null;
-const score = answered ? result.score : (prediction?.score ?? null);
+const final = finalOf(game);
+const answered = final !== null;
+const score = final?.score ?? prediction?.score ?? null;
 const kicker = answered
   ? label === "コールド"
     ? "試合の結果（コールド）"
@@ -90,14 +94,11 @@ const kicker = answered
         )}
         {answered && (
           <div class="verdict">
-            {mark && <b class={mark === "×" ? "miss" : "hit"}>{mark}</b>}
+            {mark && <b class={markTone(mark)}>{mark}</b>}
             <p>
               {prediction?.score ? (
                 <>
-                  AIの予想は{" "}
-                  <strong>
-                    {prediction.score.home}-{prediction.score.visitor}
-                  </strong>
+                  AIの予想は <strong>{scoreText(prediction.score)}</strong>
                 </>
               ) : (
                 "AIの予想がないので、採点しません"

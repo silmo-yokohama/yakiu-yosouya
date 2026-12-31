@@ -19,21 +19,16 @@ const { width, height, baseline } = LINE_FIGURE;
     role="img"
     aria-label={points.map((point) => `${point.label}${point.text}`).join("、")}
   >
-    <path
-      d={`M12 ${baseline}H${width - 12}`}
-      stroke="#22304e"
-      stroke-width="2.5"
-    ></path>
+    <path d={`M12 ${baseline}H${width - 12}`} stroke-width="2.5"></path>
     <polyline
       points={placed.map(({ x, y }) => `${x},${y}`).join(" ")}
       fill="none"
-      stroke="#22304e"
       stroke-width="3"
       stroke-linejoin="round"
     ></polyline>
     {placed.map(({ x, y }, index) => (
       <g class:list={{ last: index === placed.length - 1 }}>
-        <circle cx={x} cy={y} r="7" stroke="#22304e" stroke-width="2.5" />
+        <circle cx={x} cy={y} r="7" stroke-width="2.5" />
         <text x={x} y={y - 14}>
           {points[index]?.text}
         </text>
@@ -46,6 +41,11 @@ const { width, height, baseline } = LINE_FIGURE;
 </figure>
 
 <style>
+  path,
+  polyline,
+  circle {
+    stroke: var(--ink);
+  }
   figure {
     margin: 0;
   }
@@ -62,7 +62,7 @@ const { width, height, baseline } = LINE_FIGURE;
     fill: #fff;
   }
   text {
-    fill: #22304e;
+    fill: var(--ink);
     font: 900 14px var(--body);
     text-anchor: middle;
   }
@@ -70,9 +70,9 @@ const { width, height, baseline } = LINE_FIGURE;
     font-weight: 500;
   }
   .last circle {
-    fill: #e5432f;
+    fill: var(--red-bright);
   }
   .last text:not(.label) {
-    fill: #c5301c;
+    fill: var(--red);
   }
 </style>

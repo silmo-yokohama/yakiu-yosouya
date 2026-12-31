@@ -9,12 +9,21 @@
   --board: #1e6a52;
   --paper: #fffdf3;
   --sky: #a9dcf5;
-  --dotted: 2px dotted #22304e44;
+  --dotted: 2px dotted color-mix(in srgb, var(--ink) 27%, transparent);
   --display:
     "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Zen Maru Gothic",
     sans-serif;
   --body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif;
   --number: "Barlow Condensed", "Arial Narrow", sans-serif;
+  /* 区切りの細い線 */
+  --ink-line: color-mix(in srgb, var(--ink) 13%, transparent);
+  --red-bright: #e5432f;
+  --gray: #b9c0cc;
+  --grass: #cdeabb;
+  --grass-light: #e3f3d3;
+  /* 文の中の印と、押した行や選んだ所 */
+  --mark: #ffe27a;
+  --picked: #fff1b8;
 }
 *,
 *::before,
@@ -25,7 +34,7 @@
 body {
   margin: 0;
   overflow-x: hidden;
-  background: #cdeabb;
+  background: var(--grass);
   color: var(--ink);
   font: 500 16.5px/1.85 var(--body);
   overflow-wrap: anywhere;
@@ -78,7 +87,7 @@ svg {
 mark {
   padding: 1px 3px;
   border-radius: 3px;
-  background: #ffe27a;
+  background: var(--mark);
   color: inherit;
   font-weight: 700;
   -webkit-box-decoration-break: clone;
@@ -91,7 +100,7 @@ summary::-webkit-details-marker {
   display: none;
 }
 :focus-visible {
-  outline: 3px solid #1c6dd0;
+  outline: 3px solid var(--blue);
   outline-offset: 2px;
 }
 .wrap {
@@ -102,10 +111,10 @@ summary::-webkit-details-marker {
 /* 芝の刈りあとのように、色をかえて重ねる帯 */
 .band {
   padding: 30px 0 32px;
-  background: #e3f3d3;
+  background: var(--grass-light);
 }
 .band.dark {
-  background: #cdeabb;
+  background: var(--grass);
 }
 .band.dirt {
   background: #f3dcc0;

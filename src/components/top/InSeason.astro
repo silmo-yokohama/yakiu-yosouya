@@ -13,7 +13,7 @@ import { ADDRESS } from "../../domain/address";
 import { monthDay, monthDayWeek, phaseOf } from "../../domain/dates";
 import { boardOf } from "../../domain/games";
 import type { Site } from "../../domain/site";
-import { exactRanks, rankGaps } from "../../domain/standings";
+import { rankGaps, rankSummary } from "../../domain/standings";
 
 interface Props {
   site: Site;
@@ -23,7 +23,7 @@ const { season, standings, preseason, today } = site;
 const board = boardOf(site);
 const finished = phaseOf(site) === "after";
 const gaps = rankGaps(preseason, standings);
-const teams = gaps.flatMap((gap) => gap.rows).length;
+const { teams, exact } = rankSummary(gaps);
 const day = board.date === today ? "きょう" : monthDay(board.date ?? today);
 const previousDay = board.previous[0]?.date;
 ---
@@ -86,7 +86,7 @@ const previousDay = board.previous[0]?.date;
       開幕前の予想と比べる
       {teams > 0 && (
         <small>
-          順位がぴったりなのは{teams}球団のうち{exactRanks(gaps)}つ
+          順位がぴったりなのは{teams}球団のうち{exact}つ
         </small>
       )}
     </a>

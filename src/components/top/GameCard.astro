@@ -6,15 +6,19 @@ import TeamTag from "../TeamTag.astro";
 import ChanceBar from "../game/ChanceBar.astro";
 import { ADDRESS } from "../../domain/address";
 import { answerTime } from "../../domain/dates";
-import { fanFaceAfter, fanFaceBefore } from "../../domain/faces";
+import { fanFace } from "../../domain/faces";
+import { scoreText } from "../../domain/format";
 import {
   OVERDUE_LABEL,
+  answerName,
+  finalOf,
   isOverdue,
   markOf,
+  markTone,
   statusLabel,
   viewOf,
 } from "../../domain/games";
-import type { Game, IsoDate, Side } from "../../domain/site";
+import type { Game, IsoDate } from "../../domain/site";
 
 interface Props {
   game: Game;
@@ -23,16 +27,12 @@ interface Props {
   answered?: boolean;
 }
 const { game, today, answered = false } = Astro.props;
-const { prediction, result, starters } = game;
+const { prediction, starters } = game;
 const view = viewOf(game);
 const mark = markOf(game);
 const predicted = prediction?.score ?? null;
-const final = view === "after" ? result : null;
+const final = finalOf(game);
 const score = final?.score ?? predicted;
-const faceOf = (side: Side) =>
-  final
-    ? fanFaceAfter(final.score, final.afterSeventh, side)
-    : predicted && fanFaceBefore(predicted, side);
 const state =
   statusLabel(game) ??
   (isOverdue(game, today) ? OVERDUE_LABEL : null) ??
@@ -55,9 +55,7 @@ const teaser = final
   ? final.writing?.headline?.text
   : prediction?.writing?.teaser?.text;
 const call = final
-  ? mark === "×"
-    ? "言い訳を読む"
-    : "答え合わせを読む"
+  ? `${answerName(mark)}を読む`
   : !prediction
     ? null
     : predicted
@@ -72,7 +70,7 @@ const call = final
   </span>
   <span class="teams">
     {(["home", "visitor"] as const).map((side) => {
-      const face = faceOf(side);
+      const face = fanFace(game, side);
       return (
         <>
           {side === "visitor" && score && (
@@ -100,8 +98,8 @@ const call = final
   </span>
   {final && (
     <span class="mark">
-      {mark && <b class:list={{ missed: mark === "×" }}>{mark}</b>}
-      {predicted ? `予想は ${predicted.home}-${predicted.visitor}` : "採点なし"}
+      {mark && <b class={markTone(mark)}>{mark}</b>}
+      {predicted ? `予想は ${scoreText(predicted)}` : "採点なし"}
     </span>
   )}
   {statusNote && (
@@ -182,7 +180,7 @@ const call = final
     font-size: 20px;
     line-height: 1;
   }
-  .missed {
+  .miss {
     color: #ffb3a6;
   }
   .card .teaser {

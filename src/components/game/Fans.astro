@@ -2,25 +2,18 @@
 // 仕様: SCR-fans, SCR-game
 // 両チームのファンの反応。試合前は予想に、試合後は結果に反応する
 import Speech from "../Speech.astro";
-import { fanFaceAfter, fanFaceBefore } from "../../domain/faces";
-import type { Game, Side } from "../../domain/site";
+import { fanFace } from "../../domain/faces";
+import { finalOf } from "../../domain/games";
+import type { Game } from "../../domain/site";
 
 interface Props {
   game: Game;
 }
 const { game } = Astro.props;
-const { prediction, result } = game;
-const lines = result ? result.writing?.fans : prediction?.writing?.fans;
-const predicted = prediction?.score;
-const faceOf = (side: Side) =>
-  result
-    ? fanFaceAfter(result.score, result.afterSeventh, side)
-    : predicted
-      ? fanFaceBefore(predicted, side)
-      : null;
+const lines = (finalOf(game) ?? game.prediction)?.writing?.fans;
 const speeches = (["home", "visitor"] as const).flatMap((side) => {
   const text = lines?.[side]?.text;
-  const face = faceOf(side);
+  const face = fanFace(game, side);
   return text && face ? [{ side, text, face, team: game[side] }] : [];
 });
 ---

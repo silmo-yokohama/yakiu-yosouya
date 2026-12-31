@@ -15,6 +15,7 @@ import { ADDRESS } from "../../domain/address";
 import { answerTime, monthDayWeek, updateTime } from "../../domain/dates";
 import {
   OVERDUE_LABEL,
+  finalOf,
   gameNumber,
   isOverdue,
   matchName,
@@ -35,8 +36,9 @@ interface Props {
 const { game } = Astro.props;
 const site = loadSite();
 const view = viewOf(game);
-const { prediction, result, starters } = game;
-const answered = view === "after" && result !== null;
+const { prediction, starters } = game;
+const result = finalOf(game);
+const answered = result !== null;
 const say = answered ? null : prediction?.writing?.say;
 const number = gameNumber(game, site.games);
 const title = `${monthDayWeek(game.date)} ${matchName(game)}${number ? ` ${number}` : ""}`;
@@ -124,7 +126,7 @@ const note = answered
   }
   .before summary {
     padding: 20px 18px;
-    background: #e3f3d3;
+    background: var(--grass-light);
     text-align: center;
   }
   .before summary span {

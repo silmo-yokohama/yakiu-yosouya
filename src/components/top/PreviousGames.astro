@@ -4,13 +4,15 @@
 import Character from "../Character.astro";
 import { ADDRESS } from "../../domain/address";
 import { seerFace } from "../../domain/faces";
+import { scoreText } from "../../domain/format";
 import {
-  OVERDUE_LABEL,
+  answerName,
+  finalOf,
   gameNumber,
-  isOverdue,
   markOf,
+  markTone,
   matchName,
-  statusLabel,
+  unmarkedLabel,
   viewOf,
 } from "../../domain/games";
 import type { Game, IsoDate } from "../../domain/site";
@@ -24,7 +26,7 @@ const { games, today } = Astro.props;
 const rows = games.map((game) => {
   const mark = markOf(game);
   const predicted = game.prediction?.score ?? null;
-  const result = viewOf(game) === "after" ? game.result : null;
+  const result = finalOf(game);
   return {
     game,
     mark,
@@ -33,19 +35,12 @@ const rows = games.map((game) => {
         ? seerFace(predicted, result?.score ?? null)
         : null,
     title: result
-      ? `${TEAMS[game.home].name} ${result.score.home}-${result.score.visitor} ${TEAMS[game.visitor].name}`
+      ? `${TEAMS[game.home].name} ${scoreText(result.score)} ${TEAMS[game.visitor].name}`
       : matchName(game),
     number: gameNumber(game, games),
-    note: predicted
-      ? `予想は ${predicted.home}-${predicted.visitor}`
-      : "予想なし",
-    label:
-      mark ??
-      (result
-        ? "採点なし"
-        : (statusLabel(game) ??
-          (isOverdue(game, today) ? OVERDUE_LABEL : null))),
-    call: mark === "×" ? "言い訳" : mark ? "答え合わせ" : "見る",
+    note: predicted ? `予想は ${scoreText(predicted)}` : "予想なし",
+    label: mark ?? unmarkedLabel(game, today),
+    call: mark ? answerName(mark) : "見る",
   };
 });
 ---
@@ -54,9 +49,7 @@ const rows = games.map((game) => {
   {rows.map(({ game, mark, face, title, number, note, label, call }) => (
     <li>
       <a href={ADDRESS.game(game.id)}>
-        <b class:list={[mark ? (mark === "×" ? "miss" : "hit") : "word"]}>
-          {label}
-        </b>
+        <b class:list={[mark ? markTone(mark) : "word"]}>{label}</b>
         {face && <Character face={face} size={52} />}
         <span>
           {title}

@@ -19,16 +19,38 @@ export const CHART = {
 
 /** 横線を引く間隔（貯金の数） */
 const STEP = 10;
-/** 球団名の札を、重ならないように離す幅 */
-const LABEL_GAP = 21;
+/** 球団名の札。字の大きさは、部品へも渡して1か所で決める */
+export const LABEL = {
+  font: 10.5,
+  height: 18,
+  padding: 5,
+  offset: 12,
+} as const;
+/** 札どうしのあき */
+const LABEL_SPACE = 3;
+const LABEL_GAP = LABEL.height + LABEL_SPACE;
+/** 字の真ん中を合わせるために、下へずらす幅 */
+const TEXT_DROP = 4;
+/** 目盛りの字と、左の端の線とのあき */
+const TICK_SPACE = 5;
 
 export interface ChartLine {
   readonly team: TeamCode;
   readonly path: string;
   readonly last: number;
   readonly endY: number;
+  /** 札の真ん中の高さ */
   readonly labelY: number;
-  readonly labelWidth: number;
+  readonly label: {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly textX: number;
+    readonly textY: number;
+  };
+  /** 線の端から札までの引き出し線 */
+  readonly leader: string;
 }
 
 export interface SavingsChart {
@@ -37,9 +59,16 @@ export interface SavingsChart {
   readonly ticks: readonly {
     readonly y: number;
     readonly text: string;
+    readonly textX: number;
+    readonly textY: number;
     readonly zero: boolean;
   }[];
-  readonly months: readonly { readonly x: number; readonly text: string }[];
+  /** 月の名前と、置く場所 */
+  readonly months: readonly {
+    readonly x: number;
+    readonly y: number;
+    readonly text: string;
+  }[];
   readonly lines: readonly ChartLine[];
 }
 
@@ -109,6 +138,8 @@ export function savingsChart(
     ticks.push({
       y: yOf(value),
       text: savingsText(value),
+      textX: CHART.left - TICK_SPACE,
+      textY: yOf(value) + TEXT_DROP,
       zero: value === 0,
     });
 
@@ -117,7 +148,11 @@ export function savingsChart(
     const date = addDays(from, day);
     const x = xOfDay(day, days);
     if (date.endsWith("-01") && x < CHART.right - 8)
-      months.push({ x, text: `${Number(date.slice(5, 7))}月` });
+      months.push({
+        x,
+        y: CHART.height - 6,
+        text: `${Number(date.slice(5, 7))}月`,
+      });
   }
 
   const ordered = readingAt(series, through);
@@ -131,13 +166,25 @@ export function savingsChart(
         return `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${yOf(point.value).toFixed(1)}`;
       })
       .join("");
+    const endY = yOf(value);
+    const labelY = labels[index] ?? endY;
+    const x = CHART.right + LABEL.offset;
+    const width = TEAMS[team].name.length * LABEL.font + LABEL.padding * 2;
     return {
       team,
       path,
       last: value,
-      endY: yOf(value),
-      labelY: labels[index] ?? yOf(value),
-      labelWidth: TEAMS[team].name.length * 10.5 + 10,
+      endY,
+      labelY,
+      label: {
+        x,
+        y: labelY - LABEL.height / 2,
+        width,
+        height: LABEL.height,
+        textX: x + width / 2,
+        textY: labelY + TEXT_DROP,
+      },
+      leader: `M${CHART.right} ${endY}L${x} ${labelY}`,
     };
   });
   return { from, days, ticks, months, lines };

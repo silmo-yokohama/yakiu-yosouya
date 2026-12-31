@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { samplePreseason } from "../data/sample/preseason";
 import { sampleStandings } from "../data/sample/league";
-import { championHits, exactRanks, rankGaps } from "./standings";
+import { gapView, rankGaps, rankSummary } from "./standings";
 
 const base = sampleStandings("2031-03-28", 10);
 const preseason = samplePreseason("2031-03-15", null);
@@ -32,10 +32,20 @@ test("予想より上なら正、下なら負のずれを出す", () => {
 });
 
 test("順位ぴったりと優勝の当たりを数える", () => {
-  expect(exactRanks(gaps)).toBe(2);
-  expect(championHits(gaps)).toBe(1);
+  expect(rankSummary(gaps)).toEqual({
+    teams: 6,
+    exact: 2,
+    leagues: 2,
+    champions: 1,
+  });
 });
 
 test("順位表を出せないときは、比べない", () => {
   expect(rankGaps(preseason, null)).toEqual([]);
+});
+
+test("ずれを、向きのある言葉にする", () => {
+  expect(gapView(0).text).toBe("ぴったり");
+  expect(gapView(2).text).toBe("2つ上");
+  expect(gapView(-1).text).toBe("1つ下");
 });

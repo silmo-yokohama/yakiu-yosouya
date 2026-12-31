@@ -74,3 +74,12 @@ test("球団名の上をなぞっても、日付は動かない", () => {
   expect(dayAt(0, 10)).toBe(0);
   expect(dayAt(1, 10)).toBeNull();
 });
+
+test("いちばん長い球団名の札も、図の幅に収まる", () => {
+  const wide = [
+    { team: "h" as const, points: [{ date: "2031-03-28", value: 1 }] },
+  ];
+  const { lines } = savingsChart(wide, "2031-03-28", "2031-03-28");
+  const right = Math.max(...lines.map(({ label }) => label.x + label.width));
+  expect(right).toBeLessThanOrEqual(CHART.width);
+});

@@ -23,3 +23,8 @@ export function marginError(predicted: Score, result: Score): number {
     predicted.home - predicted.visitor - (result.home - result.visitor),
   );
 }
+
+/** 当たった割合（%）。整数に四捨五入する。1つもなければ空 */
+export function hitRate(hits: number, total: number): number | null {
+  return total === 0 ? null : Math.round((hits / total) * 100);
+}

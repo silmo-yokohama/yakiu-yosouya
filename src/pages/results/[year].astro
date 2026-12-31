@@ -20,7 +20,7 @@ interface Props {
 }
 const { year } = Astro.props;
 const site = loadSite();
-const rows = resultRows(site.games, year);
+const rows = resultRows(site, year);
 const others = resultYears(site).filter((each) => each !== year);
 ---
 

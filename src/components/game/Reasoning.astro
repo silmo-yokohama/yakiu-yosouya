@@ -27,7 +27,7 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
 
 {writing && writing.reasons.length > 0 && (
   <section class="band">
-    <div class="wrap" data-reasons>
+    <div class="wrap">
       <h2>そう読んだ理由</h2>
       <ul>
         {writing.reasons.map(({ favors, title, note }) => (
@@ -126,7 +126,7 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
     line-height: 1.55;
   }
   li + li {
-    border-top: 2px solid #22304e22;
+    border-top: 2px solid var(--ink-line);
   }
   li b {
     display: block;

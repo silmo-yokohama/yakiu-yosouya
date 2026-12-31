@@ -3,7 +3,7 @@
 
 import { grade, winner } from "./score";
 import type { Mark } from "./score";
-import type { Game, IsoDate, Score, Site } from "./site";
+import type { Game, IsoDate, Result, Score, Site } from "./site";
 import { TEAMS } from "./teams";
 
 /**
@@ -70,11 +70,33 @@ export function gameNumber(game: Game, games: readonly Game[]): string | null {
     : `第${same.findIndex((each) => each.id === game.id) + 1}試合`;
 }
 
+/** 答え合わせに使う結果。終わっていない試合と、数字を出せない試合は空 */
+export function finalOf(game: Game): Result | null {
+  return viewOf(game) === "after" ? game.result : null;
+}
+
 /** 採点の印。採点しない試合と、予想のスコアがない試合は空 */
 export function markOf(game: Game): Mark | null {
   const predicted = game.prediction?.score;
-  if (viewOf(game) !== "after" || !predicted || !game.result) return null;
-  return grade(predicted, game.result.score);
+  const result = finalOf(game);
+  return predicted && result ? grade(predicted, result.score) : null;
+}
+
+/** 印の代わりに出す言葉。採点した試合と、まだ始まっていない試合は空 */
+export function unmarkedLabel(game: Game, today: IsoDate): string | null {
+  if (markOf(game) !== null) return null;
+  if (finalOf(game)) return "採点なし";
+  return statusLabel(game) ?? (isOverdue(game, today) ? OVERDUE_LABEL : null);
+}
+
+/** 印の色。外れだけを分ける */
+export function markTone(mark: Mark): "hit" | "miss" {
+  return mark === "×" ? "miss" : "hit";
+}
+
+/** 外れたときだけ、答え合わせを「言い訳」と呼ぶ */
+export function answerName(mark: Mark | null): string {
+  return mark === "×" ? "言い訳" : "答え合わせ";
 }
 
 export function verdict(mark: Mark): string {
@@ -101,21 +123,30 @@ export interface Board {
   /** 出している試合の日。試合のない日は、前の日のまま */
   readonly date: IsoDate | null;
   readonly games: readonly Game[];
-  /** 前の試合の日の採点。1試合でも終わったら外す */
+  /** 前の試合の日の採点。答え合わせに変わったら外す */
   readonly previous: readonly Game[];
+  /** 答え合わせに変わったか。1試合でも結果が出たか、待つ試合がもうないとき */
   readonly answered: boolean;
 }
 
 /** トップの試合の板に出すもの */
-export function boardOf(site: Pick<Site, "games" | "today">): Board {
+export function boardOf(
+  site: Pick<Site, "games" | "today"> & {
+    readonly season: Pick<Site["season"], "openingDay">;
+  },
+): Board {
   const days = [...new Set(site.games.map((game) => game.date))]
-    .filter((date) => date <= site.today)
+    .filter((date) => site.season.openingDay <= date && date <= site.today)
     .sort();
   const on = (date: IsoDate | undefined) =>
     site.games.filter((game) => game.date === date);
   const date = days.at(-1);
   const games = on(date);
-  const answered = games.some((game) => viewOf(game) === "after");
+  const views = games.map(viewOf);
+  const answered =
+    views.includes("after") ||
+    (views.length > 0 &&
+      !views.some((view) => view === "before" || view === "waiting"));
   return {
     date: date ?? null,
     games,

@@ -31,7 +31,7 @@ const rows = oddsRows(game, prediction);
           <i
             style={{
               width: `${length}%`,
-              background: winning ? TEAMS[winning].color : "#b9c0cc",
+              background: winning ? TEAMS[winning].color : "var(--gray)",
             }}
           />
           {percent.toFixed(1)}%
@@ -70,7 +70,7 @@ const rows = oddsRows(game, prediction);
     line-height: 1.3;
   }
   .ours {
-    background: #ffe27a;
+    background: var(--mark);
   }
   b {
     font: 700 22px/1 var(--number);

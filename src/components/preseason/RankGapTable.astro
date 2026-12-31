@@ -2,6 +2,7 @@
 // 仕様: SCR-preseason
 // 開幕前の予想の順位、今の順位、ずれ
 import TeamTag from "../TeamTag.astro";
+import { gapView } from "../../domain/standings";
 import type { RankGap } from "../../domain/standings";
 
 interface Props {
@@ -22,18 +23,19 @@ const { rows, finished } = Astro.props;
     </tr>
   </thead>
   <tbody>
-    {rows.map(({ team, predicted, actual, up }) => (
-      <tr>
-        <td>{predicted}</td>
-        <th scope="row">
-          <TeamTag team={team} />
-        </th>
-        <td>{actual}位</td>
-        <td class={up === 0 ? "hit" : up > 0 ? "up" : "miss"}>
-          {up === 0 ? "ぴったり" : `${Math.abs(up)}つ${up > 0 ? "上" : "下"}`}
-        </td>
-      </tr>
-    ))}
+    {rows.map(({ team, predicted, actual, up }) => {
+      const gap = gapView(up);
+      return (
+        <tr>
+          <td>{predicted}</td>
+          <th scope="row">
+            <TeamTag team={team} />
+          </th>
+          <td>{actual}位</td>
+          <td class={gap.tone}>{gap.text}</td>
+        </tr>
+      );
+    })}
   </tbody>
 </table>
 

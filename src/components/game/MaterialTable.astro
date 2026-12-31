@@ -171,12 +171,12 @@ const amount = (material: Material, side: Side) =>
   }
   .group {
     padding: 14px 0 4px;
-    border-top: 1.5px solid #22304e1f;
+    border-top: 1.5px solid var(--ink-line);
     font-size: 13px;
     font-weight: 700;
   }
   details {
-    border-top: 1.5px solid #22304e1f;
+    border-top: 1.5px solid var(--ink-line);
   }
   .group + details {
     border-top: 0;
@@ -185,11 +185,11 @@ const amount = (material: Material, side: Side) =>
     min-height: 46px;
   }
   [open] > summary {
-    background: #fff1b8;
+    background: var(--picked);
   }
   .name {
     text-decoration: underline;
-    text-decoration-color: #22304e66;
+    text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent);
     text-underline-offset: 4px;
   }
   .bars {

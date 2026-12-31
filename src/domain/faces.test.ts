@@ -1,9 +1,16 @@
 // 仕様: SCR-fans
 import { expect, test } from "vitest";
 
-import { fanFaceAfter, fanFaceBefore, preseasonFace, seerFace } from "./faces";
+import {
+  fanFace,
+  fanFaceAfter,
+  fanFaceBefore,
+  preseasonFace,
+  seerFace,
+} from "./faces";
 import type { Face } from "./faces";
-import type { Score } from "./site";
+import type { Game, Score } from "./site";
+import { finishedGames } from "../data/sample/games";
 
 const at = (home: number, visitor: number): Score => ({ home, visitor });
 
@@ -52,4 +59,13 @@ test.each<[string, number, number | null, Face]>([
   ["前の年の順位が出せないときはジト目", 1, null, "doubt"],
 ])("順位予想: %s", (_, rank, lastRank, face) => {
   expect(preseasonFace(rank, lastRank)).toBe(face);
+});
+
+test("続きのある試合は、途中の得点があっても、予想への顔のままにする", () => {
+  const [finished] = finishedGames("2031-05-02");
+  if (!finished?.result) throw new Error("見本がない");
+  const lost = { ...finished.result, score: at(0, 9) };
+  const game: Game = { ...finished, result: lost };
+  expect(fanFace(game, "home")).toBe("blank");
+  expect(fanFace({ ...game, status: "suspended" }, "home")).toBe("smile");
 });

@@ -1,6 +1,8 @@
 // 仕様: SCR-charts, SCR-preseason
 // 数字の書き方
 
+import type { Score } from "./site";
+
 /** 符号つき。マイナスは、線の長い記号で書く */
 export function signed(value: number, digits: number): string {
   const text = Math.abs(value).toFixed(digits);
@@ -21,4 +23,9 @@ export function averageText(value: number): string {
 /** いちばん大きい値を100としたときの長さ（%）。負の数は長さにできないので0にする */
 export function share(value: number, max: number): number {
   return max <= 0 ? 0 : (Math.max(0, value) / max) * 100;
+}
+
+/** ホームを先に書く。例: 3-2 */
+export function scoreText({ home, visitor }: Score): string {
+  return `${home}-${visitor}`;
 }

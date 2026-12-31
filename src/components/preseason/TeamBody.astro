@@ -60,7 +60,7 @@ const FACTORS: readonly [keyof PreseasonFactors, string][] = [
     <li
       class:list={{ dark: finishShade(percent).dark }}
       style={{
-        background: `rgb(23 105 181 / ${finishShade(percent).opacity})`,
+        background: `color-mix(in srgb, var(--blue) ${finishShade(percent).percent}%, transparent)`,
       }}
     >
       {percent}
@@ -111,7 +111,7 @@ const FACTORS: readonly [keyof PreseasonFactors, string][] = [
     padding: 10px 14px 12px;
     border: 2.5px solid var(--ink);
     border-radius: 8px;
-    background: #fff1b8;
+    background: var(--picked);
     font-size: 15px;
     line-height: 1.7;
   }

@@ -7,6 +7,8 @@ import { computed, onMounted, ref } from "vue";
 
 import { ADDRESS } from "../../domain/address";
 import { monthDayWeek } from "../../domain/dates";
+import { scoreText } from "../../domain/format";
+import { markTone } from "../../domain/games";
 import { filterRows, groupByDate, tally } from "../../domain/results";
 import type { ResultRow } from "../../domain/results";
 import type { IsoDate } from "../../domain/site";
@@ -19,7 +21,7 @@ const ready = ref(false);
 const date = ref<IsoDate | null>(null);
 const team = ref<TeamCode | null>(null);
 const opened = ref<string | null>(null);
-/** 試合のページから読んだ理由。読めなかった試合は空の並び */
+/** 読んだ理由。読めなかった試合は空の並び */
 const reasons = ref<Record<string, readonly string[]>>({});
 onMounted(() => {
   ready.value = true;
@@ -32,19 +34,9 @@ const shown = computed(() =>
 const groups = computed(() => groupByDate(shown.value));
 const result = computed(() => tally(shown.value));
 
-/** 試合のページの「そう読んだ理由」から、文字だけを取り出す。HTML のままは使わない */
 async function readReasons(id: string): Promise<string[]> {
-  const response = await fetch(ADDRESS.game(id));
-  if (!response.ok) return [];
-  const page = new DOMParser().parseFromString(
-    await response.text(),
-    "text/html",
-  );
-  return [...page.querySelectorAll("[data-reasons] li")].map((item) =>
-    [...item.querySelectorAll("b, p")]
-      .map((part) => part.textContent.trim())
-      .join("。"),
-  );
+  const response = await fetch(ADDRESS.reasons(id));
+  return response.ok ? await response.json() : [];
 }
 
 async function toggle(id: string) {
@@ -118,11 +110,9 @@ async function toggle(id: string) {
           class="row"
           @click="toggle(row.id)"
         >
-          <b
-            v-if="row.mark"
-            :class="['mark', row.mark === '×' ? 'miss' : 'hit']"
-            >{{ row.mark }}</b
-          >
+          <b v-if="row.mark" :class="['mark', markTone(row.mark)]">{{
+            row.mark
+          }}</b>
           <b v-else class="mark word">{{ row.label }}</b>
           <span class="game">
             <span
@@ -133,9 +123,7 @@ async function toggle(id: string) {
               }"
               >{{ TEAMS[row.home].name }}</span
             >
-            <i>{{
-              row.result ? `${row.result.home}-${row.result.visitor}` : "対"
-            }}</i>
+            <i>{{ row.result ? `${scoreText(row.result)}` : "対" }}</i>
             <span
               class="team"
               :style="{
@@ -148,9 +136,7 @@ async function toggle(id: string) {
           <small
             ><template v-if="row.number">{{ row.number }}<br /></template
             >{{
-              row.predicted
-                ? `予想 ${row.predicted.home}-${row.predicted.visitor}`
-                : "予想なし"
+              row.predicted ? `予想 ${scoreText(row.predicted)}` : "予想なし"
             }}</small
           >
         </component>
@@ -270,7 +256,7 @@ section > ul > li {
   text-decoration: none;
 }
 .row[aria-expanded="true"] {
-  background: #fff1b8;
+  background: var(--picked);
 }
 .mark {
   flex: 0 0 36px;

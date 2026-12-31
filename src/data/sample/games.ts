@@ -1,6 +1,7 @@
 // 仕様: SCR-game, PRC-trouble
 // 架空の見本。選手、成績、スコア、文は、どれも作り物。球団の名前だけは、札の色を見るために本物を使う
 
+import { isDayGame } from "../../domain/dates";
 import type {
   Batter,
   Game,
@@ -343,7 +344,7 @@ function finished(
     ...before,
     status,
     result: {
-      updatedAt: `${before.date}T${Number(before.startsAt.slice(0, 2)) < 16 ? "18" : "22"}:00`,
+      updatedAt: `${before.date}T${isDayGame(before.startsAt) ? "18" : "22"}:00`,
       score,
       afterSeventh: null,
       lineupHits: pair(8, 9),

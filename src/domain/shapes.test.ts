@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import {
   barLength,
   divergingLength,
+  figureMax,
   finishShade,
   isHot,
   oddsRows,
@@ -43,10 +44,29 @@ test("出やすいスコアに、勝つほうと、AIの予想の行の印を付
 test("割合の大きい升は、濃くして字を白くする", () => {
   expect(finishShade(49).dark).toBe(false);
   expect(finishShade(50).dark).toBe(true);
-  expect(finishShade(100).opacity).toBe(1);
+  expect(finishShade(100).percent).toBe(100);
 });
 
 test("直近の打率は、3割5分から赤くする", () => {
   expect(isHot(0.349)).toBe(false);
   expect(isHot(0.35)).toBe(true);
+});
+
+test("棒の図は、全部の組を合わせたいちばん大きい値にそろえる", () => {
+  const row = (value: number) => ({
+    label: "",
+    value,
+    text: "",
+    highlight: false,
+  });
+  expect(
+    figureMax({
+      kind: "bars",
+      groups: [
+        { title: "", rows: [row(2)] },
+        { title: "", rows: [row(5)] },
+      ],
+    }),
+  ).toBe(5);
+  expect(figureMax({ kind: "bars", groups: [] })).toBe(0);
 });

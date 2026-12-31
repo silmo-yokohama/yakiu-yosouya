@@ -39,14 +39,33 @@ export function rankGaps(
   });
 }
 
-/** 順位がぴったりの球団の数 */
-export function exactRanks(gaps: readonly LeagueGaps[]): number {
-  return gaps.flatMap((gap) => gap.rows).filter((row) => row.up === 0).length;
+export interface RankSummary {
+  /** 比べた球団の数と、そのうち順位がぴったりの数 */
+  readonly teams: number;
+  readonly exact: number;
+  /** 比べたリーグの数と、そのうち優勝を当てた数 */
+  readonly leagues: number;
+  readonly champions: number;
 }
 
-/** 優勝を当てたリーグの数 */
-export function championHits(gaps: readonly LeagueGaps[]): number {
-  return gaps.filter((gap) =>
-    gap.rows.some((row) => row.predicted === 1 && row.actual === 1),
-  ).length;
+export function rankSummary(gaps: readonly LeagueGaps[]): RankSummary {
+  const rows = gaps.flatMap((gap) => gap.rows);
+  return {
+    teams: rows.length,
+    exact: rows.filter((row) => row.up === 0).length,
+    leagues: gaps.length,
+    champions: rows.filter((row) => row.predicted === 1 && row.actual === 1)
+      .length,
+  };
+}
+
+/** ずれの書き方と色。例: 2つ上 */
+export function gapView(up: number): {
+  text: string;
+  tone: "hit" | "up" | "miss";
+} {
+  if (up === 0) return { text: "ぴったり", tone: "hit" };
+  return up > 0
+    ? { text: `${up}つ上`, tone: "up" }
+    : { text: `${-up}つ下`, tone: "miss" };
 }

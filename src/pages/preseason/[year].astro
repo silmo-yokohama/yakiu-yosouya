@@ -13,7 +13,7 @@ import Speech from "../../components/Speech.astro";
 import TeamTag from "../../components/TeamTag.astro";
 import { loadSite } from "../../data/site";
 import { monthDay, phaseOf } from "../../domain/dates";
-import { exactRanks, rankGaps } from "../../domain/standings";
+import { rankGaps, rankSummary } from "../../domain/standings";
 import { LEAGUE_NAMES } from "../../domain/teams";
 
 export const getStaticPaths = () => [
@@ -26,6 +26,7 @@ const phase = phaseOf(site);
 const opened = phase !== "before";
 const finished = phase === "after";
 const gaps = opened ? rankGaps(preseason, standings) : [];
+const { teams: teamCount, exact } = rankSummary(gaps);
 const published = monthDay(preseason.publishedOn);
 ---
 
@@ -42,8 +43,8 @@ const published = monthDay(preseason.publishedOn);
       <div class="panel count">
         {finished ? "順位がぴったりだったのは" : "いま順位がぴったりなのは"}
         <p>
-          <b>{exactRanks(gaps)}</b>球団
-          <small>／{gaps.flatMap((gap) => gap.rows).length}球団</small>
+          <b>{exact}</b>球団
+          <small>／{teamCount}球団</small>
         </p>
       </div>
     ) : (
@@ -242,7 +243,7 @@ const published = monthDay(preseason.publishedOn);
     transform: rotate(45deg);
   }
   .team[open] summary {
-    background: #fff1b8;
+    background: var(--picked);
   }
   .team[open] summary::after {
     top: 31px;

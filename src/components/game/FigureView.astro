@@ -4,18 +4,14 @@
 import BarList from "./BarList.astro";
 import LineFigure from "./LineFigure.astro";
 import { share } from "../../domain/format";
+import { figureMax } from "../../domain/shapes";
 import type { Figure } from "../../domain/site";
 
 interface Props {
   figure: Figure;
 }
 const { figure } = Astro.props;
-const max =
-  figure.kind === "bars"
-    ? Math.max(
-        ...figure.groups.flatMap((group) => group.rows.map((row) => row.value)),
-      )
-    : 0;
+const max = figureMax(figure);
 ---
 
 <div class="figure">
@@ -122,7 +118,7 @@ const max =
   }
   .dots .on,
   .record i:first-child {
-    background: #e5432f;
+    background: var(--red-bright);
   }
   .record i {
     height: 18px;
@@ -130,7 +126,7 @@ const max =
     background: #fff;
   }
   .record i:last-child {
-    background: #b9c0cc;
+    background: var(--gray);
   }
   .stat {
     padding: 12px;

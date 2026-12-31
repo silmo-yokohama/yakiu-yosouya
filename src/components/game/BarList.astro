@@ -1,7 +1,7 @@
 ---
 // 仕様: SCR-charts
 // 横の棒グラフ。角を丸めず、左の同じ線からのばす
-import { barLength } from "../../domain/shapes";
+import { barLength, longest } from "../../domain/shapes";
 
 interface Props {
   title: string;
@@ -18,7 +18,7 @@ interface Props {
 const {
   title,
   rows,
-  max = Math.max(...rows.map((row) => row.value)),
+  max = longest(rows.map((row) => row.value)),
 } = Astro.props;
 ---
 

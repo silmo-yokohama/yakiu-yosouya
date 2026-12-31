@@ -6,37 +6,42 @@ import Layout from "../components/Layout.astro";
 import PageHead from "../components/PageHead.astro";
 import { loadSite } from "../data/site";
 import { share } from "../domain/format";
+import { hitRate } from "../domain/score";
+import { longest } from "../domain/shapes";
 
 /** 予想に占める割合（PRC-estimate）。欠場はまだ計算していないので、割合ではなく上限を書く */
-const PARTS = [
+const PARTS: readonly {
+  name: string;
+  percent: number;
+  /** 割合の代わりに書く言葉 */
+  limit?: string;
+  note: string;
+}[] = [
   {
     name: "チームの力",
     percent: 52,
-    text: "52%",
     note: "取る点と、取られる点",
   },
   {
     name: "球場とホーム",
     percent: 30,
-    text: "30%",
     note: "ほとんどがホームの有利",
   },
   {
     name: "先発投手",
     percent: 19,
-    text: "19%",
     note: "三振、四球、本塁打から見た力",
   },
   {
     name: "欠場と代わりの選手",
     percent: 0,
-    text: "最大0.3点",
+    limit: "最大0.3点",
     note: "2人の WAR の差",
   },
 ];
-const LARGEST = Math.max(...PARTS.map((part) => part.percent));
+const LARGEST = longest(PARTS.map((part) => part.percent));
 /** 決定記録 0002 の、重み50%の当たり。引き分けを除く487試合のうち282試合 */
-const TRIAL = { games: 487, rate: 58 };
+const TRIAL = { games: 487, hits: 282 };
 const site = loadSite();
 ---
 
@@ -59,11 +64,11 @@ const site = loadSite();
         プログラムが両チームの得点を計算し、AIがそれを読んで、スコアを1つに決めます。計算に入れるのは次の4つです。
       </p>
       <ul>
-        {PARTS.map(({ name, percent, text, note }) => (
+        {PARTS.map(({ name, percent, limit, note }) => (
           <li>
             <p class="name">
               {name}
-              <b>{text}</b>
+              <b>{limit ?? `${percent}%`}</b>
             </p>
             {percent > 0 && (
               <i style={{ width: `${share(percent, LARGEST)}%` }} />
@@ -109,7 +114,7 @@ const site = loadSite();
       <h2>どれくらい当たるか</h2>
       <p class="rate">
         2026年の{TRIAL.games}試合を計算だけで予想すると
-        <b>{TRIAL.rate}%</b>
+        <b>{hitRate(TRIAL.hits, TRIAL.games)}%</b>
         勝敗の当たり。コイン投げより少し上
       </p>
       <p>
@@ -165,7 +170,7 @@ const site = loadSite();
     height: 18px;
     margin: 3px 0 4px;
     border: 1.5px solid var(--ink);
-    background: #1c6dd0;
+    background: var(--blue);
   }
   .what {
     font-size: 14px;

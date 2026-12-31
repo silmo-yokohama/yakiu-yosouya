@@ -1,7 +1,8 @@
 // 仕様: SCR-archive, PRC-scoring
 // 過去の答え合わせの、並べ方、絞り込み、数え方
 
-import { gameNumber, markOf, statusLabel, viewOf } from "./games";
+import { finalOf, gameNumber, markOf, unmarkedLabel, viewOf } from "./games";
+import { hitRate } from "./score";
 import type { Mark } from "./score";
 import type { Game, IsoDate, Score, Site } from "./site";
 import type { TeamCode } from "./teams";
@@ -39,7 +40,10 @@ export function resultYears({
 }
 
 /** 1シーズンの分だけを、試合前の試合を除いて、新しい日から並べる */
-export function resultRows(all: readonly Game[], year: number): ResultRow[] {
+export function resultRows(
+  { games: all, today }: Pick<Site, "games" | "today">,
+  year: number,
+): ResultRow[] {
   const games = all.filter((game) => yearOf(game.date) === year);
   return games
     .filter((game) => !["before", "waiting"].includes(viewOf(game)))
@@ -52,14 +56,9 @@ export function resultRows(all: readonly Game[], year: number): ResultRow[] {
         visitor: game.visitor,
         number: gameNumber(game, games),
         mark,
-        label:
-          mark !== null
-            ? null
-            : viewOf(game) === "after"
-              ? "採点なし"
-              : statusLabel(game),
+        label: unmarkedLabel(game, today),
         predicted: game.prediction?.score ?? null,
-        result: game.result?.score ?? null,
+        result: finalOf(game)?.score ?? null,
       };
     })
     .sort((a, b) => b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
@@ -95,9 +94,17 @@ export function tally(rows: readonly ResultRow[]): Tally {
   const count = (mark: Mark) => rows.filter((row) => row.mark === mark).length;
   const counts = { "◎": count("◎"), "○": count("○"), "×": count("×") };
   const hits = counts["◎"] + counts["○"];
-  const total = hits + counts["×"];
   return {
     counts,
-    rate: total === 0 ? null : Math.round((hits / total) * 100),
+    rate: hitRate(hits, hits + counts["×"]),
   };
+}
+
+/** 一覧の行を開いたときに出す、試合前の理由。1つの理由を1行にする */
+export function reasonLines(game: Game): string[] {
+  return (
+    game.prediction?.writing?.reasons.map(
+      ({ title, note }) => `${title}。${note}`,
+    ) ?? []
+  );
 }

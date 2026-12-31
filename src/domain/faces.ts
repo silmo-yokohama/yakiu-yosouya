@@ -1,8 +1,9 @@
 // 仕様: SCR-fans
 // 点差から表情を選ぶ。AI には選ばせない
 
+import { finalOf } from "./games";
 import { grade, marginError } from "./score";
-import type { Score, Side } from "./site";
+import type { Game, Score, Side } from "./site";
 
 /** 炎目、笑顔、ジト目、白目、青ざめ、泣き顔、目とじ、怒り */
 export const FACES = [
@@ -53,6 +54,14 @@ export function fanFaceAfter(
     margin(afterSeventh, side) >= 0;
   if (result[side] === 0 || collapsed) return "blank";
   return lead <= -BIG_MARGIN ? "pale" : "cry";
+}
+
+/** 試合の今の見え方に合わせた顔。予想も結果も出せないときは空 */
+export function fanFace(game: Game, side: Side): Face | null {
+  const result = finalOf(game);
+  if (result) return fanFaceAfter(result.score, result.afterSeventh, side);
+  const predicted = game.prediction?.score;
+  return predicted ? fanFaceBefore(predicted, side) : null;
 }
 
 /** 答え合わせに出る予想屋の顔。採点しない試合は、結果を空で渡す */

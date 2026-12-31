@@ -9,6 +9,7 @@ import { addDays, monthDay } from "../../domain/dates";
 import { savingsText } from "../../domain/format";
 import {
   CHART,
+  LABEL,
   dayAt,
   readingAt,
   savingsChart,
@@ -80,7 +81,7 @@ function pick(team: TeamCode) {
           :y2="tick.y"
           :class="['tick', { zero: tick.zero }]"
         />
-        <text :x="CHART.left - 5" :y="tick.y + 4" text-anchor="end">
+        <text :x="tick.textX" :y="tick.textY" text-anchor="end">
           {{ tick.text }}
         </text>
       </g>
@@ -88,7 +89,7 @@ function pick(team: TeamCode) {
         v-for="month in chart.months"
         :key="month.text"
         :x="month.x"
-        :y="CHART.height - 6"
+        :y="month.y"
         text-anchor="middle"
         aria-hidden="true"
       >
@@ -101,10 +102,7 @@ function pick(team: TeamCode) {
       >
         <path :d="line.path" class="edge" />
         <path :d="line.path" :stroke="TEAMS[line.team].color" />
-        <path
-          :d="`M${CHART.right} ${line.endY}L${CHART.right + 12} ${line.labelY}`"
-          class="lead"
-        />
+        <path :d="line.leader" class="lead" />
         <g
           :role="ready ? 'button' : undefined"
           :tabindex="ready ? 0 : undefined"
@@ -116,18 +114,21 @@ function pick(team: TeamCode) {
           @keydown.space.prevent="pick(line.team)"
         >
           <rect
-            :x="CHART.right + 12"
-            :y="line.labelY - 9"
-            :width="line.labelWidth"
-            height="18"
+            :x="line.label.x"
+            :y="line.label.y"
+            :width="line.label.width"
+            :height="line.label.height"
             rx="3"
             :fill="TEAMS[line.team].color"
           />
           <text
-            :x="CHART.right + 12 + line.labelWidth / 2"
-            :y="line.labelY + 4"
+            :x="line.label.textX"
+            :y="line.label.textY"
             text-anchor="middle"
-            :style="{ fill: TEAMS[line.team].ink }"
+            :style="{
+              fill: TEAMS[line.team].ink,
+              fontSize: `${LABEL.font}px`,
+            }"
           >
             {{ TEAMS[line.team].name }}
           </text>
@@ -217,7 +218,8 @@ text {
   stroke-width: 1.4;
 }
 .label text {
-  font: 900 10.5px var(--display);
+  font-family: var(--display);
+  font-weight: 900;
 }
 .cursor {
   stroke: var(--ink);

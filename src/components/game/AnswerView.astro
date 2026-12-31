@@ -4,7 +4,7 @@
 import Character from "../Character.astro";
 import Prose from "../Prose.astro";
 import { seerFace } from "../../domain/faces";
-import { markOf } from "../../domain/games";
+import { answerName, markOf } from "../../domain/games";
 import type { Game, Result } from "../../domain/site";
 import { TEAMS } from "../../domain/teams";
 
@@ -22,7 +22,7 @@ const LINEUP = 9;
   <div class="wrap">
     <div class="head">
       <div>
-        <h2>{markOf(game) === "×" ? "言い訳" : "答え合わせ"}</h2>
+        <h2>{answerName(markOf(game))}</h2>
         {writing?.headline && <p class="headline">{writing.headline.text}</p>}
       </div>
       {predicted && (
