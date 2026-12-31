@@ -24,8 +24,10 @@ const ACCOUNT = new RegExp(
   "i",
 );
 
-/** データを置く名前のフォルダの下の JSON と YAML。見本だけを入れる。設定のファイルは、ほかの名前のフォルダに置く */
-const DATA_FILE = /(^|\/)(data|fixtures|samples)\/.*\.(json|ya?ml)$/i;
+/** 記録が入りうる JSON と YAML。見本だけを入れる */
+const DATA_FILE = /^(batch|src|scripts|tests|public)\/.*\.(json|ya?ml)$/i;
+/** そのうち、設定なので見本の印が要らないもの。`config` のフォルダと、ブラウザが決まった名前で読むファイル */
+const CONFIG_FILE = /(^|\/)config\/|^public\/manifest\.json$/;
 
 /** 文の中に埋め込んだ、写真やキャラの絵 */
 const EMBEDDED_IMAGE = /data:image\/(?!svg)[a-z.+-]+;base64,/i;
@@ -48,7 +50,11 @@ export function publicProblems(file: string, text: string): string[] {
   const problems: string[] = [];
   if (/\.html?$/i.test(file) && !text.includes(SAMPLE_MARK))
     problems.push(`ページの写しは入れない。見本なら「${SAMPLE_MARK}」と書く`);
-  if (DATA_FILE.test(file) && !text.includes(SAMPLE_MARK))
+  if (
+    DATA_FILE.test(file) &&
+    !CONFIG_FILE.test(file) &&
+    !text.includes(SAMPLE_MARK)
+  )
     problems.push(`集めた記録は入れない。見本なら「${SAMPLE_MARK}」と書く`);
   if (EMBEDDED_IMAGE.test(text)) problems.push("絵を埋め込まない");
   if (!LOCK.test(file) && ACCOUNT.test(text))

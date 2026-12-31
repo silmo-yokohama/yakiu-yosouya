@@ -31,13 +31,13 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
-        run: node scripts/check-public.ts --pull-request
+        run: npm run --silent check:public -- --pull-request
       - name: PR のコミット
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/check-public.ts --range "${BASE_SHA}..${HEAD_SHA}"
+        run: npm run --silent check:public -- --range "${BASE_SHA}..${HEAD_SHA}"
       - name: main に入ったコミット
         if: github.event_name == 'push'
         env:
@@ -49,4 +49,4 @@ jobs:
           if [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
             range="${AFTER}"
           fi
-          node scripts/check-public.ts --range "${range}"
+          npm run --silent check:public -- --range "${range}"

@@ -33,7 +33,7 @@ CodeQL は、まだ有効にしていない。GitHub の設定の画面か、Sil
 
 - 置き場所と名前は共通の [QA-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/quality.md#qa-12)、期待値の決め方は [QA-13](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/quality.md#qa-13) に従う
 - 1つの対象に決まらない検査は、Astro の側は `tests/`、Python の側は `batch/tests/` に置く
-- 取得元のページの見本は、架空の球団と選手を使って自分で書く。本物のページを写さない。見本の HTML と、`data`、`fixtures`、`samples` のフォルダに置く JSON と YAML には「架空の見本」と書く。設定の JSON と YAML は、ほかの名前のフォルダに置く
+- 取得元のページの見本は、架空の球団と選手を使って自分で書く。本物のページを写さない。見本の HTML、JSON、YAML には「架空の見本」と書く。設定の JSON と YAML は、`config` という名前のフォルダに置く（見本の印は要らない）
 - テストから、取得元のページ、AI、AWS を呼ばない。返ってくる形をまねたデータを渡す
 - 時刻と乱数は引数で渡し、いつ動かしても答えが変わらないようにする
 
