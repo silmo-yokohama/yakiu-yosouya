@@ -1,0 +1,19 @@
+#!/bin/sh
+# 仕様: docs/development/quality.md#コミットの前の検査
+# 変えたファイルだけを軽く確かめる。全部の検査は CI が回す
+set -eu
+
+staged() {
+  git diff --cached --name-only --diff-filter=ACMR -z -- "$@"
+}
+
+staged | xargs -0 -r npx --no-install prettier --check --ignore-unknown --
+staged '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.jsx' '*.mjs' '*.cjs' '*.astro' | xargs -0 -r npx --no-install eslint --max-warnings 0 --no-warn-ignored --
+# Python の側。uv が使う部品の版は batch/uv.lock で決まる。道筋は batch/ から見た形にする
+staged_batch() {
+  git diff --cached --name-only --diff-filter=ACMR --relative=batch/ -z -- 'batch/*.py'
+}
+staged_batch | xargs -0 -r uv run --directory batch --locked ruff format --check --
+staged_batch | xargs -0 -r uv run --directory batch --locked ruff check --
+npx --no-install check-docs
+npx --no-install lint-text --staged

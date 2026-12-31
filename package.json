@@ -1,0 +1,38 @@
+{
+  "name": "yakiu-yosouya",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "lint": "eslint --max-warnings 0",
+    "typecheck": "astro check",
+    "format": "prettier --write . && uv run --directory batch --locked ruff format",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "check:docs": "check-docs",
+    "check:batch": "uv lock --directory batch --check && uv run --directory batch --locked ruff format --check && uv run --directory batch --locked ruff check && uv run --directory batch --locked mypy && uv run --directory batch --locked pytest",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test && npm run check:batch && npm run check:docs && npm run build"
+  },
+  "dependencies": {
+    "astro": "7.5.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@types/node": "24.19.5",
+    "dev-guideline": "github:silmo-yokohama/dev-guideline#49f82d17f608876e754854f8baa5a2f180a65686",
+    "eslint": "10.17.0",
+    "eslint-plugin-astro": "3.2.3",
+    "prettier": "3.10.3",
+    "prettier-plugin-astro": "1.1.2",
+    "textlint": "16.1.4",
+    "textlint-rule-preset-ai-writing": "1.1.0",
+    "textlint-rule-preset-ja-technical-writing": "12.1.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

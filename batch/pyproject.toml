@@ -1,0 +1,54 @@
+# 仕様: docs/development/quality.md#自動の検査
+# 記録集め、計算、文章を受け持つ Python の側。版はリポジトリのタグで見るので、ここの version は使わない
+[project]
+name = "yakiu"
+version = "0.0.0"
+description = "やきう予想屋の記録集め、計算、文章"
+requires-python = ">=3.13,<3.14"
+dependencies = []
+
+[dependency-groups]
+dev = ["mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
+
+[tool.uv]
+package = false
+# 部品のインストールスクリプト（setup.py など）を動かさない。組み立て済みの wheel だけを入れる（DEP-03）
+no-build = true
+# 出たばかりの版を入れない。手で足すときと lock を作り直すときに効く（DEP-01）
+exclude-newer = "7 days"
+# 部品の版を固定する（DEP-02）
+add-bounds = "exact"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+  # 文書の書き方の決まりを全部は使わない。コメントは「なぜ」だけを書く（QA-10）
+  "D",
+  # ファイルの先頭の「仕様:」と「設計:」の行（DOC-08）を、消し忘れたコードと見なす
+  "ERA001",
+  # 著作権の行は書かない
+  "CPY001",
+  # 書式の道具とぶつかる
+  "COM812",
+  "ISC001",
+  # 日本語の全角の記号を、書き間違いと見なす決まり（QA-09）
+  "RUF001",
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# テストは assert で確かめる。テストの名前は、確かめる決まりを日本語で書く（QA-13）
+"**/test_*.py" = ["S101", "N802", "PLC2401", "PLR2004", "INP001"]
+
+[tool.mypy]
+strict = true
+files = ["yakiu", "tests"]
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib --strict-markers"
+pythonpath = ["."]
+testpaths = ["yakiu", "tests"]

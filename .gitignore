@@ -1,0 +1,36 @@
+# 部品
+/node_modules
+.venv/
+
+# 組み立てと検査で出るもの
+/dist/
+/.astro/
+/coverage/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# 公開リポジトリに入れないもの。取り込んだページと記録、キャラの絵（docs/specs/overview.md の OVW-promises）
+/local/
+
+# AWS の設定の控えと、値の入ったファイル
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+
+# 鍵と環境変数。名前と置き場所は docs/operations/environments.md にある
+.env
+.env.*
+*.key
+*.p12
+*.pem
+*.pfx
+
+# 人ごとの設定と、OS や道具が書くもの
+.claude/settings.local.json
+.claude/worktrees/
+.DS_Store
+*.log

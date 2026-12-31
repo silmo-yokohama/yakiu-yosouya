@@ -1,0 +1,4 @@
+# 道具が書くもの
+package-lock.json
+batch/uv.lock
+batch/.venv/

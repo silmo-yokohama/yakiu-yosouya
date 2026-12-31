@@ -1,0 +1,30 @@
+# 仕様: https://github.com/silmo-yokohama/ai-review/blob/v1/README.md
+# AI レビューの呼び出し口。中身は silmo-yokohama/ai-review の再利用ワークフローにある（@v1 の版）。
+# このファイルが持つのは、きっかけ（on:）、渡すラベルと道具、権限だけ。
+# - ラベルは使わない。下書きでない PR は、どのブランチに向けたものも全部レビューする
+# - 手で流す再レビュー（workflow_dispatch）は main からだけ動く。AWS の役割にこのリポジトリの main が足されるまでは、ログインで止まる（docs/roadmap.md の「用意するもの」）
+name: AI review
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: レビューし直す PR の番号
+        required: true
+        type: number
+
+permissions: {}
+
+jobs:
+  review:
+    uses: silmo-yokohama/ai-review/.github/workflows/review.yml@v1
+    # 再利用ワークフローのジョブと同じ権限を渡す。これより広くも狭くもしない
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+      id-token: write
+    with:
+      label: ""
