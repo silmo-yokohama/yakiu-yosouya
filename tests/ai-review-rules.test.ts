@@ -1,4 +1,4 @@
-// 仕様: docs/development/workflow.md#ok-が要る変更の当てはめ
+// 仕様: https://github.com/silmo-yokohama/ai-review/blob/v1/README.md#一覧の書き方
 import { readFileSync } from "node:fs";
 
 import { expect, test } from "vitest";

@@ -1,29 +1,7 @@
 // 仕様: OVW-promises
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
 import { describe, expect, test } from "vitest";
 
 import { publicProblems, SAMPLE_MARK } from "./public-files";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-
-test("公開リポジトリに入れないと決めたものが、1つもない", () => {
-  const files = execFileSync("git", ["ls-files", "-z"], {
-    cwd: root,
-    encoding: "utf8",
-  })
-    .split("\0")
-    .filter((file) => file !== "" && existsSync(root + file));
-  expect(files).toContain("package.json");
-  const found = files.flatMap((file) =>
-    publicProblems(file, readFileSync(root + file, "utf8")).map(
-      (why) => `${file}: ${why}`,
-    ),
-  );
-  expect(found).toEqual([]);
-});
 
 describe("入れないものの見分け方", () => {
   // 検査に自分で引っかからないように、つなげて作る
@@ -114,6 +92,7 @@ describe("入れないものの見分け方", () => {
     ["見本の住所", "infra/variables.tf", 'example = "alert@example.com"'],
     ["番号のない ARN", "infra/main.tf", "arn:aws:s3:::yakiu-prod-pages/*"],
     ["空のファイル", "a.md", ""],
+    ["記録ではない設定", "public/manifest.json", "{}"],
     ["11桁の数字", "a.md", `アカウント ${account.slice(1)}`],
     ["13桁の数字", "a.md", `アカウント ${account}0`],
     ["アカウントと書いていない12桁", "a.md", account],

@@ -38,8 +38,7 @@ approval:
       - eslint.config.mjs
       - tsconfig.json
       - vitest.config.ts
-      - tests/public-files.ts
-      - tests/public-files.test.ts
+      - tests/public-tree.test.ts
       - tests/dev-guideline-version.test.ts
       - tests/ai-review-rules.test.ts
       - scripts/

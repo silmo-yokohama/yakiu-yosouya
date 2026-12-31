@@ -24,8 +24,8 @@ const ACCOUNT = new RegExp(
   "i",
 );
 
-/** 記録が入りうるファイル。ここの JSON と YAML は、見本だけを入れる */
-const DATA_FILE = /^(batch|src|tests|public)\/.*\.(json|ya?ml)$/i;
+/** データを置く名前のフォルダの下の JSON と YAML。見本だけを入れる。設定のファイルは、ほかの名前のフォルダに置く */
+const DATA_FILE = /(^|\/)(data|fixtures|samples)\/.*\.(json|ya?ml)$/i;
 
 /** 文の中に埋め込んだ、写真やキャラの絵 */
 const EMBEDDED_IMAGE = /data:image\/(?!svg)[a-z.+-]+;base64,/i;

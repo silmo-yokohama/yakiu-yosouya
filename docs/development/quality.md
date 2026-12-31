@@ -19,9 +19,9 @@
 | 入れないもの   | `npm run check:public -- --range origin/main..HEAD` | 途中のコミットにも、公開リポジトリに入れないものが混ざっていないか                          |
 | 文章           | `npx --no-install lint-text --base origin/main`     | 変えた文書の読みやすさ                                                                      |
 
-手元では `npm run check` で回せる。回す順番は [package.json](../../package.json) の `check` が正本。「CI だけ」のもの、危ない書き方、文章は含まない。
+手元では `npm run check` で回せる。回す順番は [package.json](../../package.json) の `check` が正本。「CI だけ」のもの、危ない書き方、入れないもの、文章は含まない。push の前に、入れないものと文章の行も回す。
 
-公開リポジトリに入れないものの検査（[public-files.ts](../../tests/public-files.ts)）は、コミットの前に変えたファイルを、CI で PR の全部のコミットと最後の形を見る。見るのは、ファイルの名前とよくある形だけ。NPB公式の数字を書き写した文書までは見分けられないので、書く人が [守る約束](../specs/overview.md#ovw-promises-守る約束) を確かめる。
+公開リポジトリに入れないものの検査（[public-files.ts](../../scripts/public-files.ts)）は、コミットの前に変えたファイルを見る。CI では、PR の題、本文、全部のコミットと、最後の形を見る。main に入ったコミットの文も見る。見るのは、ファイルの名前とよくある形だけ。NPB公式の数字を書き写した文書までは見分けられないので、書く人が [守る約束](../specs/overview.md#ovw-promises-守る約束) を確かめる。
 
 CodeQL は、まだ有効にしていない。GitHub の設定の画面か、SilMo さんの権限でしか入れられないため、T3 の前の PC の作業で入れる（[用意するもの](../roadmap.md#用意するもの)）。入れたら、次の PR に CodeQL の結果が付くのを確かめて、この段落を消す。
 
@@ -33,7 +33,7 @@ CodeQL は、まだ有効にしていない。GitHub の設定の画面か、Sil
 
 - 置き場所と名前は共通の [QA-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/quality.md#qa-12)、期待値の決め方は [QA-13](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/quality.md#qa-13) に従う
 - 1つの対象に決まらない検査は、Astro の側は `tests/`、Python の側は `batch/tests/` に置く
-- 取得元のページの見本は、架空の球団と選手を使って自分で書く。本物のページを写さない。見本の HTML には「架空の見本」と書く
+- 取得元のページの見本は、架空の球団と選手を使って自分で書く。本物のページを写さない。見本の HTML と、`data`、`fixtures`、`samples` のフォルダに置く JSON と YAML には「架空の見本」と書く。設定の JSON と YAML は、ほかの名前のフォルダに置く
 - テストから、取得元のページ、AI、AWS を呼ばない。返ってくる形をまねたデータを渡す
 - 時刻と乱数は引数で渡し、いつ動かしても答えが変わらないようにする
 

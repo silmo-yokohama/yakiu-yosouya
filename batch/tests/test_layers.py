@@ -37,6 +37,16 @@ PURE = {
 IMPURE_CALLS = {"now", "today", "utcnow", "open", "input", "print", "__import__", "eval", "exec"}
 
 
+# 設計書の ARC-layers の表を写したもの。上の一覧を誤ってゆるめたときに気づくために、別に書く
+DESIGN = [
+    ("domain", ""),
+    ("sources", "domain"),
+    ("store", "domain"),
+    ("writer", "domain"),
+    ("jobs", "domain sources store writer"),
+]
+
+
 def _imports(source: str) -> list[str]:
     names: list[str] = []
     for node in ast.walk(ast.parse(source)):
@@ -118,19 +128,16 @@ def test_計算の層から計算の標準の部品は使える() -> None:
     assert problems("domain", "import math\nfrom datetime import date\nx = date(2027, 3, 26)") == []
 
 
-@pytest.mark.parametrize(
-    ("layer", "target"),
-    [(a, b) for a in ALLOWED for b in ALLOWED if a != b and b not in ALLOWED[a]],
-)
-def test_決めていない向きはどれも止まる(layer: str, target: str) -> None:
-    assert problems(layer, f"import yakiu.{target}.x") == [f"{layer} から {target} は使わない"]
+def test_使ってよい層は設計書の表と同じ() -> None:
+    assert {layer: set(targets.split()) for layer, targets in DESIGN} == ALLOWED
 
 
-@pytest.mark.parametrize(
-    ("layer", "target"), [(a, b) for a in ALLOWED for b in ALLOWED if a == b or b in ALLOWED[a]]
-)
-def test_決めた向きはどれも通る(layer: str, target: str) -> None:
-    assert problems(layer, f"import yakiu.{target}.x") == []
+@pytest.mark.parametrize(("layer", "targets"), DESIGN)
+def test_どの層も設計書で決めた層だけを使える(layer: str, targets: str) -> None:
+    for target, _ in DESIGN:
+        usable = target == layer or target in targets.split()
+        expected = [] if usable else [f"{layer} から {target} は使わない"]
+        assert problems(layer, f"import yakiu.{target}.x") == expected
 
 
 @pytest.mark.parametrize("name", sorted(IMPURE_CALLS))
