@@ -46,6 +46,30 @@ export function statusLabel(game: Game): string | null {
   return LABELS[game.status];
 }
 
+/** 試合の日が過ぎたのに、結果がまだ入っていない */
+export function isOverdue(game: Game, today: IsoDate): boolean {
+  return game.status === "scheduled" && game.date < today;
+}
+export const OVERDUE_LABEL = "結果を確認中";
+
+/** ダブルヘッダーの何試合目か。例: 第1試合。1日1試合なら空 */
+export function gameNumber(game: Game, games: readonly Game[]): string | null {
+  const same = games
+    .filter(
+      (each) =>
+        each.date === game.date &&
+        each.home === game.home &&
+        each.visitor === game.visitor,
+    )
+    .sort(
+      (a, b) =>
+        a.startsAt.localeCompare(b.startsAt) || a.id.localeCompare(b.id),
+    );
+  return same.length < 2
+    ? null
+    : `第${same.findIndex((each) => each.id === game.id) + 1}試合`;
+}
+
 /** 採点の印。採点しない試合と、予想のスコアがない試合は空 */
 export function markOf(game: Game): Mark | null {
   const predicted = game.prediction?.score;

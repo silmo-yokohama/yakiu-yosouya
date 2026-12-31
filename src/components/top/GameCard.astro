@@ -7,15 +7,22 @@ import ChanceBar from "../game/ChanceBar.astro";
 import { ADDRESS } from "../../domain/address";
 import { answerTime } from "../../domain/dates";
 import { fanFaceAfter, fanFaceBefore } from "../../domain/faces";
-import { markOf, statusLabel, viewOf } from "../../domain/games";
-import type { Game, Side } from "../../domain/site";
+import {
+  OVERDUE_LABEL,
+  isOverdue,
+  markOf,
+  statusLabel,
+  viewOf,
+} from "../../domain/games";
+import type { Game, IsoDate, Side } from "../../domain/site";
 
 interface Props {
   game: Game;
+  today: IsoDate;
   /** 終わった試合がほかにあるとき、まだの試合に答え合わせの時刻を出す */
   answered?: boolean;
 }
-const { game, answered = false } = Astro.props;
+const { game, today, answered = false } = Astro.props;
 const { prediction, result, starters } = game;
 const view = viewOf(game);
 const mark = markOf(game);
@@ -28,17 +35,20 @@ const faceOf = (side: Side) =>
     : predicted && fanFaceBefore(predicted, side);
 const state =
   statusLabel(game) ??
+  (isOverdue(game, today) ? OVERDUE_LABEL : null) ??
   (answered && view === "before"
     ? `答え合わせは${answerTime(game.startsAt)}`
     : starters.home && starters.visitor
       ? `先発 ${starters.home}、${starters.visitor}`
       : null);
 const statusNote = {
-  waiting: "先発の発表待ち。予想はまだ出さない",
+  waiting: isOverdue(game, today)
+    ? "予想は出さなかった"
+    : "先発の発表待ち。予想はまだ出さない",
   before: null,
   after: null,
   off: "採点しない",
-  suspended: "終わった日に採点する",
+  suspended: prediction ? "終わった日に採点する" : "予想がないので採点しない",
   withheld: "結果の数字は出していない",
 }[view];
 const teaser = final

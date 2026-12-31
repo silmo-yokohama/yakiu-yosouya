@@ -21,8 +21,8 @@ export const getStaticPaths = () => [
 ];
 
 const site = loadSite();
-const { preseason, season, standings, today } = site;
-const phase = phaseOf(today, season);
+const { preseason, season, standings } = site;
+const phase = phaseOf(site);
 const opened = phase !== "before";
 const finished = phase === "after";
 const gaps = opened ? rankGaps(preseason, standings) : [];

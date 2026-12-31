@@ -26,7 +26,7 @@ export interface Sourced {
   readonly sources: readonly Source[];
 }
 
-/** 予想屋かファンの文。改行はそのまま出し、*で囲んだ所* に黄色を引く。HTML としては扱わない */
+/** 予想屋かファンの文。改行はそのまま出し、理屈や言い訳の段落では、*で囲んだ所* に黄色を引く。HTML としては扱わない */
 export interface Line extends Sourced {
   readonly text: string;
 }
@@ -68,6 +68,7 @@ export interface Material extends Sourced {
 
 export interface BarRow {
   readonly label: string;
+  /** 0以上。負の数がある図は line を選ぶ */
   readonly value: number;
   readonly text: string;
   readonly highlight: boolean;

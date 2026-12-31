@@ -5,6 +5,7 @@ import Prose from "../Prose.astro";
 import Speech from "../Speech.astro";
 import { preseasonFace } from "../../domain/faces";
 import { signed } from "../../domain/format";
+import { finishShade } from "../../domain/shapes";
 import type { PreseasonFactors, PreseasonTeam } from "../../domain/site";
 
 interface Props {
@@ -19,10 +20,6 @@ const FACTORS: readonly [keyof PreseasonFactors, string][] = [
   ["dh", "DH"],
   ["farm", "二軍"],
 ];
-/** この割合から、白い字のほうが読める濃さになる */
-const DARK_PERCENT = 50;
-const shade = (percent: number) =>
-  `rgb(23 105 181 / ${Math.min(1, 0.06 + percent * 0.0125)})`;
 ---
 
 <dl class="factors">
@@ -61,8 +58,10 @@ const shade = (percent: number) =>
 >
   {data.finish.map((percent) => (
     <li
-      class:list={{ dark: percent >= DARK_PERCENT }}
-      style={{ background: shade(percent) }}
+      class:list={{ dark: finishShade(percent).dark }}
+      style={{
+        background: `rgb(23 105 181 / ${finishShade(percent).opacity})`,
+      }}
     >
       {percent}
     </li>

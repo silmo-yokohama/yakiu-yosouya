@@ -58,6 +58,9 @@ export function xOfDay(day: number, days: number): number {
 }
 
 /** 図の横の位置から、開幕からの日数を出す。図の外は端に寄せる */
+/** 右の端の日をなぞりやすくする、はみ出しの幅 */
+const TOUCH_MARGIN = 6;
+
 export function dayOfX(x: number, days: number): number {
   const ratio = (x - CHART.left) / (CHART.right - CHART.left);
   return Math.min(days, Math.max(0, Math.round(ratio * days)));
@@ -138,4 +141,10 @@ export function savingsChart(
     };
   });
   return { from, days, ticks, months, lines };
+}
+
+/** 図の左の端を0、右の端を1としたときの位置から、なぞった日を出す。球団名の上では空 */
+export function dayAt(ratio: number, days: number): number | null {
+  const x = ratio * CHART.width;
+  return x <= CHART.right + TOUCH_MARGIN ? dayOfX(x, days) : null;
 }

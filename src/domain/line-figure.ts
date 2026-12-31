@@ -15,10 +15,13 @@ export function linePoints(
   values: readonly number[],
 ): { x: number; y: number }[] {
   const { width, baseline, side, rise } = LINE_FIGURE;
-  const max = Math.max(...values);
+  const top = Math.max(0, ...values);
+  // 負の数があるときだけ、下の端を0より下げる
+  const bottom = Math.min(0, ...values);
+  const range = top - bottom || 1;
   const step = (width - side * 2) / Math.max(1, values.length - 1);
   return values.map((value, index) => ({
     x: Math.round(side + step * index),
-    y: Math.round(baseline - (max > 0 ? (rise * value) / max : 0)),
+    y: Math.round(baseline - (rise * (value - bottom)) / range),
   }));
 }

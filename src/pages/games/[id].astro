@@ -12,8 +12,14 @@ import Stage from "../../components/Stage.astro";
 import TopBar from "../../components/TopBar.astro";
 import { loadSite } from "../../data/site";
 import { ADDRESS } from "../../domain/address";
-import { answerTime, clock, monthDayWeek } from "../../domain/dates";
-import { matchName, viewOf } from "../../domain/games";
+import { answerTime, monthDayWeek, updateTime } from "../../domain/dates";
+import {
+  OVERDUE_LABEL,
+  gameNumber,
+  isOverdue,
+  matchName,
+  viewOf,
+} from "../../domain/games";
 import type { Game } from "../../domain/site";
 
 export function getStaticPaths() {
@@ -32,12 +38,15 @@ const view = viewOf(game);
 const { prediction, result, starters } = game;
 const answered = view === "after" && result !== null;
 const say = answered ? null : prediction?.writing?.say;
-const title = `${monthDayWeek(game.date)} ${matchName(game)}`;
+const number = gameNumber(game, site.games);
+const title = `${monthDayWeek(game.date)} ${matchName(game)}${number ? ` ${number}` : ""}`;
 const note = answered
-  ? `${clock(result.updatedAt)}に更新`
-  : view === "before"
-    ? `答え合わせは${answerTime(game.startsAt)}`
-    : undefined;
+  ? `${updateTime(result.updatedAt, game.date)}に更新`
+  : isOverdue(game, site.today)
+    ? OVERDUE_LABEL
+    : view === "before"
+      ? `答え合わせは${answerTime(game.startsAt)}`
+      : undefined;
 ---
 
 <Layout
@@ -50,7 +59,7 @@ const note = answered
     <div class="wrap">
       <div class="head">
         <p>
-          {monthDayWeek(game.date)} {game.startsAt} {game.park}
+          {monthDayWeek(game.date)} {number} {game.startsAt} {game.park}
           {(starters.home || starters.visitor) && (
             <>
               <br />
@@ -63,7 +72,7 @@ const note = answered
           <Seer />
         </span>
       </div>
-      <ScoreBoard game={game} />
+      <ScoreBoard game={game} today={site.today} />
       {say && <p class="say">{say.text}</p>}
       <Fans game={game} />
     </div>

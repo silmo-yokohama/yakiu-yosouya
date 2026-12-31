@@ -3,6 +3,7 @@
 // 予測したスタメンと、今日の相手先発との成績
 import TeamTag from "../TeamTag.astro";
 import { averageText } from "../../domain/format";
+import { isHot } from "../../domain/shapes";
 import type { Batter, Pair } from "../../domain/site";
 import type { TeamCode } from "../../domain/teams";
 
@@ -12,8 +13,6 @@ interface Props {
   lineup: Pair<readonly Batter[]>;
 }
 const { home, visitor, lineup } = Astro.props;
-/** これ以上の打率を赤くする */
-const HOT_AVERAGE = 0.35;
 const order = lineup.home.map((batter, index) => [
   batter,
   lineup.visitor[index],
@@ -40,7 +39,7 @@ const order = lineup.home.map((batter, index) => [
               <>
                 <span class="line">
                   <span>{batter.name}</span>
-                  <b class:list={{ hot: batter.recentAverage >= HOT_AVERAGE }}>
+                  <b class:list={{ hot: isHot(batter.recentAverage) }}>
                     {averageText(batter.recentAverage)}
                   </b>
                 </span>

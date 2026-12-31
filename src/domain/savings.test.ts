@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 
 import {
   CHART,
+  dayAt,
   dayOfX,
   readingAt,
   savingsAt,
@@ -67,4 +68,9 @@ test("球団名が下にはみ出さない", () => {
 test("月の変わり目に、月の名前を出す", () => {
   const chart = savingsChart(series, "2031-03-28", "2031-05-10");
   expect(chart.months.map((month) => month.text)).toEqual(["4月", "5月"]);
+});
+
+test("球団名の上をなぞっても、日付は動かない", () => {
+  expect(dayAt(0, 10)).toBe(0);
+  expect(dayAt(1, 10)).toBeNull();
 });

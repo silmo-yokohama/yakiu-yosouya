@@ -503,3 +503,21 @@ export function finishedGames(date: IsoDate): Game[] {
     finished(at(games, 5), pair(0, 1)),
   ];
 }
+
+/** たまにしか起きない試合。ダブルヘッダー、予想のないまま終わった試合、結果がまだ入らない試合 */
+export function rareGames(date: IsoDate, nextDate: IsoDate): Game[] {
+  const games = morningGames(date);
+  const second = (index: number, round: string): Game => ({
+    ...at(games, index),
+    id: `${at(games, index).id.slice(0, -2)}${round}`,
+    startsAt: "20:30",
+  });
+  return [
+    finished({ ...second(0, "06"), prediction: null }, pair(5, 4), {
+      updatedAt: `${nextDate}T11:00`,
+      lineupHits: null,
+      writing: null,
+    }),
+    second(5, "06"),
+  ];
+}

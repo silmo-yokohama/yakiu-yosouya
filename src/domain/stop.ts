@@ -48,12 +48,13 @@ export function withoutStopped(
   const prediction = (p: Prediction): Prediction => {
     const materials = p.materials.filter(ok);
     const whole = materials.length === p.materials.length;
+    const removed = p.materials.filter((m) => !ok(m)).map((m) => m.label);
     return {
       ...p,
       materials,
       // 並んだ材料を足しても合わない合計は出さない
       expected: whole ? p.expected : null,
-      reversedBy: whole ? p.reversedBy : [],
+      reversedBy: p.reversedBy.filter((label) => !removed.includes(label)),
       swing: keep(p.swing),
       sabermetrics: keep(p.sabermetrics),
       writing: p.writing && predictionWriting(p.writing),

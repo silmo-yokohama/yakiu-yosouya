@@ -1,11 +1,17 @@
 // 仕様: SCR-archive, PRC-scoring
 import { expect, test } from "vitest";
 
-import { filterRows, groupByDate, resultRows, tally } from "./results";
+import {
+  filterRows,
+  groupByDate,
+  resultRows,
+  resultYears,
+  tally,
+} from "./results";
 import { finishedGames, morningGames, nightGames } from "../data/sample/games";
 
 const games = [...finishedGames("2031-05-02"), ...nightGames("2031-05-03")];
-const rows = resultRows(games);
+const rows = resultRows(games, 2031);
 
 test("新しい日から並べる", () => {
   expect(groupByDate(rows).map((group) => group.date)).toEqual([
@@ -15,7 +21,7 @@ test("新しい日から並べる", () => {
 });
 
 test("試合前の試合は並べない", () => {
-  expect(resultRows(morningGames("2031-05-03"))).toEqual([]);
+  expect(resultRows(morningGames("2031-05-03"), 2031)).toEqual([]);
 });
 
 test("中止とノーゲームは、言葉で出して採点の数に入れない", () => {
@@ -42,4 +48,12 @@ test("勝敗の当たりの割合は、◎と○を採点した試合の数で�
   const { counts, rate } = tally(rows);
   expect(counts).toEqual({ "◎": 2, "○": 1, "×": 3 });
   expect(rate).toBe(50);
+});
+
+test("ほかの年の試合は、別のページに分ける", () => {
+  const two = [...games, ...finishedGames("2032-05-02")];
+  expect(resultRows(two, 2031)).toHaveLength(12);
+  expect(resultRows(two, 2032)).toHaveLength(6);
+  const season = { year: 2032, openingDay: "2032-03-28", finishedOn: null };
+  expect(resultYears({ games: two, season })).toEqual([2032, 2031]);
 });

@@ -145,11 +145,14 @@ async function toggle(id: string) {
               >{{ TEAMS[row.visitor].name }}</span
             >
           </span>
-          <small>{{
-            row.predicted
-              ? `予想 ${row.predicted.home}-${row.predicted.visitor}`
-              : "予想なし"
-          }}</small>
+          <small
+            ><template v-if="row.number">{{ row.number }}<br /></template
+            >{{
+              row.predicted
+                ? `予想 ${row.predicted.home}-${row.predicted.visitor}`
+                : "予想なし"
+            }}</small
+          >
         </component>
         <div v-if="opened === row.id" class="reasons">
           <p v-if="!reasons[row.id]">読み込み中</p>
@@ -274,6 +277,7 @@ section > ul > li {
   font: 900 24px/1 var(--display);
 }
 .word {
+  text-wrap: balance;
   font-size: 12px;
   line-height: 1.25;
 }

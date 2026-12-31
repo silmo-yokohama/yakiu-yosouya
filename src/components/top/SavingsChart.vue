@@ -9,7 +9,7 @@ import { addDays, monthDay } from "../../domain/dates";
 import { savingsText } from "../../domain/format";
 import {
   CHART,
-  dayOfX,
+  dayAt,
   readingAt,
   savingsChart,
   xOfDay,
@@ -47,8 +47,8 @@ const lines = computed(() =>
 
 function trace(event: PointerEvent) {
   const box = (event.currentTarget as SVGElement).getBoundingClientRect();
-  const x = ((event.clientX - box.left) / box.width) * CHART.width;
-  if (x <= CHART.right + 6) day.value = dayOfX(x, chart.days);
+  const found = dayAt((event.clientX - box.left) / box.width, chart.days);
+  if (found !== null) day.value = found;
 }
 function pick(team: TeamCode) {
   picked.value = picked.value === team ? null : team;

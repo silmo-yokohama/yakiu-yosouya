@@ -6,15 +6,22 @@ import Layout from "../../components/Layout.astro";
 import PageHead from "../../components/PageHead.astro";
 import ResultsList from "../../components/results/ResultsList.vue";
 import { loadSite } from "../../data/site";
-import { resultRows } from "../../domain/results";
+import { ADDRESS } from "../../domain/address";
+import { resultRows, resultYears } from "../../domain/results";
 
-export const getStaticPaths = () => [
-  { params: { year: String(loadSite().season.year) } },
-];
+export const getStaticPaths = () =>
+  resultYears(loadSite()).map((year) => ({
+    params: { year: String(year) },
+    props: { year },
+  }));
 
+interface Props {
+  year: number;
+}
+const { year } = Astro.props;
 const site = loadSite();
-const { year } = site.season;
-const rows = resultRows(site.games);
+const rows = resultRows(site.games, year);
+const others = resultYears(site).filter((each) => each !== year);
 ---
 
 <Layout
@@ -31,6 +38,11 @@ const rows = resultRows(site.games);
       <p class="note">
         ◎は点数まで的中、○は勝敗か引き分けが的中、×は外れ。中止とノーゲームは採点しない。行を押すと、試合前に書いた理由が読める
       </p>
+      {others.map((each) => (
+        <a class="button" href={ADDRESS.results(each)}>
+          {each}年の答え合わせを見る
+        </a>
+      ))}
     </div>
   </section>
   <Ad />

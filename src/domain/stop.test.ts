@@ -67,3 +67,14 @@ test("スイッチが読めないときと、値がないときは、止まっ�
   expect(stoppedSources({ npb: true })).toEqual(["basement"]);
   expect(stoppedSources({ npb: true, basement: true })).toEqual([]);
 });
+
+test("計算と逆にしたわけは、止めた材料だけを外して残す", () => {
+  const found = withoutStopped(site, ["basement"]).games.find(
+    (game) => game.prediction?.reversedBy.length,
+  );
+  expect(found?.prediction?.reversedBy).toEqual(["今季の対戦", "最近の勢い"]);
+  const stopped = withoutStopped(site, ["npb"]);
+  expect(
+    stopped.games.flatMap((game) => game.prediction?.reversedBy ?? []),
+  ).toEqual([]);
+});

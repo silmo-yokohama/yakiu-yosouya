@@ -21,7 +21,7 @@ interface Props {
 const { site } = Astro.props;
 const { season, standings, preseason, today } = site;
 const board = boardOf(site);
-const finished = phaseOf(today, season) === "after";
+const finished = phaseOf(site) === "after";
 const gaps = rankGaps(preseason, standings);
 const teams = gaps.flatMap((gap) => gap.rows).length;
 const day = board.date === today ? "きょう" : monthDay(board.date ?? today);
@@ -47,13 +47,13 @@ const previousDay = board.previous[0]?.date;
             ? board.answered
               ? "終わった試合から、夕方6時と夜10時に更新"
               : "朝11時に公開"
-            : finished
-              ? "今シーズンの最後の試合"
+            : board.date !== null && board.date === season.finishedOn
+              ? "公式戦の最後の試合"
               : "きょうは試合がないので、前の試合の日のまま"}
         </small>
       </h2>
       {board.games.map((game) => (
-        <GameCard game={game} answered={board.answered} />
+        <GameCard game={game} today={today} answered={board.answered} />
       ))}
     </div>
   </div>
@@ -64,7 +64,7 @@ const previousDay = board.previous[0]?.date;
   <section class="band">
     <div class="wrap">
       <h2>{monthDayWeek(previousDay)}の答え合わせ</h2>
-      <PreviousGames games={board.previous} />
+      <PreviousGames games={board.previous} today={today} />
       <a class="button" href={ADDRESS.results(season.year)}>
         過去の答え合わせを見る
       </a>

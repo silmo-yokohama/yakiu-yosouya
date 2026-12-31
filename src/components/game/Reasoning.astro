@@ -5,6 +5,7 @@ import Ad from "../Ad.astro";
 import Prose from "../Prose.astro";
 import TeamTag from "../TeamTag.astro";
 import Track from "../Track.astro";
+import ChanceBar from "./ChanceBar.astro";
 import FigureView from "./FigureView.astro";
 import MaterialTable from "./MaterialTable.astro";
 import OddsChart from "./OddsChart.astro";
@@ -71,6 +72,13 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
 <section class:list={["band", { dark: oddsDark }]}>
   <div class="wrap">
     <h2>スコアの出やすさ</h2>
+    {folded && (
+      <ChanceBar
+        chance={prediction.chance}
+        home={game.home}
+        visitor={game.visitor}
+      />
+    )}
     <OddsChart game={game} prediction={prediction} />
     {swing && (
       <>

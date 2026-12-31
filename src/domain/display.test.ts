@@ -91,3 +91,7 @@ test("折れ線は、いちばん大きい値がいちばん上に来る", () =>
   expect(last?.y).toBe(80);
   expect(linePoints([0])[0]?.y).toBe(122);
 });
+
+test("負の数が混ざっても、折れ線が図の外に出ない", () => {
+  expect(linePoints([1, -5]).map((point) => point.y)).toEqual([38, 122]);
+});

@@ -18,7 +18,7 @@ export function averageText(value: number): string {
   return value.toFixed(3).replace(/^0/, "");
 }
 
-/** いちばん大きい値を100としたときの長さ（%） */
+/** いちばん大きい値を100としたときの長さ（%）。負の数は長さにできないので0にする */
 export function share(value: number, max: number): number {
-  return max === 0 ? 0 : (Math.abs(value) / max) * 100;
+  return max <= 0 ? 0 : (Math.max(0, value) / max) * 100;
 }

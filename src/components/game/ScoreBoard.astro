@@ -5,6 +5,7 @@ import TeamTag from "../TeamTag.astro";
 import ChanceBar from "./ChanceBar.astro";
 import { clock } from "../../domain/dates";
 import {
+  isOverdue,
   markOf,
   matchName,
   statusLabel,
@@ -12,17 +13,19 @@ import {
   viewOf,
   winnerText,
 } from "../../domain/games";
-import type { Game } from "../../domain/site";
+import type { Game, IsoDate } from "../../domain/site";
 import { TEAMS } from "../../domain/teams";
 
 interface Props {
   game: Game;
+  today: IsoDate;
 }
-const { game } = Astro.props;
+const { game, today } = Astro.props;
 const { prediction, result, home, visitor } = game;
 const view = viewOf(game);
 const label = statusLabel(game);
 const mark = markOf(game);
+const overdue = isOverdue(game, today);
 const answered = view === "after" && result !== null;
 const score = answered ? result.score : (prediction?.score ?? null);
 const kicker = answered
@@ -36,14 +39,14 @@ const kicker = answered
 
 <div class="board">
   <div class="panel main">
-    {view === "waiting" || !prediction ? (
+    {!answered && !prediction ? (
       <>
         <h1 class="words">{matchName(game)}</h1>
-        <p class="lead">{label ?? "先発の発表待ち"}</p>
+        <p class="lead">{label ?? (overdue ? "予想なし" : "先発の発表待ち")}</p>
         <p class="small">
-          {label === null
+          {label === null && !overdue
             ? "両チームの予告先発が出そろってから予想します"
-            : "予想を出す前に決まったので、採点しません"}
+            : "先発の発表が間に合わず、予想を出しませんでした。採点しません"}
         </p>
       </>
     ) : (
@@ -72,10 +75,10 @@ const kicker = answered
             </p>
           </>
         )}
-        {!answered && (
+        {!answered && prediction && (
           <ChanceBar chance={prediction.chance} home={home} visitor={visitor} />
         )}
-        {!answered && (
+        {!answered && prediction && (
           <p class="small">{clock(prediction.publishedAt)}に公開</p>
         )}
         {view === "off" && <p class="small">採点しません</p>}
@@ -89,7 +92,7 @@ const kicker = answered
           <div class="verdict">
             {mark && <b class={mark === "×" ? "miss" : "hit"}>{mark}</b>}
             <p>
-              {prediction.score ? (
+              {prediction?.score ? (
                 <>
                   AIの予想は{" "}
                   <strong>
@@ -97,13 +100,16 @@ const kicker = answered
                   </strong>
                 </>
               ) : (
-                "AIの予想がない日なので、採点しません"
+                "AIの予想がないので、採点しません"
               )}
               {mark && (
                 <>
                   <br />
                   {verdict(mark)}
                 </>
+              )}
+              {prediction && (
+                <small>予想は{clock(prediction.publishedAt)}に公開</small>
               )}
             </p>
           </div>
@@ -166,7 +172,13 @@ const kicker = answered
     text-align: left;
   }
   .verdict b {
+    flex: none;
     font: 900 40px/1 var(--display);
+  }
+  .verdict small {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
   }
   .verdict strong {
     font: 700 22px/1 var(--number);

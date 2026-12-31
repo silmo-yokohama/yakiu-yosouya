@@ -1,7 +1,7 @@
 ---
 // 仕様: SCR-charts
 // 横の棒グラフ。角を丸めず、左の同じ線からのばす
-import { share } from "../../domain/format";
+import { barLength } from "../../domain/shapes";
 
 interface Props {
   title: string;
@@ -31,7 +31,7 @@ const {
         <span class="bar">
           <i
             style={{
-              width: `${share(value, max) * 0.72}%`,
+              width: `${barLength(value, max)}%`,
               ...(color && { background: color }),
             }}
           />

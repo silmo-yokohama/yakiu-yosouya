@@ -1,7 +1,14 @@
 // 仕様: SCR-top, SCR-game, PRC-trouble, PRC-scoring
 import { expect, test } from "vitest";
 
-import { boardOf, markOf, statusLabel, viewOf } from "./games";
+import {
+  boardOf,
+  gameNumber,
+  isOverdue,
+  markOf,
+  statusLabel,
+  viewOf,
+} from "./games";
 import type { Game, GameStatus, Prediction, Result, Score } from "./site";
 
 const score = (home: number, visitor: number): Score => ({ home, visitor });
@@ -117,4 +124,27 @@ test("試合のない日は、前の試合の日の中身のままにする", ()
 test("これからの日の試合は、まだ板に出さない", () => {
   const board = boardOf({ today: "2031-05-02", games: [yesterday, today] });
   expect(board.games).toEqual([yesterday]);
+});
+
+test("予想のないまま終わった試合は、結果を出し、採点しない", () => {
+  const unpredicted = game("final", "waiting", score(5, 4));
+  expect(viewOf(unpredicted)).toBe("after");
+  expect(markOf(unpredicted)).toBeNull();
+});
+
+test("試合の日が過ぎても結果のない試合を、見分ける", () => {
+  expect(isOverdue(game("scheduled"), "2031-05-03")).toBe(false);
+  expect(isOverdue(game("scheduled"), "2031-05-04")).toBe(true);
+  expect(isOverdue(game("cancelled"), "2031-05-04")).toBe(false);
+});
+
+test("ダブルヘッダーは、始まる順に第1試合、第2試合と付ける", () => {
+  const first = { ...game("scheduled"), id: "b", startsAt: "13:00" };
+  const second = { ...game("scheduled"), id: "a", startsAt: "18:00" };
+  const both = [second, first, yesterday];
+  expect(both.map((each) => gameNumber(each, both))).toEqual([
+    "第2試合",
+    "第1試合",
+    null,
+  ]);
 });

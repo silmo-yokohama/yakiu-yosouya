@@ -38,7 +38,7 @@ export function materialBoard(materials: readonly Material[]): MaterialBoard {
       material,
       side: even ? null : gap > 0 ? "home" : "visitor",
       runs: Math.abs(gap),
-      length: even ? 0 : Math.max(SHORTEST_BAR, share(gap, max)),
+      length: even ? 0 : Math.max(SHORTEST_BAR, share(Math.abs(gap), max)),
     };
   });
   const scored = rows.filter((row) => row.material.inScore);

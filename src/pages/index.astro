@@ -9,7 +9,7 @@ import { ADDRESS } from "../domain/address";
 import { phaseOf } from "../domain/dates";
 
 const site = loadSite();
-const before = phaseOf(site.today, site.season) === "before";
+const before = phaseOf(site) === "before";
 const Main = before ? BeforeOpening : InSeason;
 const link = before
   ? { href: ADDRESS.about, label: "予想の作り方" }

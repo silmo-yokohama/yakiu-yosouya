@@ -2,8 +2,7 @@
 // 仕様: SCR-charts
 // スコアの出やすさの上位5つと、4点差以上つく確率
 import TeamTag from "../TeamTag.astro";
-import { share } from "../../domain/format";
-import { winner } from "../../domain/score";
+import { oddsRows } from "../../domain/shapes";
 import type { Game, Prediction } from "../../domain/site";
 import { TEAMS } from "../../domain/teams";
 
@@ -12,19 +11,8 @@ interface Props {
   prediction: Prediction;
 }
 const { game, prediction } = Astro.props;
-const { score: own, odds, bigMargin, ownOdds } = prediction;
-const max = Math.max(...odds.map((each) => each.percent));
-const rows = odds.map(({ score, percent }) => {
-  const side = winner(score);
-  return {
-    score,
-    percent,
-    winning: side && game[side],
-    length: share(percent, max) * 0.66,
-    color: side === null ? "#b9c0cc" : TEAMS[game[side]].color,
-    ours: own?.home === score.home && own.visitor === score.visitor,
-  };
-});
+const { score: own, bigMargin, ownOdds } = prediction;
+const rows = oddsRows(game, prediction);
 ---
 
 <figure>
@@ -33,14 +21,19 @@ const rows = odds.map(({ score, percent }) => {
     {TEAMS[game.visitor].name}）
   </figcaption>
   <ul>
-    {rows.map(({ score, percent, winning, length, color, ours }) => (
+    {rows.map(({ score, percent, winning, length, ours }) => (
       <li class:list={{ ours }}>
         <b>
           {score.home}-{score.visitor}
         </b>
         <small>{winning ? <TeamTag team={winning} /> : "引き分け"}</small>
         <span>
-          <i style={{ width: `${length}%`, background: color }} />
+          <i
+            style={{
+              width: `${length}%`,
+              background: winning ? TEAMS[winning].color : "#b9c0cc",
+            }}
+          />
           {percent.toFixed(1)}%
         </span>
       </li>

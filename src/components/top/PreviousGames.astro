@@ -4,14 +4,24 @@
 import Character from "../Character.astro";
 import { ADDRESS } from "../../domain/address";
 import { seerFace } from "../../domain/faces";
-import { markOf, matchName, statusLabel, viewOf } from "../../domain/games";
-import type { Game } from "../../domain/site";
+import {
+  OVERDUE_LABEL,
+  gameNumber,
+  isOverdue,
+  markOf,
+  matchName,
+  statusLabel,
+  viewOf,
+} from "../../domain/games";
+import type { Game, IsoDate } from "../../domain/site";
 import { TEAMS } from "../../domain/teams";
 
 interface Props {
   games: readonly Game[];
+  today: IsoDate;
 }
-const rows = Astro.props.games.map((game) => {
+const { games, today } = Astro.props;
+const rows = games.map((game) => {
   const mark = markOf(game);
   const predicted = game.prediction?.score ?? null;
   const result = viewOf(game) === "after" ? game.result : null;
@@ -25,17 +35,23 @@ const rows = Astro.props.games.map((game) => {
     title: result
       ? `${TEAMS[game.home].name} ${result.score.home}-${result.score.visitor} ${TEAMS[game.visitor].name}`
       : matchName(game),
+    number: gameNumber(game, games),
     note: predicted
       ? `予想は ${predicted.home}-${predicted.visitor}`
-      : "予想のない日",
-    label: mark ?? (result ? "採点なし" : statusLabel(game)),
+      : "予想なし",
+    label:
+      mark ??
+      (result
+        ? "採点なし"
+        : (statusLabel(game) ??
+          (isOverdue(game, today) ? OVERDUE_LABEL : null))),
     call: mark === "×" ? "言い訳" : mark ? "答え合わせ" : "見る",
   };
 });
 ---
 
 <ul>
-  {rows.map(({ game, mark, face, title, note, label, call }) => (
+  {rows.map(({ game, mark, face, title, number, note, label, call }) => (
     <li>
       <a href={ADDRESS.game(game.id)}>
         <b class:list={[mark ? (mark === "×" ? "miss" : "hit") : "word"]}>
@@ -44,7 +60,10 @@ const rows = Astro.props.games.map((game) => {
         {face && <Character face={face} size={52} />}
         <span>
           {title}
-          <small>{note}</small>
+          <small>
+            {number && `${number}　`}
+            {note}
+          </small>
         </span>
         <em>{call}</em>
       </a>

@@ -3,7 +3,7 @@
 
 import { daysBetween } from "../../domain/dates";
 import type { Game, IsoDate, Site, Switches } from "../../domain/site";
-import { finishedGames, morningGames, nightGames } from "./games";
+import { finishedGames, morningGames, nightGames, rareGames } from "./games";
 import { sampleStandings } from "./league";
 import { samplePreseason } from "./preseason";
 
@@ -64,7 +64,12 @@ const SETTINGS: Record<Scene, Setting> = {
   opening: { today: OPENING, games: morningGames(OPENING), through: null },
   morning,
   night,
-  offday: { ...night, today: "2031-05-05" },
+  // ダブルヘッダーなど、めったにない試合も入れてある
+  offday: {
+    ...night,
+    today: "2031-05-05",
+    games: [...night.games, ...rareGames(TODAY, "2031-05-04")],
+  },
   after: {
     today: "2031-08-20",
     games: [...finishedGames("2031-08-16"), ...nightGames(LAST_DAY)],
