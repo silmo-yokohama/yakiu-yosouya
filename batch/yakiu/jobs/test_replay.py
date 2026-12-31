@@ -1,0 +1,78 @@
+# 仕様: PRC-replay
+# 設計: DAT-games, DAT-starters, DAT-moves
+from datetime import date, timedelta
+
+from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
+from yakiu.domain.game import GameRecord, MoveKind, RosterMove, Side, Starter
+from yakiu.jobs.replay import replay
+from yakiu.sources.npb_box import read_box
+from yakiu.store.games import save_game
+from yakiu.store.notices import save_moves, save_starters
+
+SINCE = date(2031, 1, 1)
+
+
+def game(offset: int, ended_on: date | None = None) -> GameRecord:
+    day = DAY + timedelta(days=offset)
+    html = home_win(day=day, round_no=offset + 5)
+    return read_box(html, ended_on=ended_on or day, teams=TEAMS)
+
+
+def move(offset: int) -> RosterMove:
+    day = DAY + timedelta(days=offset)
+    return RosterMove(day, "kmm", MoveKind.REGISTERED, "1", "見本 太郎", "投手")
+
+
+def filled() -> tuple[MemoryDatabase, list[GameRecord]]:
+    database = MemoryDatabase()
+    games = [game(offset) for offset in (-1, 0, 1)]
+    for one in games:
+        save_game(database, one)
+    save_moves(database, [move(-1), move(0), move(1)])
+    return database, games
+
+
+def test_その日より後の記録を使わない() -> None:
+    database, (before, today, _) = filled()
+    found = replay(database, DAY, since=SINCE)
+    # 書いた記録が、そのままの形で戻ってくる
+    assert found.morning.past == (before,)
+    assert found.morning.moves == (move(-1),)
+    assert [plan.key for plan in found.morning.plans] == [today.key]
+    assert found.results == (today,)
+    assert found.problems == {}
+
+
+def test_後の記録があってもなくても朝の材料は同じ() -> None:
+    full, (before, today, _) = filled()
+    early = MemoryDatabase()
+    for one in (before, today):
+        save_game(early, one)
+    save_moves(early, [move(-1)])
+    assert replay(full, DAY, since=SINCE) == replay(early, DAY, since=SINCE)
+
+
+def test_後の日に終わった続きの試合はまだ使わない() -> None:
+    database, (before, *_) = filled()
+    save_game(database, game(-2, ended_on=DAY + timedelta(days=5)))
+    assert replay(database, DAY, since=SINCE).morning.past == (before,)
+
+
+def test_予告先発の記録がなければ実際の先発を使う() -> None:
+    database, (_, today, _) = filled()
+    (plan,) = replay(database, DAY, since=SINCE).morning.plans
+    assert [(x.side, x.player_id) for x in plan.starters] == [
+        (Side.VISITOR, "300"),
+        (Side.HOME, "400"),
+    ]
+    notice = Starter(today.key.game_id, Side.HOME, "見本 予告")
+    save_starters(database, [notice])
+    (plan,) = replay(database, DAY, since=SINCE).morning.plans
+    assert plan.starters == (notice,)
+
+
+def test_検算の合わない試合は理由が出る() -> None:
+    database, _ = filled()
+    database.raw.execute("UPDATE games SET home_runs = 9 WHERE game_date = ?", (DAY.isoformat(),))
+    found = replay(database, DAY, since=SINCE)
+    assert list(found.problems) == [f"{DAY.isoformat()}-kmm-ymn-05"]
