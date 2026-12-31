@@ -16,7 +16,7 @@ from yakiu.sources.npb_moves import moves_path, read_moves
 from yakiu.sources.npb_schedule import read_schedule, schedule_path
 from yakiu.sources.npb_starters import STARTERS_PATH, read_starters
 from yakiu.store.database import Database
-from yakiu.store.games import last_day, mark_suspended, save_game, save_schedule, unsettled
+from yakiu.store.games import last_day, save_game, save_schedule, unsettled
 from yakiu.store.notices import save_moves, save_starters
 from yakiu.store.switches import Source, is_enabled
 
@@ -109,7 +109,10 @@ def take_results(tools: Tools, now: datetime, outcome: Outcome) -> None:
     schedule = Schedule(tools)
     schedule.catch_up(today)
     for key, before in unsettled(tools.database, today).items():
-        if key.game_date < oldest:
+        # ページに続きありと出た試合は、その年のうちは取る。
+        # 終わった日の回に採点するため（PRC-trouble）
+        limit = date(today.year, 1, 1) if before is Status.SUSPENDED else oldest
+        if key.game_date < limit:
             outcome.given_up.append(key.game_id)
             continue
         row = next((game for game in schedule.on(key.game_date) if game.key == key), None)
@@ -129,9 +132,6 @@ def _take_game(
     try:
         game = read_box(tools.page(box_path(key)), ended_on=done, teams=tools.teams)
     except NotFinishedError as error:
-        if key.game_date < now.date():
-            # 次の日になっても終わっていない。このあと終わったら、終わった日の記録にする
-            mark_suspended(tools.database, key)
         outcome.waiting[key.game_id] = str(error)
         return
     except RecordError as error:

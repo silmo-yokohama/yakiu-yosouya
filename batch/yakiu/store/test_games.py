@@ -7,14 +7,13 @@ from datetime import timedelta
 import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
-from yakiu.domain.game import ScheduledGame, Status
+from yakiu.domain.game import GameRecord, ScheduledGame, Status
 from yakiu.sources.npb_box import read_box
 from yakiu.store.database import Cursor, Value
 from yakiu.store.games import (
     finished_between,
     games_on,
     last_day,
-    mark_suspended,
     save_game,
     save_schedule,
     unsettled,
@@ -85,7 +84,7 @@ def test_取り終えていない試合だけを返す() -> None:
     save_schedule(database, [ROW])
     assert unsettled(database, DAY - timedelta(days=1)) == {}
     assert unsettled(database, DAY) == {GAME.key: Status.SCHEDULED}
-    mark_suspended(database, GAME.key)
+    save_game(database, GameRecord(GAME.key, GAME.competition, GAME.place, Status.SUSPENDED))
     assert unsettled(database, DAY) == {GAME.key: Status.SUSPENDED}
     save_game(database, GAME)
     assert unsettled(database, DAY) == {}

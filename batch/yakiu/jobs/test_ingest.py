@@ -298,17 +298,41 @@ def test_残せない試合は14日までしか取り直さない() -> None:
     assert list(site.kept) == [SCHEDULE]
 
 
-def test_続きありのままの試合も14日までしか取り直さない() -> None:
+def suspended(status: str) -> Site:
+    """始まった日から次の年の1月まで、同じ状態のままの試合。"""
     site = finished()
     site.pages[SCHEDULE] = schedule_html(
         schedule_row(DAY, 4, (1, 0)),
-        *[empty_row(DAY + timedelta(days=n)) for n in range(1, 20)],
+        *[empty_row(DAY + timedelta(days=n)) for n in range(1, 29)],
     )
-    site.pages[box()] = box_html(Team([ONE_RUN]), Team([QUIET]), status="見本の言葉")
+    site.pages["/games/2032/schedule_01_detail.html"] = schedule_html(
+        empty_row(date(2032, 1, 5)), year=2032
+    )
+    site.pages[box()] = box_html(Team([ONE_RUN]), Team([QUIET]), status=status)
     results(site.tools, DAY)
-    results(site.tools, NEXT)
-    assert list(unsettled(site.database, DAY).values()) == [Status.SUSPENDED]
-    assert list(results(site.tools, DAY + timedelta(days=14)).waiting) == ["2031-05-03-kmm-ymn-04"]
+    return site
+
+
+def test_続きありの試合は14日を過ぎても終わった日に取る() -> None:
+    site = suspended("サスペンデッドゲーム")
+    later = DAY + timedelta(days=20)
+    assert list(results(site.tools, later).waiting) == ["2031-05-03-kmm-ymn-04"]
+    site.pages[box()] = home_win()
+    assert results(site.tools, later).saved == ["2031-05-03-kmm-ymn-04"]
+    assert finished_between(site.database, DAY, later) == ()
+
+
+def test_続きありのまま年が変わった試合は取るのをやめる() -> None:
+    site = suspended("サスペンデッドゲーム")
+    site.kept.clear()
+    assert results(site.tools, date(2032, 1, 20)).given_up == ["2031-05-03-kmm-ymn-04"]
+    assert box() not in site.kept
+
+
+def test_知らない状態のままの試合は14日までしか取り直さない() -> None:
+    site = suspended("見本の言葉")
+    last = results(site.tools, DAY + timedelta(days=14))
+    assert list(last.waiting) == ["2031-05-03-kmm-ymn-04"]
     site.kept.clear()
     assert results(site.tools, DAY + timedelta(days=15)).given_up == ["2031-05-03-kmm-ymn-04"]
     assert list(site.kept) == [SCHEDULE]

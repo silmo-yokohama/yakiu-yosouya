@@ -139,15 +139,6 @@ def _save_lines(cursor: Cursor, game: GameRecord) -> None:
     )
 
 
-def mark_suspended(database: Database, key: GameKey) -> None:
-    """始まった日のうちに終わらなかった試合に、続きありの印を付ける。"""
-    with transaction(database) as cursor:
-        cursor.execute(
-            "UPDATE games SET status = %s WHERE game_id = %s",
-            (Status.SUSPENDED.value, key.game_id),
-        )
-
-
 def last_day(database: Database, until: date) -> date | None:
     """その日までで、日程を取ってある最後の日。"""
     with transaction(database) as cursor:
