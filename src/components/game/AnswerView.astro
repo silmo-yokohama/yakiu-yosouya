@@ -1,0 +1,99 @@
+---
+// 仕様: SCR-game, PRC-results
+// 試合後の言い訳と、予想のどこが当たったか
+import Character from "../Character.astro";
+import Prose from "../Prose.astro";
+import { seerFace } from "../../domain/faces";
+import { markOf } from "../../domain/games";
+import type { Game, Result } from "../../domain/site";
+import { TEAMS } from "../../domain/teams";
+
+interface Props {
+  game: Game;
+  result: Result;
+}
+const { game, result } = Astro.props;
+const { writing, lineupHits } = result;
+const predicted = game.prediction?.score;
+const LINEUP = 9;
+---
+
+<section class="band night">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h2>{markOf(game) === "×" ? "言い訳" : "答え合わせ"}</h2>
+        {writing?.headline && <p class="headline">{writing.headline.text}</p>}
+      </div>
+      {predicted && (
+        <Character face={seerFace(predicted, result.score)} size={96} flip />
+      )}
+    </div>
+    {writing && writing.points.length > 0 && (
+      <ul>
+        {writing.points.map(({ hit, label }) => (
+          <li>
+            <b
+              class={hit ? "hit" : "miss"}
+              aria-label={hit ? "当たり" : "外れ"}
+            >
+              {hit ? "○" : "×"}
+            </b>
+            {label}
+          </li>
+        ))}
+      </ul>
+    )}
+    {writing?.body && <Prose text={writing.body.text} />}
+    {!writing && (
+      <p>今日は文章の用意ができていないので、結果と採点だけを出しています</p>
+    )}
+    {lineupHits && (
+      <p class="note">
+        予測したスタメンは、{TEAMS[game.home].name}が{LINEUP}人中
+        {lineupHits.home}人、{TEAMS[game.visitor].name}が{LINEUP}人中
+        {lineupHits.visitor}人当たり
+      </p>
+    )}
+  </div>
+</section>
+
+<style>
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  h2 {
+    margin-bottom: 4px;
+  }
+  .headline {
+    font: 900 19px/1.5 var(--display);
+  }
+  ul {
+    display: flex;
+    gap: 8px;
+    margin: 14px 0 18px;
+    list-style: none;
+  }
+  li {
+    flex: 1 1 0;
+    padding: 6px 4px 8px;
+    border: 2.5px solid var(--ink);
+    border-radius: 10px;
+    background: #fff;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: center;
+    white-space: pre-line;
+  }
+  li b {
+    display: block;
+    font-size: 28px;
+    font-weight: 900;
+    line-height: 1.15;
+  }
+</style>

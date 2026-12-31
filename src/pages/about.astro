@@ -1,0 +1,189 @@
+---
+// 仕様: SCR-about, PRC-estimate, PRC-pick
+// このサイトについて。ふつうの日本語で書く
+import Ad from "../components/Ad.astro";
+import Layout from "../components/Layout.astro";
+import PageHead from "../components/PageHead.astro";
+import { loadSite } from "../data/site";
+import { share } from "../domain/format";
+
+/** 予想に占める割合（PRC-estimate）。欠場はまだ計算していないので、割合ではなく上限を書く */
+const PARTS = [
+  {
+    name: "チームの力",
+    percent: 52,
+    text: "52%",
+    note: "取る点と、取られる点",
+  },
+  {
+    name: "球場とホーム",
+    percent: 30,
+    text: "30%",
+    note: "ほとんどがホームの有利",
+  },
+  {
+    name: "先発投手",
+    percent: 19,
+    text: "19%",
+    note: "三振、四球、本塁打から見た力",
+  },
+  {
+    name: "欠場と代わりの選手",
+    percent: 0,
+    text: "最大0.3点",
+    note: "2人の WAR の差",
+  },
+];
+const LARGEST = Math.max(...PARTS.map((part) => part.percent));
+/** 決定記録 0002 の、重み50%の当たり。引き分けを除く487試合のうち282試合 */
+const TRIAL = { games: 487, rate: 58 };
+const site = loadSite();
+---
+
+<Layout
+  title="このサイトについて"
+  description="やきう予想屋の予想の作り方、AIが決めてよい範囲、データの取得元"
+  site={site}
+>
+  <PageHead title="このサイトについて">
+    <p class="panel lead">
+      AIが毎日、全試合を予想
+      <br />
+      外れたら、夜に言い訳
+    </p>
+  </PageHead>
+  <section class="band">
+    <div class="wrap">
+      <h2>予想に使うもの</h2>
+      <p>
+        プログラムが両チームの得点を計算し、AIがそれを読んで、スコアを1つに決めます。計算に入れるのは次の4つです。
+      </p>
+      <ul>
+        {PARTS.map(({ name, percent, text, note }) => (
+          <li>
+            <p class="name">
+              {name}
+              <b>{text}</b>
+            </p>
+            {percent > 0 && (
+              <i style={{ width: `${share(percent, LARGEST)}%` }} />
+            )}
+            <p class="what">{note}</p>
+          </li>
+        ))}
+      </ul>
+      <p class="note">
+        割合は、両チームの差のうち、どれだけをそこが作ったか。2026年の497試合の平均で、四捨五入のため合計は100%になりません
+      </p>
+    </div>
+  </section>
+  <section class="band dark">
+    <div class="wrap">
+      <h2>計算に入れないもの</h2>
+      <p>
+        対戦成績、最近の調子、リリーフの疲れ、ジンクスは、計算に入れていません。対戦成績と調子は、2026年の試合で試しても当たりが増えませんでした。
+      </p>
+      <p>
+        代わりに、予想の理由を書くのに使います。勝つ確率がほぼ五分の試合では、どちらに決めるかの材料にもします。
+      </p>
+      <h3>まったく使わないもの</h3>
+      <p>
+        ほかのサイトの予想、賭けのオッズ、ファンの声、確認できない噂。発表されたスタメンも、予想を朝に出すので使えません。
+      </p>
+    </div>
+  </section>
+  <section class="band">
+    <div class="wrap">
+      <h2>AIが決めてよいこと</h2>
+      <p>
+        計算と逆のチームを勝ちにできるのは、勝つ確率の差が10ポイントより小さい試合だけです。そのときは、どの材料で逆にしたかをページに書きます。
+      </p>
+      <p>
+        スコアも、いちばん出やすい点数をそのまま出すとは限りません。そうすると、毎日1点差の予想になるからです。
+      </p>
+      <p>公開した予想は、あとから書き換えません。</p>
+    </div>
+  </section>
+  <section class="band dirt">
+    <div class="wrap">
+      <h2>どれくらい当たるか</h2>
+      <p class="rate">
+        2026年の{TRIAL.games}試合を計算だけで予想すると
+        <b>{TRIAL.rate}%</b>
+        勝敗の当たり。コイン投げより少し上
+      </p>
+      <p>
+        同じ試合を見て計算を調整したので、実際はもう少し下がるはずです。当たり外れより、理由を読んで楽しんでください。
+      </p>
+    </div>
+  </section>
+  <Ad />
+  <section class="band">
+    <div class="wrap">
+      <h2>運営とデータ</h2>
+      <p>
+        NPBや球団の公式サイトではなく、賭け事とも無関係です。文章は、AIが毎日自動で書いています。ファンの吹き出しもAIが書いたもので、実在の人の声ではありません。
+      </p>
+      <p>
+        データは、<a href="https://npb.jp/">NPB公式サイト</a>、
+        <a href="https://nf3.sakura.ne.jp/">ヌルデータ置き場</a>、
+        <a href="https://npbbasement.com/">BASEMENT</a>のものです。
+      </p>
+      <h3>問い合わせ</h3>
+      <p>問い合わせのフォームは準備中です。公開までに用意します。</p>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .lead {
+    padding: 18px 16px;
+    font: 900 20px/1.65 var(--display);
+  }
+  .wrap > p + p:not(.note) {
+    margin-top: 0.8em;
+  }
+  ul {
+    margin: 14px 0 4px;
+    list-style: none;
+  }
+  li {
+    padding: 10px 0;
+    border-top: var(--dotted);
+  }
+  .name {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font: 900 17px/1.5 var(--display);
+  }
+  .name b {
+    font: 700 24px/1.2 var(--number);
+  }
+  i {
+    display: block;
+    height: 18px;
+    margin: 3px 0 4px;
+    border: 1.5px solid var(--ink);
+    background: #1c6dd0;
+  }
+  .what {
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .rate {
+    margin: 4px 0 18px;
+    padding: 12px;
+    border: 2px solid var(--ink);
+    background: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.55;
+    text-align: center;
+  }
+  .rate b {
+    display: block;
+    color: var(--red);
+    font: 700 48px/1.15 var(--number);
+  }
+</style>

@@ -1,0 +1,44 @@
+---
+// 仕様: SCR-archive, SCR-ads
+// 過去の答え合わせ。シーズンごとに1ページ
+import Ad from "../../components/Ad.astro";
+import Layout from "../../components/Layout.astro";
+import PageHead from "../../components/PageHead.astro";
+import ResultsList from "../../components/results/ResultsList.vue";
+import { loadSite } from "../../data/site";
+import { resultRows } from "../../domain/results";
+
+export const getStaticPaths = () => [
+  { params: { year: String(loadSite().season.year) } },
+];
+
+const site = loadSite();
+const { year } = site.season;
+const rows = resultRows(site.games);
+---
+
+<Layout
+  title={`${year}年の過去の答え合わせ`}
+  description={`${year}年のプロ野球の、AIの予想と結果を日付と球団で探せる`}
+  site={site}
+>
+  <PageHead title="過去の答え合わせ">
+    <p class="panel lead">{year}年の予想と結果</p>
+  </PageHead>
+  <section class="band">
+    <div class="wrap">
+      <ResultsList client:load rows={rows} />
+      <p class="note">
+        ◎は点数まで的中、○は勝敗か引き分けが的中、×は外れ。中止とノーゲームは採点しない。行を押すと、試合前に書いた理由が読める
+      </p>
+    </div>
+  </section>
+  <Ad />
+</Layout>
+
+<style>
+  .lead {
+    padding: 14px 16px;
+    font: 900 20px/1.5 var(--display);
+  }
+</style>

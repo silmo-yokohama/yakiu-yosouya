@@ -1,0 +1,174 @@
+/* 仕様: SCR-common
+   全部の画面で使う色、字、帯、板。部品ごとの見た目は、それぞれの部品に書く */
+:root {
+  color-scheme: light;
+  --ink: #22304e;
+  --sun: #ffd23f;
+  --red: #c5301c;
+  --blue: #1769b5;
+  --board: #1e6a52;
+  --paper: #fffdf3;
+  --sky: #a9dcf5;
+  --dotted: 2px dotted #22304e44;
+  --display:
+    "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Zen Maru Gothic",
+    sans-serif;
+  --body: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", sans-serif;
+  --number: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-width: 0;
+}
+body {
+  margin: 0;
+  overflow-x: hidden;
+  background: #cdeabb;
+  color: var(--ink);
+  font: 500 16.5px/1.85 var(--body);
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+table {
+  margin: 0;
+  padding: 0;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--display);
+  font-weight: 900;
+  line-height: 1.5;
+}
+h2 {
+  margin-bottom: 12px;
+  font-size: 23px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+h3 {
+  margin: 22px 0 8px;
+  font-size: 19px;
+}
+a {
+  color: inherit;
+}
+button,
+select {
+  color: inherit;
+  font: inherit;
+}
+button,
+summary {
+  cursor: pointer;
+}
+img,
+svg {
+  display: block;
+}
+mark {
+  padding: 1px 3px;
+  border-radius: 3px;
+  background: #ffe27a;
+  color: inherit;
+  font-weight: 700;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+summary {
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+:focus-visible {
+  outline: 3px solid #1c6dd0;
+  outline-offset: 2px;
+}
+.wrap {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 18px;
+}
+/* 芝の刈りあとのように、色をかえて重ねる帯 */
+.band {
+  padding: 30px 0 32px;
+  background: #e3f3d3;
+}
+.band.dark {
+  background: #cdeabb;
+}
+.band.dirt {
+  background: #f3dcc0;
+}
+.band.night {
+  background: #fdeee4;
+}
+/* 紺の枠のスコアボード */
+.board {
+  position: relative;
+  z-index: 1;
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ink);
+}
+.panel {
+  border-radius: 6px;
+  background: var(--board);
+  color: #fff;
+}
+.note {
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+.button {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 18px;
+  padding: 9px 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+  font: 900 16px/1.6 var(--display);
+  text-align: center;
+  text-decoration: none;
+}
+.button.sun {
+  border-color: var(--sun);
+  background: var(--sun);
+  color: var(--ink);
+}
+.button small {
+  display: block;
+  font: 700 13px/1.5 var(--body);
+}
+.bubble {
+  padding: 10px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+}
+.hit {
+  color: var(--board);
+}
+.miss {
+  color: var(--red);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}

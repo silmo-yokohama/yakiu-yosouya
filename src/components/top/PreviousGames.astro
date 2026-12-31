@@ -1,0 +1,100 @@
+---
+// 仕様: SCR-top
+// 前の日の採点
+import Character from "../Character.astro";
+import { ADDRESS } from "../../domain/address";
+import { seerFace } from "../../domain/faces";
+import { markOf, matchName, statusLabel, viewOf } from "../../domain/games";
+import type { Game } from "../../domain/site";
+import { TEAMS } from "../../domain/teams";
+
+interface Props {
+  games: readonly Game[];
+}
+const rows = Astro.props.games.map((game) => {
+  const mark = markOf(game);
+  const predicted = game.prediction?.score ?? null;
+  const result = viewOf(game) === "after" ? game.result : null;
+  return {
+    game,
+    mark,
+    face:
+      predicted && (result || viewOf(game) === "off")
+        ? seerFace(predicted, result?.score ?? null)
+        : null,
+    title: result
+      ? `${TEAMS[game.home].name} ${result.score.home}-${result.score.visitor} ${TEAMS[game.visitor].name}`
+      : matchName(game),
+    note: predicted
+      ? `予想は ${predicted.home}-${predicted.visitor}`
+      : "予想のない日",
+    label: mark ?? (result ? "採点なし" : statusLabel(game)),
+    call: mark === "×" ? "言い訳" : mark ? "答え合わせ" : "見る",
+  };
+});
+---
+
+<ul>
+  {rows.map(({ game, mark, face, title, note, label, call }) => (
+    <li>
+      <a href={ADDRESS.game(game.id)}>
+        <b class:list={[mark ? (mark === "×" ? "miss" : "hit") : "word"]}>
+          {label}
+        </b>
+        {face && <Character face={face} size={52} />}
+        <span>
+          {title}
+          <small>{note}</small>
+        </span>
+        <em>{call}</em>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  ul {
+    list-style: none;
+  }
+  li {
+    border-bottom: var(--dotted);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 0;
+    line-height: 1.4;
+    text-decoration: none;
+  }
+  b {
+    flex: 0 0 28px;
+    font-size: 25px;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .word {
+    flex-basis: 62px;
+    font-size: 12px;
+    line-height: 1.3;
+    white-space: nowrap;
+  }
+  span {
+    font-weight: 700;
+  }
+  a > span:last-of-type {
+    flex: 1;
+  }
+  small {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  em {
+    flex: none;
+    font-size: 13.5px;
+    font-style: normal;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

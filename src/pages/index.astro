@@ -1,18 +1,60 @@
 ---
 // 仕様: SCR-top
-// 土台の組み立てを確かめるための仮のページ。画面のタスクで作り直す
+// トップ。開幕の前と後を、組み立てた日の日付で切り替える
+import Layout from "../components/Layout.astro";
+import BeforeOpening from "../components/top/BeforeOpening.astro";
+import InSeason from "../components/top/InSeason.astro";
+import { loadSite } from "../data/site";
+import { ADDRESS } from "../domain/address";
+import { phaseOf } from "../domain/dates";
+
+const site = loadSite();
+const before = phaseOf(site.today, site.season) === "before";
+const Main = before ? BeforeOpening : InSeason;
+const link = before
+  ? { href: ADDRESS.about, label: "予想の作り方" }
+  : { href: ADDRESS.results(site.season.year), label: "過去の答え合わせ" };
 ---
 
-<!doctype html>
-<html lang="ja">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="robots" content="noindex" />
-    <title>やきう予想屋</title>
-  </head>
-  <body>
-    <h1>やきう予想屋</h1>
-    <p>準備中です。</p>
-  </body>
-</html>
+<Layout
+  title="やきう予想屋"
+  description="プロ野球の全試合を、AIが理由つきで毎朝予想し、その日のうちに答え合わせをするサイト"
+  site={site}
+>
+  <Main site={site}>
+    <div class="wrap bar">
+      <h1>
+        <img src="/logo.svg" alt="やきう予想屋" width="382" height="90" />
+      </h1>
+      <a href={link.href}>{link.label}</a>
+    </div>
+  </Main>
+</Layout>
+
+<style>
+  .bar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 12px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  h1 {
+    margin: 0 0 4px -4px;
+  }
+  img {
+    width: 100%;
+    max-width: 236px;
+    height: auto;
+  }
+  a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+  }
+</style>

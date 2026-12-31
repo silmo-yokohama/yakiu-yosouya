@@ -1,0 +1,110 @@
+---
+// 仕様: SCR-game, PRC-lineup
+// 予測したスタメンと、今日の相手先発との成績
+import TeamTag from "../TeamTag.astro";
+import { averageText } from "../../domain/format";
+import type { Batter, Pair } from "../../domain/site";
+import type { TeamCode } from "../../domain/teams";
+
+interface Props {
+  home: TeamCode;
+  visitor: TeamCode;
+  lineup: Pair<readonly Batter[]>;
+}
+const { home, visitor, lineup } = Astro.props;
+/** これ以上の打率を赤くする */
+const HOT_AVERAGE = 0.35;
+const order = lineup.home.map((batter, index) => [
+  batter,
+  lineup.visitor[index],
+]);
+---
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">
+        <TeamTag team={home} />
+      </th>
+      <th scope="col">
+        <TeamTag team={visitor} />
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    {order.map((pair) => (
+      <tr>
+        {pair.map((batter) => (
+          <td>
+            {batter && (
+              <>
+                <span class="line">
+                  <span>{batter.name}</span>
+                  <b class:list={{ hot: batter.recentAverage >= HOT_AVERAGE }}>
+                    {averageText(batter.recentAverage)}
+                  </b>
+                </span>
+                <small>
+                  {batter.hand} {batter.versusStarter}
+                  {batter.doubtful && <em>出場は微妙</em>}
+                </small>
+              </>
+            )}
+          </td>
+        ))}
+      </tr>
+    ))}
+  </tbody>
+</table>
+<p class="note">
+  予測のスタメン。右の数字は直近5試合の打率で、赤は3割5分以上。下の段は、今日の相手先発との今季の成績
+</p>
+
+<style>
+  table {
+    --tag-size: 14px;
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    line-height: 1.35;
+  }
+  th {
+    padding-bottom: 4px;
+  }
+  td {
+    padding: 6px 2px 6px 6px;
+    border-bottom: var(--dotted);
+    vertical-align: top;
+  }
+  td + td {
+    border-left: 2px solid #22304e22;
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  b {
+    padding: 1px 5px;
+    border-radius: 5px;
+    font: 700 18px/1.1 var(--number);
+  }
+  .hot {
+    background: var(--red);
+    color: #fff;
+  }
+  small {
+    display: block;
+    font-size: 13px;
+  }
+  em {
+    display: block;
+    color: var(--red);
+    font-style: normal;
+    font-weight: 700;
+  }
+</style>

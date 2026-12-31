@@ -1,0 +1,122 @@
+---
+// 仕様: SCR-game, PRC-materials
+// BASEMENT の指標。いつの数字かを必ず書く
+import CompareTable from "./CompareTable.astro";
+import { share, signed } from "../../domain/format";
+import type { Game, Sabermetrics } from "../../domain/site";
+import { TEAMS } from "../../domain/teams";
+
+interface Props {
+  game: Game;
+  data: Sabermetrics;
+}
+const { game, data } = Astro.props;
+const max = Math.max(...data.batting.map((row) => Math.abs(row.runs)));
+/** 右の欄は左の欄の1.7倍の幅なので、同じ1点が同じ長さになるように割る */
+const LONGEST = 59;
+const lengthOf = (runs: number) =>
+  (share(runs, max) / 100) * (runs < 0 ? LONGEST : LONGEST / 1.7);
+---
+
+<h2>{data.title}</h2>
+<CompareTable home={game.home} visitor={game.visitor} rows={data.rows} />
+{data.batting.length > 0 && (
+  <>
+    <h3>直近10試合の wRAA</h3>
+    <p class="note">平均の打者より何点多く稼いだか</p>
+    <ul>
+      {data.batting.map(({ name, side, runs }) => (
+        <li>
+          <span>{name}</span>
+          <span class:list={["bar", runs < 0 ? "minus" : "plus"]}>
+            <i
+              style={{
+                width: `${lengthOf(runs)}%`,
+                background: TEAMS[game[side]].color,
+              }}
+            />
+            <b>{signed(runs, 1)}</b>
+          </span>
+        </li>
+      ))}
+    </ul>
+  </>
+)}
+<details>
+  <summary>WAR、FIP、wRC+、wRAA の意味</summary>
+  <dl>
+    <dt>WAR</dt>
+    <dd>代わりの控え選手と比べて、何勝ぶん増やしたか</dd>
+    <dt>FIP</dt>
+    <dd>
+      三振、四球、死球、本塁打だけで見た投手の力。防御率と同じ目盛りで、低いほどいい
+    </dd>
+    <dt>wRC+</dt>
+    <dd>打席あたりの得点の生み出し方。100が平均で、高いほどいい</dd>
+    <dt>wRAA</dt>
+    <dd>平均の打者と比べて、打撃で何点多く稼いだか</dd>
+  </dl>
+</details>
+<p class="note">
+  出典は <a href="https://npbbasement.com/">BASEMENT</a>。{data.asOf}
+  の数字。この表は、理由を書くのにだけ使っています
+</p>
+
+<style>
+  ul {
+    max-width: 440px;
+    margin: 8px auto 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 5.6em 1fr 1.7fr;
+    align-items: center;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+  }
+  .plus {
+    grid-column: 3;
+    border-left: 2.5px solid var(--ink);
+  }
+  .minus {
+    flex-direction: row-reverse;
+    grid-column: 2;
+    margin-right: -2.5px;
+    border-right: 2.5px solid var(--ink);
+  }
+  i {
+    flex: none;
+    height: 22px;
+    border: 1.5px solid var(--ink);
+  }
+  b {
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  summary {
+    padding: 10px 0;
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  dl {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  dt {
+    font-weight: 900;
+  }
+  dd {
+    margin: 0 0 8px;
+  }
+</style>

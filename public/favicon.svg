@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<!-- 自分で描いた線の絵。文字は SIL の自由な書体から起こして手を入れた -->
+<defs>
+<path id="a" d="M76.5 21.9Q86.2 24.1 92 30Q97.8 35.9 97.8 44.6Q97.8 57.6 89.6 63.8Q81.3 70 66.6 70Q59 70 50.3 68.5L49.7 66.2Q48.2 60 46.7 55.2Q45.1 50.4 42.3 45.5Q59.7 48.5 65.4 48.5Q69.1 48.5 70.8 47.5Q72.4 46.6 72.4 44.5Q72.4 41.7 70.4 40.4Q68.4 39.2 63.5 39.2Q54.4 39.2 40.8 43.3Q46.6 67.9 54.7 86.7L29.7 90.1Q24.3 74.4 18.4 51.7L8.9 56.1L6.6 57.2Q5 49.5 3.5 44.5Q1.9 39.4 -1.2 33.8L2.2 32.9Q10 30.7 12.7 30.1Q10.2 20.5 8.4 14.5L34.4 11.9Q35.1 16 36.7 24.2Q45.2 22.4 53.1 21.5L50.6 11.6L74.9 10.8Z"/>
+</defs>
+<rect width="64" height="64" rx="12" fill="#ffd23f"/>
+<use href="#a" transform="translate(32 32) scale(0.505) translate(-48.3 -50.4)" fill="#22304e" stroke="#22304e" stroke-width="17.8" stroke-linejoin="round"/>
+<use href="#a" transform="translate(32 32) scale(0.505) translate(-48.3 -50.4)" fill="#fff" stroke="#fff" stroke-width="9.9" stroke-linejoin="round"/>
+<use href="#a" transform="translate(32 32) scale(0.505) translate(-48.3 -50.4)" fill="#e5432f"/></svg>

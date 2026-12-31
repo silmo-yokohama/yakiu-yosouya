@@ -1,0 +1,64 @@
+---
+// 仕様: SCR-preseason, SCR-top
+// 両リーグの予想の順位を、左右に並べて出す
+import TeamTag from "../TeamTag.astro";
+import type { Preseason } from "../../domain/site";
+import { LEAGUE_NAMES } from "../../domain/teams";
+
+interface Props {
+  preseason: Preseason;
+}
+const { preseason } = Astro.props;
+---
+
+<div class="panel ranks">
+  {preseason.leagues.map(({ league, teams }) => (
+    <div>
+      <h3>{LEAGUE_NAMES[league]}</h3>
+      <ol>
+        {teams.map(({ team }, index) => (
+          <li>
+            <b>{index + 1}</b>
+            <TeamTag team={team} />
+          </li>
+        ))}
+      </ol>
+    </div>
+  ))}
+</div>
+
+<style>
+  .ranks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 16px 8px 14px;
+  }
+  h3 {
+    margin: 0 0 8px 6px;
+    color: var(--sun);
+    font-size: 17px;
+  }
+  ol {
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 7px 6px;
+  }
+  b {
+    width: 16px;
+    font: 700 27px/1 var(--number);
+  }
+  @media (max-width: 374px) {
+    .ranks {
+      --tag-size: 13.5px;
+      padding: 14px 2px;
+    }
+    li {
+      gap: 6px;
+    }
+  }
+</style>

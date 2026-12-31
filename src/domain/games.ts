@@ -1,0 +1,101 @@
+// 仕様: SCR-top, SCR-game, PRC-trouble, PRC-scoring
+// 1試合を、いまどの見え方で出すか
+
+import { grade, winner } from "./score";
+import type { Mark } from "./score";
+import type { Game, IsoDate, Score, Site } from "./site";
+import { TEAMS } from "./teams";
+
+/**
+ * waiting   先発の発表待ち。予想を出さない
+ * before    試合前。予想を出す
+ * after     結果と答え合わせを出す
+ * off       中止かノーゲーム。予想を残し、採点しない
+ * suspended 続きあり。終わるまで採点しない
+ * withheld  終わったが、結果の数字を出せない
+ */
+export type GameView =
+  "waiting" | "before" | "after" | "off" | "suspended" | "withheld";
+
+export function viewOf(game: Game): GameView {
+  switch (game.status) {
+    case "cancelled":
+    case "no_game":
+      return "off";
+    case "suspended":
+      return "suspended";
+    case "final":
+    case "called":
+      return game.result === null ? "withheld" : "after";
+    case "scheduled":
+      return game.prediction === null ? "waiting" : "before";
+  }
+}
+
+const LABELS: Record<Game["status"], string | null> = {
+  scheduled: null,
+  final: "試合終了",
+  called: "コールド",
+  cancelled: "中止",
+  no_game: "ノーゲーム",
+  suspended: "続きあり",
+};
+
+/** 試合の札に付ける言葉。試合前は空 */
+export function statusLabel(game: Game): string | null {
+  return LABELS[game.status];
+}
+
+/** 採点の印。採点しない試合と、予想のスコアがない試合は空 */
+export function markOf(game: Game): Mark | null {
+  const predicted = game.prediction?.score;
+  if (viewOf(game) !== "after" || !predicted || !game.result) return null;
+  return grade(predicted, game.result.score);
+}
+
+export function verdict(mark: Mark): string {
+  return {
+    "◎": "勝敗もスコアも当たり",
+    "○": "勝敗は当たり、スコアは外れ",
+    "×": "勝敗もスコアも外れ",
+  }[mark];
+}
+
+export function winnerText(
+  game: Pick<Game, "home" | "visitor">,
+  score: Score,
+): string {
+  const side = winner(score);
+  return side === null ? "引き分け" : `${TEAMS[game[side]].name}の勝ち`;
+}
+
+export function matchName(game: Pick<Game, "home" | "visitor">): string {
+  return `${TEAMS[game.home].name}対${TEAMS[game.visitor].name}`;
+}
+
+export interface Board {
+  /** 出している試合の日。試合のない日は、前の日のまま */
+  readonly date: IsoDate | null;
+  readonly games: readonly Game[];
+  /** 前の試合の日の採点。1試合でも終わったら外す */
+  readonly previous: readonly Game[];
+  readonly answered: boolean;
+}
+
+/** トップの試合の板に出すもの */
+export function boardOf(site: Pick<Site, "games" | "today">): Board {
+  const days = [...new Set(site.games.map((game) => game.date))]
+    .filter((date) => date <= site.today)
+    .sort();
+  const on = (date: IsoDate | undefined) =>
+    site.games.filter((game) => game.date === date);
+  const date = days.at(-1);
+  const games = on(date);
+  const answered = games.some((game) => viewOf(game) === "after");
+  return {
+    date: date ?? null,
+    games,
+    previous: answered ? [] : on(days.at(-2)),
+    answered,
+  };
+}

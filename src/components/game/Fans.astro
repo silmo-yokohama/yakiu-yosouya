@@ -1,0 +1,44 @@
+---
+// 仕様: SCR-fans, SCR-game
+// 両チームのファンの反応。試合前は予想に、試合後は結果に反応する
+import Speech from "../Speech.astro";
+import { fanFaceAfter, fanFaceBefore } from "../../domain/faces";
+import type { Game, Side } from "../../domain/site";
+
+interface Props {
+  game: Game;
+}
+const { game } = Astro.props;
+const { prediction, result } = game;
+const lines = result ? result.writing?.fans : prediction?.writing?.fans;
+const predicted = prediction?.score;
+const faceOf = (side: Side) =>
+  result
+    ? fanFaceAfter(result.score, result.afterSeventh, side)
+    : predicted
+      ? fanFaceBefore(predicted, side)
+      : null;
+const speeches = (["home", "visitor"] as const).flatMap((side) => {
+  const text = lines?.[side]?.text;
+  const face = faceOf(side);
+  return text && face ? [{ side, text, face, team: game[side] }] : [];
+});
+---
+
+{speeches.length > 0 && (
+  <div class="fans">
+    {speeches.map(({ side, text, face, team }) => (
+      <Speech {...{ text, face, team }} right={side === "visitor"} tagged />
+    ))}
+  </div>
+)}
+
+<style>
+  .fans {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 0 24px;
+  }
+</style>

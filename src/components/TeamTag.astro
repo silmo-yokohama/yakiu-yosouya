@@ -1,0 +1,35 @@
+---
+// 仕様: SCR-charts
+// 球団の色の札
+import { TEAMS } from "../domain/teams";
+import type { TeamCode } from "../domain/teams";
+
+interface Props {
+  team: TeamCode;
+  /** 名前の後ろに小さく足す言葉 */
+  note?: string | null | undefined;
+}
+const { team, note } = Astro.props;
+const { name, color, ink } = TEAMS[team];
+---
+
+<span class="team" style={{ background: color, color: ink }}>
+  {name}
+  {note && <small>{note}</small>}
+</span>
+
+<style>
+  .team {
+    display: inline-block;
+    padding: 0.2em 0.55em;
+    border-radius: 4px;
+    box-shadow: inset 0 0 0 1.5px var(--tag-line, var(--ink));
+    font: 900 var(--tag-size, 15px) / 1.4 var(--display);
+    white-space: nowrap;
+  }
+  small {
+    margin-left: 4px;
+    font-size: 0.86em;
+    font-weight: 700;
+  }
+</style>

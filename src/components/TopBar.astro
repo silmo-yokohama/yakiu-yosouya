@@ -1,0 +1,39 @@
+---
+// 仕様: SCR-common
+// 画面の上の、戻る道と小さな説明
+interface Props {
+  href: string;
+  label: string;
+  note?: string | undefined;
+}
+const { href, label, note } = Astro.props;
+---
+
+<div class="wrap bar">
+  <a href={href}>{label}</a>
+  {note && <span>{note}</span>}
+</div>
+
+<style>
+  .bar {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 52px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+  }
+  span {
+    text-align: right;
+  }
+</style>

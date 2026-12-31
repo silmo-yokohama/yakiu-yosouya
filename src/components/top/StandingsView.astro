@@ -1,0 +1,152 @@
+---
+// 仕様: SCR-top, PRC-standings
+// リーグごとの順位表、一言コメント、貯金の折れ線
+import SavingsChart from "./SavingsChart.vue";
+import Speech from "../Speech.astro";
+import TeamTag from "../TeamTag.astro";
+import { monthDay } from "../../domain/dates";
+import type { Outcome, Season, Standings } from "../../domain/site";
+import { LEAGUE_NAMES } from "../../domain/teams";
+
+interface Props {
+  standings: Standings;
+  season: Season;
+}
+const { standings, season } = Astro.props;
+const SIGNS: Record<Outcome, string> = { win: "○", loss: "●", draw: "△" };
+const OUTCOMES: Record<Outcome, string> = {
+  win: "勝ち",
+  loss: "負け",
+  draw: "引き分け",
+};
+---
+
+{standings.leagues.map(({ league, rows, comment, savings }) => (
+  <section>
+    <h3>{LEAGUE_NAMES[league]}</h3>
+    {comment && (
+      <Speech
+        face="smile"
+        text={comment.text}
+        {...(comment.writtenOn !== standings.through && {
+          small: `${monthDay(comment.writtenOn)}に書いた`,
+        })}
+      />
+    )}
+    <table>
+      <thead>
+        <tr>
+          <td />
+          <th scope="col">チーム</th>
+          <th scope="col">勝</th>
+          <th scope="col">敗</th>
+          <th scope="col">分</th>
+          <th scope="col">差</th>
+          <th scope="col">直近5試合</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row, index) => (
+          <tr>
+            <td>{index + 1}</td>
+            <th scope="row">
+              <TeamTag team={row.team} />
+            </th>
+            <td>{row.wins}</td>
+            <td>{row.losses}</td>
+            <td>{row.draws}</td>
+            <td>{index === 0 ? "-" : row.gap.toFixed(1)}</td>
+            <td>
+              <span
+                class="recent"
+                role="img"
+                aria-label={row.recent.map((each) => OUTCOMES[each]).join("、")}
+              >
+                {row.recent.map((each) => (
+                  <i class={each}>{SIGNS[each]}</i>
+                ))}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <SavingsChart
+      client:visible
+      name={LEAGUE_NAMES[league]}
+      series={savings}
+      openingDay={season.openingDay}
+      through={standings.through}
+    />
+  </section>
+))}
+<p class="note">
+  3位までがクライマックスシリーズに出られる。直近5試合は右がいちばん新しい。貯金は勝ちから負けを引いた数で、マイナスは借金
+</p>
+
+<style>
+  section + section {
+    margin-top: 34px;
+  }
+  table {
+    --tag-size: 14px;
+    width: 100%;
+    margin-top: 14px;
+    border-collapse: collapse;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  thead th {
+    padding: 0 0 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: right;
+  }
+  tbody td {
+    padding: 5px 0 5px 7px;
+    font: 700 20px/1.2 var(--number);
+    text-align: right;
+  }
+  tbody tr > * {
+    border-bottom: var(--dotted);
+  }
+  tbody td:first-child {
+    width: 16px;
+    padding-left: 0;
+    text-align: left;
+  }
+  thead th:nth-child(2),
+  tbody th {
+    padding: 5px 0;
+    text-align: left;
+  }
+  /* 3位までがクライマックスシリーズ */
+  tbody tr:nth-child(3) > * {
+    border-bottom: 3px solid var(--ink);
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .recent i {
+    display: inline-block;
+    width: 12px;
+    font: 700 12px/1 var(--body);
+    text-align: center;
+  }
+  .win {
+    color: var(--red);
+  }
+  @media (max-width: 374px) {
+    table {
+      --tag-size: 11.5px;
+    }
+    tbody td {
+      padding-left: 5px;
+      font-size: 17px;
+    }
+    .recent i {
+      width: 11px;
+      font-size: 11px;
+    }
+  }
+</style>

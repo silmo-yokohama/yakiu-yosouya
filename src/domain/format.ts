@@ -1,0 +1,24 @@
+// 仕様: SCR-charts, SCR-preseason
+// 数字の書き方
+
+/** 符号つき。マイナスは、線の長い記号で書く */
+export function signed(value: number, digits: number): string {
+  const text = Math.abs(value).toFixed(digits);
+  if (Number(text) === 0) return `±${text}`;
+  return `${value > 0 ? "+" : "−"}${text}`;
+}
+
+/** 貯金。0 には符号を付けない */
+export function savingsText(value: number): string {
+  return value === 0 ? "0" : signed(value, 0);
+}
+
+/** 打率。例: .312、1.000 */
+export function averageText(value: number): string {
+  return value.toFixed(3).replace(/^0/, "");
+}
+
+/** いちばん大きい値を100としたときの長さ（%） */
+export function share(value: number, max: number): number {
+  return max === 0 ? 0 : (Math.abs(value) / max) * 100;
+}

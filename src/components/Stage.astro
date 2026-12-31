@@ -1,0 +1,58 @@
+---
+// 仕様: SCR-common
+// 空とスコアボードの舞台。どの画面も、ここから始まる
+interface Props {
+  /** 板を支える柱を出す */
+  posts?: boolean;
+}
+const { posts = true } = Astro.props;
+---
+
+<div class="stage">
+  <svg
+    class="clouds"
+    viewBox="0 0 390 230"
+    preserveAspectRatio="xMidYMin slice"
+    aria-hidden="true"
+  >
+    <g fill="#fff" opacity=".65">
+      <path d="M250 42q4-18 22-14q10-16 26-4q18-4 18 18z"></path>
+      <path d="M-10 128q4-16 20-12q12-14 26-2q16-2 16 14z"></path>
+      <path d="M330 150q4-14 18-10q10-12 22-2q14-2 14 12z"></path>
+    </g>
+  </svg>
+  <slot />
+  {posts && (
+    <div class="posts">
+      <i />
+      <i />
+    </div>
+  )}
+</div>
+
+<style>
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background: var(--sky);
+  }
+  .clouds {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 230px;
+  }
+  .posts {
+    display: flex;
+    justify-content: space-between;
+    max-width: 680px;
+    height: 34px;
+    margin: 0 auto;
+    padding: 0 60px;
+  }
+  i {
+    width: 16px;
+    background: var(--ink);
+  }
+</style>

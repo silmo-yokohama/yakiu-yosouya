@@ -1,0 +1,52 @@
+---
+// 仕様: SCR-common
+// トップと試合のページのほかで使う、題と予想屋
+import Seer from "./Seer.astro";
+import Stage from "./Stage.astro";
+import TopBar from "./TopBar.astro";
+import Track from "./Track.astro";
+import { ADDRESS } from "../domain/address";
+
+interface Props {
+  title: string;
+  note?: string;
+}
+const { title, note } = Astro.props;
+---
+
+<Stage>
+  <TopBar href={ADDRESS.top} label="トップへ戻る" note={note} />
+  <div class="wrap">
+    <div class="head">
+      <h1>{title}</h1>
+      <span class="seer">
+        <Seer />
+      </span>
+    </div>
+    <div class="board">
+      <slot />
+    </div>
+  </div>
+</Stage>
+<Track />
+
+<style>
+  .head {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 14px -14px 0;
+  }
+  h1 {
+    padding-bottom: 32px;
+    font-size: clamp(23px, 7.6vw, 30px);
+    line-height: 1.35;
+    word-break: auto-phrase;
+  }
+  .seer {
+    flex: 0 0 94px;
+  }
+</style>

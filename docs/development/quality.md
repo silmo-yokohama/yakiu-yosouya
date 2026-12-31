@@ -4,20 +4,20 @@
 
 ## 自動の検査
 
-| 検査           | コマンド                                            | 確かめること                                                                                |
-| -------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| フォーマット   | `npm run format:check`                              | Astro の側と文書の書式。直すのは `npm run format`                                           |
-| Lint           | `npm run lint`                                      | TypeScript と Astro の書き方。`any` と、HTML の差し込みを止める                             |
-| 型             | `npm run typecheck`                                 | Astro の側の型。設定は [tsconfig.json](../../tsconfig.json)                                 |
-| 単体テスト     | `npm run test`                                      | Astro の側の決まり。公開リポジトリに入れないものが混ざっていないかも見る                    |
-| Python の側    | `npm run check:batch`                               | 書式と Lint（Ruff）、型（mypy）、単体テスト（pytest）、部品の版の一覧が古くないか、層の向き |
-| 文書のつながり | `npm run check:docs`                                | リンク、ID、`仕様:` と `設計:` の行                                                         |
-| 組み立て       | `npm run build`                                     | ページを組み立てられるか                                                                    |
-| PR の題と版    | （CI だけ）                                         | 題の形（[版とリリースノート](workflow.md#版とリリースノート)）                              |
-| 秘密の鍵       | （CI だけ）                                         | 鍵やトークンの混入                                                                          |
-| 危ない書き方   | GitHub の CodeQL（既定の設定）と、Ruff の `S`       | 共通の QA-15                                                                                |
-| 入れないもの   | `npm run check:public -- --range origin/main..HEAD` | 途中のコミットにも、公開リポジトリに入れないものが混ざっていないか                          |
-| 文章           | `npx --no-install lint-text --base origin/main`     | 変えた文書の読みやすさ                                                                      |
+| 検査           | コマンド                                            | 確かめること                                                                                                                  |
+| -------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| フォーマット   | `npm run format:check`                              | Astro の側と文書の書式。直すのは `npm run format`                                                                             |
+| Lint           | `npm run lint`                                      | TypeScript と Astro の書き方。`any` と、HTML の差し込みを止める。`.vue` は見ない                                              |
+| 型             | `npm run typecheck`                                 | Astro の側の型。`.vue` は見ない。設定は [tsconfig.json](../../tsconfig.json)                                                  |
+| 単体テスト     | `npm run test`                                      | Astro の側の決まりと、層の向き。`.vue` の HTML の差し込みもここで止める。公開リポジトリに入れないものが混ざっていないかも見る |
+| Python の側    | `npm run check:batch`                               | 書式と Lint（Ruff）、型（mypy）、単体テスト（pytest）、部品の版の一覧が古くないか、層の向き                                   |
+| 文書のつながり | `npm run check:docs`                                | リンク、ID、`仕様:` と `設計:` の行                                                                                           |
+| 組み立て       | `npm run build`                                     | ページを組み立てられるか                                                                                                      |
+| PR の題と版    | （CI だけ）                                         | 題の形（[版とリリースノート](workflow.md#版とリリースノート)）                                                                |
+| 秘密の鍵       | （CI だけ）                                         | 鍵やトークンの混入                                                                                                            |
+| 危ない書き方   | GitHub の CodeQL（既定の設定）と、Ruff の `S`       | 共通の QA-15                                                                                                                  |
+| 入れないもの   | `npm run check:public -- --range origin/main..HEAD` | 途中のコミットにも、公開リポジトリに入れないものが混ざっていないか                                                            |
+| 文章           | `npx --no-install lint-text --base origin/main`     | 変えた文書の読みやすさ                                                                                                        |
 
 手元では `npm run check` で回せる。回す順番は [package.json](../../package.json) の `check` が正本。「CI だけ」のもの、危ない書き方、入れないもの、文章は含まない。push の前に、入れないものと文章の行も回す。
 
@@ -60,5 +60,5 @@ CodeQL は、既定の設定で有効にしてある。見る言語は、GitHub 
 ## 書き方
 
 - Python は、関数の引数と返り値に型を書く。`Any` と `type: ignore` を使わない。使うときは理由を書く
-- Astro の側は、`.astro` の中に計算を書かず、`src/domain/` の関数を呼ぶ
+- Astro の側は、`.astro` と `.vue` の中に計算を書かず、`src/domain/` の関数を呼ぶ
 - 数字の決まり（重み、上限、日数）は、名前を付けた定数にし、仕様書の ID を添える

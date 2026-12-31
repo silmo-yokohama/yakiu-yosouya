@@ -1,0 +1,147 @@
+---
+// 仕様: SCR-game, SCR-charts
+// 試合前に書いた理由。まとめ、有利不利、理由の中身とグラフ、まとめの順に並べる
+import Ad from "../Ad.astro";
+import Prose from "../Prose.astro";
+import TeamTag from "../TeamTag.astro";
+import Track from "../Track.astro";
+import FigureView from "./FigureView.astro";
+import MaterialTable from "./MaterialTable.astro";
+import OddsChart from "./OddsChart.astro";
+import SabermetricsView from "./SabermetricsView.astro";
+import { winnerText } from "../../domain/games";
+import type { Game, Prediction } from "../../domain/site";
+
+interface Props {
+  game: Game;
+  prediction: Prediction;
+  /** 試合後は畳んだ中に出し、広告は言い訳の下に置く */
+  folded?: boolean;
+}
+const { game, prediction, folded = false } = Astro.props;
+const { writing, score, reversedBy, swing, sabermetrics } = prediction;
+// 帯の色を、前の節と交互にする
+const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
+---
+
+{writing && writing.reasons.length > 0 && (
+  <section class="band">
+    <div class="wrap" data-reasons>
+      <h2>そう読んだ理由</h2>
+      <ul>
+        {writing.reasons.map(({ favors, title, note }) => (
+          <li>
+            {favors ? (
+              <TeamTag team={game[favors]} note="に有利" />
+            ) : (
+              <span class="even">互角</span>
+            )}
+            <b>{title}</b>
+            <p>{note}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+)}
+{prediction.materials.length > 0 && (
+  <div class="ground">
+    <div class="wrap">
+      <MaterialTable game={game} prediction={prediction} />
+    </div>
+  </div>
+)}
+<Track />
+{sabermetrics && (
+  <section class="band">
+    <div class="wrap">
+      <SabermetricsView game={game} data={sabermetrics} />
+    </div>
+  </section>
+)}
+{writing?.sections.map(({ title, body, figure }, index) => (
+  <section class:list={["band", { dark: index % 2 === 0 }]}>
+    <div class="wrap">
+      <h2>{title}</h2>
+      {figure && <FigureView figure={figure} />}
+      <Prose text={body} />
+    </div>
+  </section>
+))}
+<section class:list={["band", { dark: oddsDark }]}>
+  <div class="wrap">
+    <h2>スコアの出やすさ</h2>
+    <OddsChart game={game} prediction={prediction} />
+    {swing && (
+      <>
+        <h3>いちばん出やすいスコアにしなかったわけ</h3>
+        <Prose text={swing.text} />
+      </>
+    )}
+    {reversedBy.length > 0 && (
+      <>
+        <h3>計算と逆のチームを勝ちにしたわけ</h3>
+        <p>
+          勝つ確率の差が小さい試合なので、点数に入れない材料で決めた。使ったのは
+          {reversedBy.join("、")}
+        </p>
+      </>
+    )}
+  </div>
+</section>
+{writing && score && (writing.closing || writing.risk) && (
+  <section class="band dirt">
+    <div class="wrap">
+      <h2>まとめ</h2>
+      <p class="final">
+        {score.home}-{score.visitor}、{winnerText(game, score)}
+      </p>
+      {writing.closing && <Prose text={writing.closing.text} />}
+      {writing.risk && (
+        <>
+          <h3>外れるとしたらこれ</h3>
+          <Prose text={writing.risk.text} />
+        </>
+      )}
+    </div>
+  </section>
+)}
+{!folded && <Ad />}
+
+<style>
+  ul {
+    list-style: none;
+  }
+  li {
+    --tag-size: 13px;
+    padding: 12px 0;
+    line-height: 1.55;
+  }
+  li + li {
+    border-top: 2px solid #22304e22;
+  }
+  li b {
+    display: block;
+    margin-top: 5px;
+    font: 900 18px/1.5 var(--display);
+  }
+  li p {
+    font-size: 15px;
+  }
+  .even {
+    display: inline-block;
+    padding: 0.2em 0.7em;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1.5px var(--ink);
+    font: 900 13px/1.4 var(--display);
+  }
+  .ground {
+    padding: 26px 0;
+    background: var(--sky);
+  }
+  .final {
+    margin-bottom: 8px;
+    font: 900 21px/1.5 var(--display);
+  }
+</style>

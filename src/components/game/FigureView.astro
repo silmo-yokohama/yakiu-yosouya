@@ -1,0 +1,149 @@
+---
+// 仕様: SCR-charts
+// AI が選んだ種類の図を、渡された数字で描く
+import BarList from "./BarList.astro";
+import LineFigure from "./LineFigure.astro";
+import { share } from "../../domain/format";
+import type { Figure } from "../../domain/site";
+
+interface Props {
+  figure: Figure;
+}
+const { figure } = Astro.props;
+const max =
+  figure.kind === "bars"
+    ? Math.max(
+        ...figure.groups.flatMap((group) => group.rows.map((row) => row.value)),
+      )
+    : 0;
+---
+
+<div class="figure">
+  {figure.kind === "bars" &&
+    figure.groups.map((group) => (
+      <BarList title={group.title} rows={group.rows} max={max} />
+    ))}
+  {figure.kind === "hits" && (
+    <figure>
+      <figcaption>{figure.title}</figcaption>
+      <ul>
+        {figure.rows.map(({ label, atBats, hits }) => (
+          <li>
+            <span>{label}</span>
+            <span>
+              {atBats}打数{hits}安打
+            </span>
+            <span class="dots" aria-hidden="true">
+              {Array.from({ length: atBats }, (_, index) => (
+                <i class:list={{ on: index < hits }} />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p class="note">赤がヒット、白が凡退。{figure.note}</p>
+    </figure>
+  )}
+  {figure.kind === "line" && <LineFigure {...figure} />}
+  {figure.kind === "record" && (
+    <figure>
+      <figcaption>{figure.title}</figcaption>
+      <ul>
+        {figure.rows.map(({ label, wins, losses, draws }) => (
+          <li>
+            <span>{label}</span>
+            <span>
+              {wins}勝{losses}敗{draws > 0 && `${draws}分`}
+            </span>
+            <span class="record" aria-hidden="true">
+              {[wins, losses, draws].map((count) => (
+                <i
+                  style={{ width: `${share(count, wins + losses + draws)}%` }}
+                />
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p class="note">赤が勝ち、白が負け、灰色が引き分け</p>
+    </figure>
+  )}
+  {figure.kind === "stat" && (
+    <p class="stat">
+      {figure.title}
+      <b>{figure.value}</b>
+      {figure.note}
+    </p>
+  )}
+</div>
+
+<style>
+  .figure {
+    display: grid;
+    gap: 16px;
+    max-width: 440px;
+    margin: 4px auto 18px;
+  }
+  figure {
+    margin: 0;
+  }
+  figcaption {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  ul {
+    list-style: none;
+  }
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 5px 0 7px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .dots,
+  .record {
+    display: flex;
+    flex: 1 0 100%;
+  }
+  .dots {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .dots i {
+    width: 15px;
+    height: 15px;
+    border: 1.6px solid var(--ink);
+    border-radius: 50%;
+    background: #fff;
+  }
+  .dots .on,
+  .record i:first-child {
+    background: #e5432f;
+  }
+  .record i {
+    height: 18px;
+    outline: 1.5px solid var(--ink);
+    background: #fff;
+  }
+  .record i:last-child {
+    background: #b9c0cc;
+  }
+  .stat {
+    padding: 12px;
+    border: 2px solid var(--ink);
+    background: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.55;
+    text-align: center;
+  }
+  .stat b {
+    display: block;
+    color: var(--red);
+    font: 700 48px/1.15 var(--number);
+  }
+</style>
