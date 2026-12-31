@@ -56,7 +56,7 @@ def replay(database: Database, day: date, *, since: date) -> Replay:
     morning = morning_of(database, day, since=since)
     actual = {game.key.game_id: game.starters() for game in results}
     plans = tuple(
-        # 昨季の予告先発は残っていないので、実際に先発した投手を予告の代わりにする
+        # 昨季の予告先発は残っていないので、実際に先発した投手を予告の代わりにする（PRC-replay）
         plan if plan.starters else DayPlan(plan.key, plan.place, actual.get(plan.key.game_id, ()))
         for plan in morning.plans
     )
