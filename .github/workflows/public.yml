@@ -1,0 +1,52 @@
+# 仕様: docs/development/quality.md#自動の検査
+# 公開リポジトリに入れないものが、PR の題、本文、コミットに混ざっていないかを見る。
+# 本文を直しただけのときにも動かすので、時間のかかる CI とは分ける。部品を入れずに動く
+name: Public
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+  # マージのときに書き直した、main のコミットの文を見る
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # 途中のコミットで入れて消したものも、履歴に残って読まれるので、全部のコミットを見る
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: PR の題と本文
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: npm run --silent check:public -- --pull-request
+      - name: PR のコミット
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: npm run --silent check:public -- --range "${BASE_SHA}..${HEAD_SHA}"
+      - name: main に入ったコミット
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          range="${BEFORE}..${AFTER}"
+          # main を作り直した push は、比べる元がない。履歴を全部見る
+          if [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+            range="${AFTER}"
+          fi
+          npm run --silent check:public -- --range "${range}"

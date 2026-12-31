@@ -1,0 +1,26 @@
+# 決定記録
+
+なぜそう決めたかを、1つの決定につき1つのファイルで残す。書く基準、置き方、書き方は、共通の [決定記録](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/docs.md#doc-10) にある。
+
+共通の決まりの決定は [dev-guideline](https://github.com/silmo-yokohama/dev-guideline/blob/main/docs/decisions/README.md) に、AI レビューの決定は [ai-review](https://github.com/silmo-yokohama/ai-review/blob/main/docs/decisions/README.md) に書く。ここには、このリポジトリだけの決定だけを書く。
+
+## 一覧
+
+今どうなっているかは「今の形」の文書を読む。決定記録は、なぜそうなったかを追うときに読む。
+
+### app
+
+| 番号                                  | 題                                               | 状態 | 今の形                                                                                          |
+| ------------------------------------- | ------------------------------------------------ | ---- | ----------------------------------------------------------------------------------------------- |
+| [0001](app/0001-aws-serverless.md)    | AWS のサーバーなしの構成で動かす                 | 決定 | [全体のつながり](../design/architecture.md#arc-overview-全体のつながり)                         |
+| [0002](app/0002-four-factors.md)      | 点数に入れる材料を4つにし、重みを50%にする       | 決定 | [得点の見込み](../specs/flows/estimate.md)                                                      |
+| [0003](app/0003-preseason-factors.md) | 順位予想に入れる観点と、寄せる割合を決める       | 決定 | [順位予想](../specs/flows/preseason.md)                                                         |
+| [0004](app/0004-split-ai-usage.md)    | サイトの文はクレジット、裏の調べは普段の枠で書く | 決定 | [朝の調べ物と反省](../specs/flows/notes.md)、[使った量で止める](../specs/flows/budget.md)       |
+| [0005](app/0005-npb-data.md)          | NPB公式の数字を、試合の数字と名前だけ使う        | 決定 | [判断材料と取得元](../specs/flows/materials.md)、[取得元の数字を止める](../specs/flows/stop.md) |
+
+### development
+
+| 番号                                          | 題                                                           | 状態 | 今の形                                                                                                            |
+| --------------------------------------------- | ------------------------------------------------------------ | ---- | ----------------------------------------------------------------------------------------------------------------- |
+| [0006](development/0006-staging-and-roles.md) | 検証環境を持ち、Actions に貸す役割を3つに分ける              | 決定 | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                                     |
+| [0007](development/0007-python-and-astro.md)  | Python と Astro を1つのリポジトリに置き、検査を1つにまとめる | 決定 | [層の分け方](../design/architecture.md#arc-layers-層の分け方)、[自動の検査](../development/quality.md#自動の検査) |

@@ -1,0 +1,70 @@
+# 変更の進め方（yakiu-yosouya）
+
+このリポジトリだけの進め方。ブランチ、コミット、PR、マージの流れは、共通の [変更の進め方](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md) に従う。ここには、技術で違うところと、このリポジトリだけの決まりを書く。
+
+## 変更の入口
+
+| 変えるもの                                  | 入口                                                                                                                                          | 確かめ方                           |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [作る順番](../roadmap.md#作る順番) のタスク | 前提条件のそろった issue を選び、PR を出す。計画の OK は済んでいるので、始める前に聞かない                                                    | 自動の検査と AI のレビュー         |
+| ほかの変更                                  | プランニングするかを聞いてから（共通の [ROLE-10](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-10)）、PR を出す | 自動の検査と AI のレビュー         |
+| 毎日の予想と結果                            | 決まった時刻の更新が、データベースとページを書き換える。PR は通らない                                                                         | 検算と、別の AI の確かめ           |
+| 離脱の理由と KPT                            | 予定タスクが、別のブランチに書く。main には触らない（[朝の調べ物と反省](../specs/flows/notes.md)）                                            | 朝の更新が、形と出典を確かめて読む |
+
+PR にラベルは付けなくてよい。下書きでない PR は、全部 AI レビューが動く。
+
+## ブランチとデプロイ
+
+どの変更を main へ直接出し、どれを release にためるかは、共通の [FLOW-14](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-14) に従う。
+
+- main に入ったものは本番へ、`release/*` に入ったものは検証環境へ出す。仕組みは T3 で作る。それまでは、どこにも出ない
+- 小さい直しでも心配なものは、`release/*` のブランチに入れ、AI が検証環境で動かして確かめてから main へ出す。検証環境へ入れ替えられるのは `release/*` だけのため
+- AWS の構成を変えるときは、SilMo さんが承認を1回押す。検証環境に当て、確かめが通ったら、続けて本番に当てる
+
+## OK が要る変更の当てはめ
+
+共通の [OK が要る変更](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/approval.md#ok-required) が、このリポジトリでどれに当たるか。読み方は共通の [各リポジトリが書くこと](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/approval.md#apv-13) のとおり（足すものだけで、ゆるめられない）。
+
+ファイルの場所や部品の版で決まるものは、[担当と OK の一覧](../../.github/ai-review-rules.yml) が正本。AI レビューはこの一覧で判定する。ここには、それで決まらないものだけを書く。
+
+- **ファイルの場所で決まらない当てはめ:**
+  - APV-01: AI への頼み方を変えて、文の型か口調が変わる変更。点数に入れる材料と重みを変える変更
+  - APV-03: AI のモデルを替えて、月の見込みの額が上がる変更。取得元を足す変更
+  - APV-05: NPB公式の数字を取りに行く回数か、取る項目を増やす変更
+- **このリポジトリだけで足す項目:** なし
+
+毎日の AI の文は、1本ずつ見せずに公開してよいと決まっている（2026-12-31 の計画の OK）。
+
+## 版とリリースノート
+
+FLOW-16 を始めた。main が変わるたびに、[release.yml](../../.github/workflows/release.yml) が版を1つ上げ、タグとリリースノートを出す。どこを上げるかは PR の題で決まる。決め方と、うまくいかないときは、共通の [版とリリースノートを自動で出す部品](https://github.com/silmo-yokohama/dev-guideline/blob/v1/release/README.md) にある。
+
+- **番号の正本:** Git のタグ。`package.json` に `version` は書かない。`batch/pyproject.toml` の `version` は、道具が求めるので置いてあるだけで使わない
+- **PR の題:** `種類: 変えたこと` の形にする。そのままリリースノートになるので、あとで読んで分かる文にする。形が違うと [version.yml](../../.github/workflows/version.yml) の検査で落ちる
+- **更新履歴:** 版ごとの更新履歴の画面はない
+
+## 使い終わったブランチ
+
+PR をマージすると、[branches.yml](../../.github/workflows/branches.yml) がそのブランチを消す。消すものと戻し方は、共通の [使い終わったブランチを消す部品](https://github.com/silmo-yokohama/dev-guideline/blob/v1/branches/README.md) にある。
+
+- **残すブランチ:** 今はなし。朝の調べ物を書くブランチを T7 で作るときに、`keep` に足す
+
+## データベースの変更
+
+T2 でデータの形を決めるときに、変えるときの手順を書く。データの形を足す、変える、消す変更は、OK が要る（APV-02）。
+
+## 部品の更新
+
+- 更新は Dependabot が週に1回 PR を出す。設定は [dependabot.yml](../../.github/dependabot.yml)。npm、Python、CI で使う uv の本体、GitHub Actions の部品を見る。出てから7日たった版だけにする
+- Dependabot が自分で push し直した PR は、AI レビューが動かない（共通の [FLOW-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-12)）。このリポジトリはラベルを使わないので、マージの前に PR を下書きに変え、すぐに下書きを外してレビューを動かす
+- dev-guideline と、その `peerDependencies` にある部品（`textlint` と2つの preset）は、手の PR で一緒に上げる（共通の [DEP-01](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/supply-chain.md#dep-01)）。部品の版は `peerDependencies` に合わせる
+- 版とリリースノートの部品と、ブランチを消す部品も、dev-guideline の中にある。npm の部品と同じ PR で、4か所を同じ SHA にする。そろっているかはテストが見る
+- 鍵の混入を見る gitleaks は、Dependabot が版を上げない。手の PR で、[ci.yml](../../.github/workflows/ci.yml) の版と SHA-256 を一緒に直す（DEP-01、[APV-04](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/approval.md#apv-04)）。値は公式のリリースの `checksums.txt` を見る
+- npm の部品を手で足すときは、`npm install --before={7日前の日付}` で入れる。Python の側は、`batch/pyproject.toml` の `exclude-newer` が同じことをする
+
+### 大きい版上げを止めている部品
+
+| 部品          | 止めている版 | 止めている理由                                                            | 戻す条件                             |
+| ------------- | ------------ | ------------------------------------------------------------------------- | ------------------------------------ |
+| `typescript`  | 7 から       | `@astrojs/check` と `typescript-eslint` が、TypeScript 7 に対応していない | どちらも TypeScript 7 に対応したとき |
+| `@types/node` | 25 から      | 動かす Node.js（[.nvmrc](../../.nvmrc)）が 24 のため                      | `.nvmrc` の版を上げるとき            |
