@@ -30,7 +30,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version-file: batch/.python-version
       # uv の Action は GitHub 公式ではないので使わない。版とハッシュで固定した本体を、PyPI から入れる（DEP-02、DEP-04）
