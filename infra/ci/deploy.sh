@@ -31,7 +31,7 @@ fi
 
 bucket="$(program_setting "${place}" CODE_BUCKET)"
 for name in batch build; do
-  key="programs/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/${name}.zip"
+  key="$(program_key "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "${name}")"
   function="$(program_name "${place}" "${name}")"
   aws s3 cp --quiet "${folder}/${name}.zip" "s3://${bucket}/${key}"
   aws lambda update-function-code --function-name "${function}" --s3-bucket "${bucket}" --s3-key "${key}" >/dev/null

@@ -103,7 +103,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "code" {
     id     = "old-code"
     status = "Enabled"
 
-    # 同じバケットにある構成の印（config-mark）は消さない
+    # この外に置く構成の印（infra/ci/common.sh の mark_address）は消さない
     filter {
       prefix = "programs/"
     }

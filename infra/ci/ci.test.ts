@@ -221,6 +221,21 @@ esac`,
   });
 });
 
+test("7日で消すのは、渡し終えたプログラムだけで、構成の印は残す", () => {
+  const prefix = readFileSync("infra/storage.tf", "utf8").match(
+    /prefix = "(.+)"/,
+  )?.[1];
+  const { stdout } = spawnSync(
+    "bash",
+    ["-c", ". infra/ci/common.sh; program_key 1 batch; mark_address bucket"],
+    { encoding: "utf8" },
+  );
+  const [program, mark] = stdout.trim().split("\n");
+  expect(prefix).toBeDefined();
+  expect(program?.startsWith(`${prefix}`)).toBe(true);
+  expect(mark?.startsWith(`s3://bucket/${prefix}`)).toBe(false);
+});
+
 test("構成の印に入れるファイルと、当てるきっかけのファイルが同じ", () => {
   const paths = readFileSync(".github/workflows/infra.yml", "utf8")
     .split("paths:\n")[1]

@@ -17,7 +17,11 @@ program_setting() {
     --query "Environment.Variables.$2" --output text
 }
 
-# 当て終えた構成の印を置く所。使い方: mark_address <バケットの名前>
+# 入れ替えるプログラムを渡す所。頭は、7日で消す範囲（infra/storage.tf の prefix）と同じにする（infra/ci/ci.test.ts が見る）
+# 使い方: program_key <実行の番号> <batch|build>
+program_key() { echo "programs/$1/$2.zip"; }
+
+# 当て終えた構成の印を置く所。7日で消す範囲の外に置く。使い方: mark_address <バケットの名前>
 mark_address() { echo "s3://$1/config-mark"; }
 
 # AWS の構成の印。同じ設定なら同じ値になる。infra.yml の paths と、同じ一覧にする（infra/ci/ci.test.ts が見る）
