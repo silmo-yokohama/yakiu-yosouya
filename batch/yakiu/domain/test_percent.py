@@ -1,23 +1,26 @@
-# 仕様: PRC-preseason
+# 仕様: SCR-game, SCR-preseason
 import pytest
 
 from yakiu.domain.percent import to_percents
 
 
-def test_四捨五入で合わない割合も合計がちょうど100になる() -> None:
-    assert to_percents([1, 1, 1]) == (34, 33, 33)
-    assert sum(to_percents([5, 5, 5, 5, 5, 5])) == 100
+@pytest.mark.parametrize(
+    ("shares", "expected"),
+    [
+        ([0.5, 0.3, 0.2], (50, 30, 20)),
+        # 1つずつ四捨五入すると99になる
+        ([1, 1, 1], (34, 33, 33)),
+        # 1つずつ四捨五入すると101になる
+        ([0.455, 0.455, 0.09], (46, 45, 9)),
+        ([1], (100,)),
+        ([0, 2], (0, 100)),
+    ],
+)
+def test_足してちょうど100にする(shares: list[float], expected: tuple[int, ...]) -> None:
+    assert to_percents(shares) == expected
 
 
-def test_余りの大きいものから1を足す() -> None:
-    assert to_percents([0.104, 0.208, 0.688]) == (10, 21, 69)
-
-
-def test_0の項目は0のままにする() -> None:
-    assert to_percents([0, 3, 0]) == (0, 100, 0)
-
-
-@pytest.mark.parametrize("weights", [[0, 0], [-1, 2], []])
-def test_割合にできない数は止まる(weights: list[float]) -> None:
+@pytest.mark.parametrize("shares", [[], [0, 0], [1.2, -0.2]])
+def test_割合にならない数は止める(shares: list[float]) -> None:
     with pytest.raises(ValueError, match="割合"):
-        to_percents(weights)
+        to_percents(shares)
