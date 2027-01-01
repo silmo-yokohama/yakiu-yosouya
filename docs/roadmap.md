@@ -27,22 +27,22 @@
 
 前提条件が全部「完了」になったタスクは、いつでも始めてよい。2つ以上あれば、並べて進める。同時に進めるのは2つまでにする。受け入れ条件とやらないことは、issue に書く。
 
-| 番号 | 中身                                                                 | issue                                                            | 前提条件                                          | SilMo さんの OK                                                | 状態 |
-| ---- | -------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------- | ---- |
-| T1   | 土台。リポジトリ、文書、自動の検査、AI レビュー、AI の権限           | [#1](https://github.com/silmo-yokohama/yakiu-yosouya/issues/1)   | 計画の OK                                         | 計画で済み。計画に名前のない部品だけ、マージの前に要る         | 完了 |
-| T2   | 記録の取り込みと、データの形。過去の日を動かし直す仕組み             | [#2](https://github.com/silmo-yokohama/yakiu-yosouya/issues/2)   | T1                                                | データの形は、マージの前に要る                                 | 完了 |
-| T3   | AWS 一式を、検証環境と本番の2つ                                      | [#3](https://github.com/silmo-yokohama/yakiu-yosouya/issues/3)   | T1、AI に貸す役割                                 | 承認を1回押す                                                  |      |
-| T4   | 昨季の打席の記録を、一度だけ本番に集める                             | [#4](https://github.com/silmo-yokohama/yakiu-yosouya/issues/4)   | T2、T3                                            | 計画で済み                                                     |      |
-| T5   | 計算。得点の見込み、勝つ確率、スコアの振り方、スタメンの予測、採点   | [#5](https://github.com/silmo-yokohama/yakiu-yosouya/issues/5)   | T2。確かめるには T4                               | 計算の決まりを仕様書から変えるときだけ要る                     |      |
-| T6   | 画面。カンプD の全部                                                 | [#6](https://github.com/silmo-yokohama/yakiu-yosouya/issues/6)   | T1                                                | 公開の前に、実物を1回                                          | 完了 |
-| T7   | 文章。予想、言い訳、ファンの反応、一言コメントと、毎朝の調べ物と反省 | [#7](https://github.com/silmo-yokohama/yakiu-yosouya/issues/7)   | T5、API クレジット                                | 型と口調の見本を、検証の結果と一緒に1回                        |      |
-| 検証 | 費用の検証。昨季の30試合を、検証環境で本番と同じ流れで回す           | [#14](https://github.com/silmo-yokohama/yakiu-yosouya/issues/14) | T3、T7。T4 は約450試合ぶん、T5 と T6 は使う分だけ | 結果と見本を1回見せる                                          |      |
-| T8   | 本番で毎日の自動更新を通す。失敗の知らせ、止めるスイッチ             | [#8](https://github.com/silmo-yokohama/yakiu-yosouya/issues/8)   | T3 から T7                                        | 計画で済み                                                     |      |
-| T9   | 順位予想の計算し直し                                                 | [#9](https://github.com/silmo-yokohama/yakiu-yosouya/issues/9)   | T6                                                | 12球団の文を、公開の前に1回                                    |      |
-| T10  | 全体の確かめ                                                         | [#10](https://github.com/silmo-yokohama/yakiu-yosouya/issues/10) | T3、T6、T9                                        | 計画で済み。上書きか、直さずに残す警告があれば要る             |      |
-| T11  | サイトの公開                                                         | [#11](https://github.com/silmo-yokohama/yakiu-yosouya/issues/11) | T10、ドメイン                                     | 始める前に要る。見せるもの: 画面、順位予想の文、利用規約の全文 |      |
-| T12  | 毎日の予想の公開                                                     | [#12](https://github.com/silmo-yokohama/yakiu-yosouya/issues/12) | T8、T11                                           | T11 の OK と一緒に                                             |      |
-| T13  | 広告の申し込みと、置く場所の確かめ                                   | [#13](https://github.com/silmo-yokohama/yakiu-yosouya/issues/13) | T11                                               | 申し込みと規約への同意は、SilMo さんがする                     |      |
+| 番号 | 中身                                                                 | issue                                                            | 前提条件                                          | SilMo さんの OK                                                | 状態   |
+| ---- | -------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------- | ------ |
+| T1   | 土台。リポジトリ、文書、自動の検査、AI レビュー、AI の権限           | [#1](https://github.com/silmo-yokohama/yakiu-yosouya/issues/1)   | 計画の OK                                         | 計画で済み。計画に名前のない部品だけ、マージの前に要る         | 完了   |
+| T2   | 記録の取り込みと、データの形。過去の日を動かし直す仕組み             | [#2](https://github.com/silmo-yokohama/yakiu-yosouya/issues/2)   | T1                                                | データの形は、マージの前に要る                                 | 完了   |
+| T3   | AWS 一式を、検証環境と本番の2つ                                      | [#3](https://github.com/silmo-yokohama/yakiu-yosouya/issues/3)   | T1、AI に貸す役割                                 | 承認を1回押す                                                  |        |
+| T4   | 昨季の打席の記録を、一度だけ本番に集める                             | [#4](https://github.com/silmo-yokohama/yakiu-yosouya/issues/4)   | T2、T3                                            | 計画で済み                                                     |        |
+| T5   | 計算。得点の見込み、勝つ確率、スコアの振り方、スタメンの予測、採点   | [#5](https://github.com/silmo-yokohama/yakiu-yosouya/issues/5)   | T2。確かめるには T4                               | 計算の決まりを仕様書から変えるときだけ要る                     | 作業中 |
+| T6   | 画面。カンプD の全部                                                 | [#6](https://github.com/silmo-yokohama/yakiu-yosouya/issues/6)   | T1                                                | 公開の前に、実物を1回                                          | 完了   |
+| T7   | 文章。予想、言い訳、ファンの反応、一言コメントと、毎朝の調べ物と反省 | [#7](https://github.com/silmo-yokohama/yakiu-yosouya/issues/7)   | T5、API クレジット                                | 型と口調の見本を、検証の結果と一緒に1回                        |        |
+| 検証 | 費用の検証。昨季の30試合を、検証環境で本番と同じ流れで回す           | [#14](https://github.com/silmo-yokohama/yakiu-yosouya/issues/14) | T3、T7。T4 は約450試合ぶん、T5 と T6 は使う分だけ | 結果と見本を1回見せる                                          |        |
+| T8   | 本番で毎日の自動更新を通す。失敗の知らせ、止めるスイッチ             | [#8](https://github.com/silmo-yokohama/yakiu-yosouya/issues/8)   | T3 から T7                                        | 計画で済み                                                     |        |
+| T9   | 順位予想の計算し直し                                                 | [#9](https://github.com/silmo-yokohama/yakiu-yosouya/issues/9)   | T6                                                | 12球団の文を、公開の前に1回                                    |        |
+| T10  | 全体の確かめ                                                         | [#10](https://github.com/silmo-yokohama/yakiu-yosouya/issues/10) | T3、T6、T9                                        | 計画で済み。上書きか、直さずに残す警告があれば要る             |        |
+| T11  | サイトの公開                                                         | [#11](https://github.com/silmo-yokohama/yakiu-yosouya/issues/11) | T10、ドメイン                                     | 始める前に要る。見せるもの: 画面、順位予想の文、利用規約の全文 |        |
+| T12  | 毎日の予想の公開                                                     | [#12](https://github.com/silmo-yokohama/yakiu-yosouya/issues/12) | T8、T11                                           | T11 の OK と一緒に                                             |        |
+| T13  | 広告の申し込みと、置く場所の確かめ                                   | [#13](https://github.com/silmo-yokohama/yakiu-yosouya/issues/13) | T11                                               | 申し込みと規約への同意は、SilMo さんがする                     |        |
 
 - **状態:** 「（空）」「作業中」「完了」「やめた」のどれか。タスクを始める PR と終える PR で書き換える
 - **計画から変えるとき:** 共通の [ROLE-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-12) のとおり、始める前に聞く
@@ -58,7 +58,7 @@
 | GitHub の main の守りを有効にする                                                                                | SilMo さん。手順はインフラの担当が出す  | T3 の前    |      |
 | Claude の API クレジットをつなぎ、規約に同意する                                                                 | SilMo さん                              | T7 の前    |      |
 | Claude の開発者の画面の設定（つなぐ設定、月の上限）                                                              | AI。ログインの前に1回聞く               | T7 の前    |      |
-| ドメイン yakiu-yosouya.com                                                                                       | SilMo さん                              | T11 の前   |      |
+| ドメイン yakiu-yosouya.com。AWS で買う                                                                           | SilMo さん                              | T11 の前   |      |
 
 ## 抜けの確かめ
 
@@ -119,7 +119,6 @@
 - **朝の回を始める時刻:** 11時に出し終えるように、かかる長さを測って決める。決める時期: T8
 - **予定タスクへの、前の日の結果の住所の渡し方:** 住所をリポジトリへ書かない形を選ぶ。決める時期: T7
 - **取り込みが止まった日の公示の拾い方:** 今は前の日の1枚だけを読むので、止まった日の登録と抹消は抜ける。決める時期: T8
-- **ドメインの店:** AWS か Vercel。決める時期: T11 の前。SilMo さんが決める
 - **過去の年の順位予想の残し方:** 今はその年の1ページだけを作る。次の年に前の年のページを残す作りが要る。決める時期: T9
 - **組み立てへのデータの渡し方:** Python が JSON を S3 に書き出すか、Astro がデータベースを読むか。決める時期: T3 の前。JSON の形なら、検証環境への写しにも同じものを使える。どちらでも、直すのは `src/data/` だけで済む
 - **軽いモデルで書いた文章を使うか:** 決める時期: 検証の結果を見たとき。SilMo さんが決める
