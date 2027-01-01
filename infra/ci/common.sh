@@ -5,6 +5,12 @@
 # 呼ぶ側が場所を移っても使えるよう、読み込んだときに決めておく
 repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
+# 公開の記録に出してよい形に直す
+clean() { sed -uE -f "${repository}/infra/ci/clean.sed"; }
+
+# Terraform の記録から、断られた理由を取り出す。番号の途中で切らないよう、消してから取り出す
+reasons() { clean | awk -f "${repository}/infra/ci/errors.awk"; }
+
 # 使い方: program_name <stg|prod> <batch|build>
 program_name() { echo "yakiu-$1-$2"; }
 
