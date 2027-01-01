@@ -47,6 +47,7 @@
 - **番号:** 一度付けたら振り直さない。足すタスクには新しい番号を付け、やめるタスクは消さずに「やめた」にする。検査が、番号で前の計画と比べるため
 - **入れ先:** PR を出す先。決め方は共通の [FLOW-14](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-14) にある。変えるときは、始める前に SilMo さんへ聞く
   - `release/v1` は、T8 を始める前にまとめて main へ入れる。T9 は3月の補強とけがを待ち、それより後に終わるので、別の release にする
+  - 検証環境は1つで、最後に push した release の中身になる。そのため、release は1本ずつ使う。`release/preseason` は、`release/v1` が main に入ってから切る。T9 を始めるときにまだ入っていなければ、T9 が終わるまで `release/v1` への PR のマージを止める
   - release にためるタスクでも、`infra/` を変える分だけは、先に main へ出して当てる
 - **状態:** 「（空）」「作業中」「完了」「やめた」のどれか。タスクを始める PR と終える PR で書き換える
 - **計画から変えるとき:** 共通の [ROLE-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-12) のとおり、始める前に聞く
