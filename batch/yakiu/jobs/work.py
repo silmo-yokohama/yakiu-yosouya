@@ -40,7 +40,7 @@ def _migrate(desk: Desk, _: Event) -> Answer:
 
 
 def _usage(desk: Desk, _: Event) -> Answer:
-    # 細かい桁まで出す。丸めて0にすると、ほとんど空なのか、読めていないのかを見分けられない
+    # 少しでも使っていれば0にしない（ARC-guards の「使った量の出し方」）
     used = desk.gate.used()
     return {
         place.value: {"DPU": round(x.dpu, 6), "MB": round(x.storage_bytes / 1e6, 6)}
