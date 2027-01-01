@@ -1,0 +1,80 @@
+---
+// 仕様: SCR-charts
+// 左右に分けて比べる表。両側の上に、チームの名前を色付きで置く
+import TeamTag from "../TeamTag.astro";
+import type { CompareRow, Pair } from "../../domain/site";
+import type { TeamCode } from "../../domain/teams";
+
+interface Props {
+  home: TeamCode;
+  visitor: TeamCode;
+  rows: readonly CompareRow[];
+  /** チームの名前の横に小さく出す言葉。先発の名前など */
+  notes?: Pair<string | null>;
+}
+const { home, visitor, rows, notes } = Astro.props;
+const marked = rows.some((row) => row.better !== null);
+---
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">
+        <TeamTag team={home} note={notes?.home} />
+      </th>
+      <td></td>
+      <th scope="col">
+        <TeamTag team={visitor} note={notes?.visitor} />
+      </th>
+    </tr>
+  </thead>
+  <tbody>
+    {rows.map((row) => (
+      <tr>
+        <td>{row.better === "home" ? <mark>{row.home}</mark> : row.home}</td>
+        <th scope="row">{row.label}</th>
+        <td>
+          {row.better === "visitor" ? <mark>{row.visitor}</mark> : row.visitor}
+        </td>
+      </tr>
+    ))}
+  </tbody>
+</table>
+{marked && <p class="note">黄色が、いいほうの数字</p>}
+
+<style>
+  table {
+    --tag-size: 14px;
+    width: 100%;
+    margin-top: 10px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    line-height: 1.4;
+    text-align: center;
+  }
+  tbody td {
+    padding: 8px 2px;
+    font-size: 17px;
+    font-weight: 900;
+  }
+  tbody th {
+    padding: 8px 4px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+  thead th {
+    padding-bottom: 4px;
+  }
+  tbody tr + tr > * {
+    border-top: var(--dotted);
+  }
+  @media (max-width: 374px) {
+    table {
+      --tag-size: 11.5px;
+    }
+    th :global(small) {
+      display: block;
+      margin: 0;
+    }
+  }
+</style>

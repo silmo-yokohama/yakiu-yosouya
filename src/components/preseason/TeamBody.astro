@@ -1,0 +1,149 @@
+---
+// 仕様: SCR-preseason
+// 1球団の予想の中身。勝ち数の内訳、理由、キーマン、順位の割合、ファンの反応
+import Prose from "../Prose.astro";
+import Speech from "../Speech.astro";
+import { preseasonFace } from "../../domain/faces";
+import { signed } from "../../domain/format";
+import { finishShade } from "../../domain/shapes";
+import type { PreseasonFactors, PreseasonTeam } from "../../domain/site";
+
+interface Props {
+  data: PreseasonTeam;
+  rank: number;
+}
+const { data, rank } = Astro.props;
+const FACTORS: readonly [keyof PreseasonFactors, string][] = [
+  ["base", "土台"],
+  ["moves", "出入り"],
+  ["age", "年齢"],
+  ["dh", "DH"],
+  ["farm", "二軍"],
+];
+---
+
+<dl class="factors">
+  {FACTORS.map(([key, name]) => {
+    const value = data.factors[key];
+    const text = value === null ? "-" : signed(value, 1);
+    return (
+      <div>
+        <dt>{name}</dt>
+        <dd
+          class:list={{
+            up: text.startsWith("+"),
+            miss: text.startsWith("−"),
+          }}
+        >
+          {text}
+        </dd>
+      </div>
+    );
+  })}
+</dl>
+{data.reason && <Prose text={data.reason.text} />}
+{data.keyPlayer && (
+  <div class="key">
+    <h4>キーマンは{data.keyPlayer.name}</h4>
+    <p>{data.keyPlayer.why}</p>
+    <p class="effect">{data.keyPlayer.effect}</p>
+  </div>
+)}
+<p class="caption">1位から6位になる割合（%）</p>
+<ol
+  class="finish"
+  aria-label={data.finish
+    .map((percent, index) => `${index + 1}位${percent}%`)
+    .join("、")}
+>
+  {data.finish.map((percent) => (
+    <li
+      class:list={{ dark: finishShade(percent).dark }}
+      style={{
+        background: `color-mix(in srgb, var(--blue) ${finishShade(percent).percent}%, transparent)`,
+      }}
+    >
+      {percent}
+    </li>
+  ))}
+</ol>
+{data.openings !== null && (
+  <p class="openings">支配下の空き {data.openings}人</p>
+)}
+{data.fan && (
+  <Speech
+    team={data.team}
+    face={preseasonFace(rank, data.lastRank)}
+    text={data.fan.text}
+  />
+)}
+
+<style>
+  .factors {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    margin: 12px 0 13px;
+    border: 2.5px solid var(--ink);
+    border-radius: 8px;
+    background: #fff;
+    text-align: center;
+  }
+  .factors div {
+    padding: 5px 0 6px;
+  }
+  .factors div + div {
+    border-left: var(--dotted);
+  }
+  dt {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  dd {
+    margin: 0;
+    font: 700 23px/1.1 var(--number);
+  }
+  .up {
+    color: var(--blue);
+  }
+  .key {
+    margin: 13px 0;
+    padding: 10px 14px 12px;
+    border: 2.5px solid var(--ink);
+    border-radius: 8px;
+    background: var(--picked);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+  .key h4 {
+    font-size: 17px;
+  }
+  .effect {
+    margin-top: 5px;
+    font-weight: 900;
+  }
+  .caption {
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .finish {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 2px;
+    margin: 4px 0 10px;
+    list-style: none;
+  }
+  .finish li {
+    height: 30px;
+    font: 700 18px/30px var(--number);
+    text-align: center;
+  }
+  .dark {
+    color: #fff;
+  }
+  .openings {
+    margin-bottom: 12px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+</style>

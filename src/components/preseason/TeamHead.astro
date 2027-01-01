@@ -1,0 +1,59 @@
+---
+// 仕様: SCR-preseason
+// 1球団の予想の、順位と勝敗
+import TeamTag from "../TeamTag.astro";
+import type { PreseasonTeam } from "../../domain/site";
+
+interface Props {
+  data: PreseasonTeam;
+  rank: number;
+}
+const { data, rank } = Astro.props;
+---
+
+<span class="head">
+  <b>{rank}</b>
+  <TeamTag team={data.team} />
+  <strong>
+    {data.wins}勝{data.losses}敗
+  </strong>
+  {data.lastRank !== null && <small>去年{data.lastRank}位</small>}
+</span>
+
+<style>
+  .head {
+    --tag-size: 17px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    line-height: 1.3;
+  }
+  b {
+    font: 700 38px/1 var(--number);
+  }
+  strong {
+    font: 700 25px/1 var(--number);
+    white-space: nowrap;
+  }
+  small {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  @media (max-width: 374px) {
+    .head {
+      --tag-size: 14px;
+      gap: 6px;
+    }
+    b {
+      font-size: 32px;
+    }
+    strong {
+      font-size: 20px;
+    }
+    small {
+      font-size: 12.5px;
+    }
+  }
+</style>

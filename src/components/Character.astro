@@ -1,0 +1,65 @@
+---
+// 仕様: SCR-fans
+// 顔の上に、球団の色の帽子か、予想屋のかぶり物を重ねる
+import type { Face } from "../domain/faces";
+import { PICTURES } from "../domain/pictures";
+import { TEAMS } from "../domain/teams";
+import type { TeamCode } from "../domain/teams";
+
+interface Props {
+  face: Face;
+  /** 空なら予想屋 */
+  team?: TeamCode;
+  /** 横幅（px） */
+  size: number;
+  /** 左を向かせる */
+  flip?: boolean;
+}
+const { face, team, size, flip = false } = Astro.props;
+const FACE_NAMES: Record<Face, string> = {
+  fire: "目が燃えている",
+  smile: "笑っている",
+  doubt: "疑っている",
+  blank: "白目をむいている",
+  pale: "青ざめている",
+  cry: "泣いている",
+  closed: "目をとじている",
+  angry: "怒っている",
+};
+const who = team ? `${TEAMS[team].name}のファン` : "予想屋";
+---
+
+<span
+  class:list={["character", { flip }]}
+  style={{ width: `${size}px` }}
+  role="img"
+  aria-label={`${FACE_NAMES[face]}${who}`}
+>
+  <img src={PICTURES.faces[face]} alt="" width="114" height="100" />
+  <img
+    src={team ? PICTURES.caps[team] : PICTURES.seerHood}
+    alt=""
+    width="114"
+    height="100"
+  />
+</span>
+
+<style>
+  .character {
+    position: relative;
+    display: block;
+    flex: none;
+    overflow: hidden;
+    aspect-ratio: 114 / 100;
+  }
+  .flip {
+    transform: scaleX(-1);
+  }
+  img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: auto;
+  }
+</style>

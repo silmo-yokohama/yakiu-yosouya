@@ -19,6 +19,8 @@ Node.js 24 と [uv](https://docs.astral.sh/uv/) 0.14 が要る。
 2. `npm run dev`
 3. `http://localhost:4321` を開く
 
+今は架空の見本で動く。ほかの場面は `SITE_SCENE=night npm run dev` のように選ぶ。場面の名前は [見本の一覧](src/data/sample/index.ts) にある。
+
 ## 検査
 
 `npm run check`

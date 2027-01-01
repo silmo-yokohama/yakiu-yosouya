@@ -1,0 +1,89 @@
+---
+// 仕様: SCR-terms, SCR-ads
+// 利用規約。public/llms.txt と同じ条件を書く。片方を変えるときは、もう片方も変える
+import Ad from "../components/Ad.astro";
+import Layout from "../components/Layout.astro";
+import PageHead from "../components/PageHead.astro";
+import { loadSite } from "../data/site";
+
+/** 決めた日。公開の日（T11）に入れる。空の間は、案だと出す */
+const DECIDED_ON: string | null = null;
+const site = loadSite();
+---
+
+<Layout
+  title="利用規約"
+  description="転載とAIの読み込みの条件、データの出典、広告と Cookie の扱い"
+  site={site}
+>
+  <PageHead title="利用規約">
+    <p class="panel lead">
+      転載も、AIの読み込みも自由
+      <br />
+      条件は、元のページへのリンク
+    </p>
+  </PageHead>
+  <section class="band">
+    <div class="wrap">
+      <h2>転載について</h2>
+      <p>
+        このサイトの文章、予想、図は、連絡なしで転載できます。転載したページの中に、元のページへのリンクを貼ってください。リンクは、押せば開く形にしてください。
+      </p>
+      <p>
+        予想のスコアや文章を書きかえたものを、このサイトの予想として載せないでください。
+      </p>
+      <h2>AIの読み込みについて</h2>
+      <p>
+        AIの学習、検索、要約、回答に自由に使えます。このサイトの内容を回答や記事に使うときは、元のページへのリンクを貼ってください。リンクは、押せば開く形にしてください。
+      </p>
+      <h2>データの出典</h2>
+      <p>
+        試合の記録と成績の出典は、NPB公式サイト、ヌルデータ置き場、BASEMENTです。転載するときは、この出典も一緒に書いてください。
+      </p>
+      <p>
+        自由に転載できるのは、このサイトが作った文章、予想、図です。元の記録だけを取り出して使うときは、それぞれのサイトの決まりに従ってください。キャラクターの絵も同じで、配布元の決まりに従ってください。
+      </p>
+      <h2>予想について</h2>
+      <p>
+        予想はAIが書いた読み物で、外れることがあります。NPBや球団の公式サイトではありません。このサイトを使って起きた損害の責任は負えません。
+      </p>
+      <h2>広告と、見た人の情報について</h2>
+      <p>
+        このサイトは広告の収入で動かします。Googleなど、広告を配る会社は、Cookie（ブラウザに残る小さな記録）を使い、このサイトやほかのサイトを見た記録をもとに広告を選ぶことがあります。Googleのほかの会社が広告を配ることもあります。
+      </p>
+      <p>
+        見た記録に合わせた広告は、
+        <a href="https://adssettings.google.com/">Googleの広告の設定</a>
+        で止められます。Googleのほかの会社の分は、
+        <a href="https://www.aboutads.info/choices/">aboutads.info</a>
+        で止められます。
+      </p>
+      <p>
+        このサイトが名前やメールアドレスを集めることはありません。問い合わせをもらったときだけ、返事のために使います。字の形を
+        Google Fonts から読み込むので、ページを開くと IP アドレスなどが Google
+        に伝わります。
+      </p>
+      <p class="note">
+        {DECIDED_ON ?? "公開の前の案です。決めた日は、公開の日に入れます"}
+      </p>
+    </div>
+  </section>
+  <Ad />
+</Layout>
+
+<style>
+  .lead {
+    padding: 18px 16px;
+    font: 900 20px/1.65 var(--display);
+  }
+  h2 {
+    margin: 26px 0 8px;
+    font-size: 19px;
+  }
+  h2:first-child {
+    margin-top: 0;
+  }
+  p + p {
+    margin-top: 0.8em;
+  }
+</style>

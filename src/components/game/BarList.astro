@@ -1,0 +1,94 @@
+---
+// 仕様: SCR-charts
+// 横の棒グラフ。角を丸めず、左の同じ線からのばす
+import { barLength, longest } from "../../domain/shapes";
+
+interface Props {
+  title: string;
+  rows: readonly {
+    label: string;
+    value: number;
+    text: string;
+    color?: string;
+    highlight?: boolean;
+  }[];
+  /** 長さをそろえる、いちばん大きい値。なければ並びの中の最大 */
+  max?: number;
+}
+const {
+  title,
+  rows,
+  max = longest(rows.map((row) => row.value)),
+} = Astro.props;
+---
+
+<figure>
+  <figcaption>{title}</figcaption>
+  <ul>
+    {rows.map(({ label, value, text, color, highlight = false }) => (
+      <li class:list={{ highlight }}>
+        <span>{label}</span>
+        <span class="bar">
+          <i
+            style={{
+              width: `${barLength(value, max)}%`,
+              ...(color && { background: color }),
+            }}
+          />
+          <b>{text}</b>
+        </span>
+      </li>
+    ))}
+  </ul>
+</figure>
+
+<style>
+  figure {
+    margin: 0;
+  }
+  figcaption {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  ul {
+    margin-top: 4px;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: var(--label, 5.6em) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  li > span:first-child {
+    text-align: right;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 0;
+    border-left: 2.5px solid var(--ink);
+  }
+  i {
+    flex: none;
+    height: 22px;
+    border: 1.5px solid var(--ink);
+    border-left: 0;
+    background: #74839c;
+  }
+  b {
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  .highlight i {
+    background: var(--red);
+  }
+  .highlight b {
+    color: var(--red);
+  }
+</style>

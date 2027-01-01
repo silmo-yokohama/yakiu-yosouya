@@ -1,0 +1,114 @@
+---
+// 仕様: SCR-top, SCR-ads
+// 開幕からのトップ。その日の全試合と、順位の流れを見せる
+import Ad from "../Ad.astro";
+import Stage from "../Stage.astro";
+import Track from "../Track.astro";
+import FinalReview from "../preseason/FinalReview.astro";
+import GameCard from "./GameCard.astro";
+import Hero from "./Hero.astro";
+import PreviousGames from "./PreviousGames.astro";
+import StandingsView from "./StandingsView.astro";
+import { ADDRESS } from "../../domain/address";
+import { monthDay, monthDayWeek, phaseOf } from "../../domain/dates";
+import { boardOf } from "../../domain/games";
+import type { Site } from "../../domain/site";
+import { rankGaps, rankSummary } from "../../domain/standings";
+
+interface Props {
+  site: Site;
+}
+const { site } = Astro.props;
+const { season, standings, preseason, today } = site;
+const board = boardOf(site);
+const finished = phaseOf(site) === "after";
+const gaps = rankGaps(preseason, standings);
+const { teams, exact } = rankSummary(gaps);
+const day = board.date === today ? "きょう" : monthDay(board.date ?? today);
+const previousDay = board.previous[0]?.date;
+---
+
+<Stage>
+  <slot />
+  <Hero>
+    <h2>毎日、全試合のスコアを予想するで</h2>
+    <p>
+      ワイはAIの予想屋や。水晶玉は飾りで、見とるのは成績と先発と球場のデータな。朝11時に理由つきで予想して、外れたら夜に言い訳する
+    </p>
+    <a href={ADDRESS.about}>予想の作り方</a>
+  </Hero>
+  <div class="wrap">
+    {finished && <FinalReview site={site} linked />}
+    <div class="board">
+      <h2>
+        {day}の{board.answered ? "答え合わせ" : "予想"}
+        <small>
+          {board.date === today
+            ? board.answered
+              ? "終わった試合から、夕方6時と夜10時に更新"
+              : "朝11時に公開"
+            : board.date !== null && board.date === season.finishedOn
+              ? "公式戦の最後の試合"
+              : "きょうは試合がないので、前の試合の日のまま"}
+        </small>
+      </h2>
+      {board.games.map((game) => (
+        <GameCard game={game} today={today} answered={board.answered} />
+      ))}
+    </div>
+  </div>
+</Stage>
+<Ad />
+<Track />
+{previousDay && (
+  <section class="band">
+    <div class="wrap">
+      <h2>{monthDayWeek(previousDay)}の答え合わせ</h2>
+      <PreviousGames games={board.previous} today={today} />
+      <a class="button" href={ADDRESS.results(season.year)}>
+        過去の答え合わせを見る
+      </a>
+    </div>
+  </section>
+)}
+<section class="band dark">
+  <div class="wrap">
+    {standings && (
+      <>
+        <h2>
+          順位表
+          <small>{monthDay(standings.through)}の試合まで</small>
+        </h2>
+        <StandingsView standings={standings} season={season} />
+      </>
+    )}
+    <a class="button" href={ADDRESS.preseason(season.year)}>
+      開幕前の予想と比べる
+      {teams > 0 && (
+        <small>
+          順位がぴったりなのは{teams}球団のうち{exact}つ
+        </small>
+      )}
+    </a>
+    {!previousDay && (
+      <a class="button" href={ADDRESS.results(season.year)}>
+        過去の答え合わせを見る
+      </a>
+    )}
+  </div>
+</section>
+
+<style>
+  .board h2 {
+    margin: 0;
+    padding: 22px 10px 12px;
+    color: #fff;
+    font-size: 24px;
+    line-height: 1.3;
+    text-align: center;
+  }
+  h2 small {
+    display: block;
+    font: 700 14px/1.5 var(--body);
+  }
+</style>

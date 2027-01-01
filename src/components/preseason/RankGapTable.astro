@@ -1,0 +1,76 @@
+---
+// 仕様: SCR-preseason
+// 開幕前の予想の順位、今の順位、ずれ
+import TeamTag from "../TeamTag.astro";
+import { gapView } from "../../domain/standings";
+import type { RankGap } from "../../domain/standings";
+
+interface Props {
+  rows: readonly RankGap[];
+  /** 全日程が終わったら「今」を「結果」に変える */
+  finished: boolean;
+}
+const { rows, finished } = Astro.props;
+---
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">予想</th>
+      <th scope="col">チーム</th>
+      <th scope="col">{finished ? "結果" : "今"}</th>
+      <th scope="col">ずれ</th>
+    </tr>
+  </thead>
+  <tbody>
+    {rows.map(({ team, predicted, actual, up }) => {
+      const gap = gapView(up);
+      return (
+        <tr>
+          <td>{predicted}</td>
+          <th scope="row">
+            <TeamTag team={team} />
+          </th>
+          <td>{actual}位</td>
+          <td class={gap.tone}>{gap.text}</td>
+        </tr>
+      );
+    })}
+  </tbody>
+</table>
+
+<style>
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  thead th {
+    padding-bottom: 4px;
+    font-size: 13px;
+    text-align: left;
+  }
+  tbody tr > * {
+    padding: 7px 0;
+    border-bottom: var(--dotted);
+    font-size: 16px;
+    font-weight: 700;
+    text-align: left;
+  }
+  tr > :first-child {
+    width: 46px;
+  }
+  tbody td:first-child {
+    font: 700 26px/1 var(--number);
+  }
+  tr > :nth-child(n + 3) {
+    text-align: right;
+  }
+  tr > :last-child {
+    width: 5.4em;
+  }
+  .up {
+    color: var(--blue);
+  }
+</style>

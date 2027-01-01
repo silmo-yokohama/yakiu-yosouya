@@ -1,0 +1,94 @@
+---
+// 仕様: SCR-preseason, SCR-top
+// 全日程が終わったあとの、順位予想の採点と言い訳
+import Character from "../Character.astro";
+import Prose from "../Prose.astro";
+import TeamTag from "../TeamTag.astro";
+import { ADDRESS } from "../../domain/address";
+import type { Site } from "../../domain/site";
+import { rankGaps, rankSummary } from "../../domain/standings";
+
+interface Props {
+  site: Site;
+  /** 順位予想のページへのリンクを付ける */
+  linked?: boolean;
+}
+const { site, linked = false } = Astro.props;
+const gaps = rankGaps(site.preseason, site.standings);
+const summary = rankSummary(gaps);
+const excuse = site.preseason.finalExcuse;
+---
+
+{summary.teams > 0 && (
+  <section class="bubble">
+    <h2>{site.season.year}年の順位予想の答え合わせ</h2>
+    <p class="counts">
+      <span>
+        優勝
+        <b>
+          {summary.champions}/{summary.leagues}
+        </b>
+      </span>
+      <span>
+        順位ぴったり
+        <b>
+          {summary.exact}/{summary.teams}
+        </b>
+      </span>
+    </p>
+    {excuse && (
+      <div class="excuse">
+        <Character face="cry" size={76} />
+        <div>
+          <p>
+            <TeamTag team={excuse.team} note="をいちばん外した" />
+          </p>
+          <Prose text={excuse.text} />
+        </div>
+      </div>
+    )}
+    {linked && (
+      <a class="button" href={ADDRESS.preseason(site.season.year)}>
+        {summary.teams}球団の予想と結果を見る
+      </a>
+    )}
+  </section>
+)}
+
+<style>
+  section {
+    position: relative;
+    z-index: 1;
+    margin: 24px -8px;
+    padding: 14px;
+  }
+  h2 {
+    margin-bottom: 6px;
+    font-size: 20px;
+  }
+  .counts {
+    display: flex;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .counts span {
+    flex: 1;
+    border-radius: 8px;
+    background: var(--grass-light);
+  }
+  .counts b {
+    display: block;
+    font: 700 34px/1.2 var(--number);
+  }
+  .excuse {
+    --tag-size: 13px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 15px;
+    line-height: 1.7;
+  }
+</style>

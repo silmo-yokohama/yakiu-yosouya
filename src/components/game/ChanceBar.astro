@@ -1,0 +1,56 @@
+---
+// 仕様: SCR-game
+// 勝つ確率の帯
+import type { Prediction } from "../../domain/site";
+import { TEAMS } from "../../domain/teams";
+import type { TeamCode } from "../../domain/teams";
+
+interface Props {
+  chance: Prediction["chance"];
+  home: TeamCode;
+  visitor: TeamCode;
+}
+const { chance, home, visitor } = Astro.props;
+const paint = (team: TeamCode, percent: number) => ({
+  flexGrow: percent,
+  background: TEAMS[team].color,
+  color: TEAMS[team].ink,
+});
+---
+
+<div
+  class="chance"
+  role="img"
+  aria-label={`勝つ確率は${TEAMS[home].name}${chance.home}%、引き分け${chance.draw}%、${TEAMS[visitor].name}${chance.visitor}%`}
+>
+  <span style={paint(home, chance.home)}>{chance.home}%</span>
+  <span style={{ flexGrow: chance.draw, background: "#fff" }}></span>
+  <span style={paint(visitor, chance.visitor)}>{chance.visitor}%</span>
+</div>
+<p>勝つ確率。白は引き分け{chance.draw}%</p>
+
+<style>
+  .chance {
+    display: flex;
+    height: 34px;
+    margin-top: 12px;
+    border: 2px solid #fff;
+    font: 700 20px/30px var(--number);
+  }
+  span {
+    flex-basis: 0;
+  }
+  span:first-child {
+    padding-left: 9px;
+    text-align: left;
+  }
+  span:last-child {
+    padding-right: 9px;
+    text-align: right;
+  }
+  p {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+</style>

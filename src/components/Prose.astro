@@ -1,0 +1,28 @@
+---
+// 仕様: SCR-game
+// 設計: ARC-guards
+// 予想屋の文。ただの文字として出し、改行と黄色の印だけを付ける
+import { paragraphs, pieces } from "../domain/text";
+
+interface Props {
+  text: string;
+}
+const { text } = Astro.props;
+---
+
+{paragraphs(text).map((paragraph) => (
+  <p>
+    {pieces(paragraph).map((piece) =>
+      piece.marked ? <mark>{piece.text}</mark> : piece.text,
+    )}
+  </p>
+))}
+
+<style>
+  p {
+    white-space: pre-line;
+  }
+  p + p {
+    margin-top: 1em;
+  }
+</style>

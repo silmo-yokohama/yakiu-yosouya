@@ -1,0 +1,194 @@
+---
+// 仕様: SCR-game, PRC-trouble
+// 試合のページの先頭の板。結果か、予想か、まだ出せないわけを大きく出す
+import TeamTag from "../TeamTag.astro";
+import ChanceBar from "./ChanceBar.astro";
+import { clock } from "../../domain/dates";
+import { scoreText } from "../../domain/format";
+import {
+  boardKicker,
+  finalOf,
+  isOverdue,
+  markOf,
+  markTone,
+  matchName,
+  statusLabel,
+  verdict,
+  viewOf,
+  winnerText,
+} from "../../domain/games";
+import type { Game, IsoDate } from "../../domain/site";
+import { TEAMS } from "../../domain/teams";
+
+interface Props {
+  game: Game;
+  today: IsoDate;
+}
+const { game, today } = Astro.props;
+const { prediction, home, visitor } = game;
+const view = viewOf(game);
+const label = statusLabel(game);
+const mark = markOf(game);
+const overdue = isOverdue(game, today);
+const final = finalOf(game);
+const answered = final !== null;
+const kicker = boardKicker(game);
+const score = final?.score ?? prediction?.score ?? null;
+---
+
+<div class="board">
+  <div class="panel main">
+    {!answered && !prediction ? (
+      <>
+        <h1 class="words">{matchName(game)}</h1>
+        <p class="lead">{label ?? (overdue ? "予想なし" : "先発の発表待ち")}</p>
+        <p class="small">
+          {label === null && !overdue
+            ? "両チームの予告先発が出そろってから予想します"
+            : "先発の発表が間に合わず、予想を出しませんでした。採点しません"}
+        </p>
+      </>
+    ) : (
+      <>
+        <p class="kicker">{kicker}</p>
+        {score ? (
+          <>
+            <h1
+              class="score"
+              aria-label={`${TEAMS[home].name}${score.home}対${TEAMS[visitor].name}${score.visitor}`}
+            >
+              <TeamTag team={home} />
+              <b>{score.home}</b>
+              <i>-</i>
+              <b>{score.visitor}</b>
+              <TeamTag team={visitor} />
+            </h1>
+            <p class="lead">{winnerText(game, score)}</p>
+          </>
+        ) : (
+          <>
+            <h1 class="words">{matchName(game)}</h1>
+            <p class="lead">今日は計算の結果だけ</p>
+            <p class="small">
+              AIの予想は出せませんでした。数字と判断材料を載せます
+            </p>
+          </>
+        )}
+        {!answered && prediction && (
+          <ChanceBar chance={prediction.chance} home={home} visitor={visitor} />
+        )}
+        {!answered && prediction && (
+          <p class="small">{clock(prediction.publishedAt)}に公開</p>
+        )}
+        {view === "off" && <p class="small">採点しません</p>}
+        {view === "suspended" && (
+          <p class="small">続きが終わった日に、この予想を採点します</p>
+        )}
+        {view === "withheld" && <p class="small">結果の数字は出していません</p>}
+        {answered && (
+          <div class="verdict">
+            {mark && <b class={markTone(mark)}>{mark}</b>}
+            <p>
+              {prediction?.score ? (
+                <>
+                  AIの予想は <strong>{scoreText(prediction.score)}</strong>
+                </>
+              ) : (
+                "AIの予想がないので、採点しません"
+              )}
+              {mark && (
+                <>
+                  <br />
+                  {verdict(mark)}
+                </>
+              )}
+              {prediction && (
+                <small>予想は{clock(prediction.publishedAt)}に公開</small>
+              )}
+            </p>
+          </div>
+        )}
+      </>
+    )}
+  </div>
+</div>
+
+<style>
+  .main {
+    --tag-size: 16px;
+    --tag-line: #fff;
+    padding: 14px 10px;
+    text-align: center;
+  }
+  .kicker {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  .score {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    line-height: 1;
+  }
+  .score b {
+    font: 700 92px/1 var(--number);
+  }
+  .score i {
+    font: 700 50px/1 var(--number);
+  }
+  .words {
+    font-size: 26px;
+  }
+  .lead {
+    color: var(--sun);
+    font: 900 22px/1.4 var(--display);
+  }
+  .small {
+    margin-top: 4px;
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .verdict {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .verdict b {
+    flex: none;
+    font: 900 40px/1 var(--display);
+  }
+  .verdict small {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+  }
+  .verdict strong {
+    font: 700 22px/1 var(--number);
+  }
+  @media (max-width: 374px) {
+    .main {
+      --tag-size: 13px;
+    }
+    .score {
+      gap: 7px;
+    }
+    .score b {
+      font-size: 62px;
+    }
+    .score i {
+      font-size: 36px;
+    }
+  }
+</style>

@@ -1,0 +1,80 @@
+---
+// 仕様: SCR-fans
+// 顔と吹き出し
+import Character from "./Character.astro";
+import TeamTag from "./TeamTag.astro";
+import type { Face } from "../domain/faces";
+import type { TeamCode } from "../domain/teams";
+
+interface Props {
+  face: Face;
+  text: string;
+  team?: TeamCode;
+  /** 顔を右に置く */
+  right?: boolean;
+  /** 球団名の札を付ける */
+  tagged?: boolean;
+  /** せりふの上に小さく出す言葉 */
+  small?: string;
+}
+const { face, text, team, right = false, tagged = false, small } = Astro.props;
+---
+
+<div class:list={["speech", { right, yell: face === "blank" }]}>
+  <Character face={face} {...(team && { team })} size={84} flip={right} />
+  <div class="bubble">
+    {tagged && team && <TeamTag team={team} note="ファン" />}
+    {small && <small>{small}</small>}
+    <p>{text}</p>
+  </div>
+</div>
+
+<style>
+  .speech {
+    --tag-size: 13px;
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+  }
+  .right {
+    flex-direction: row-reverse;
+  }
+  .bubble {
+    position: relative;
+    flex: 1;
+  }
+  .bubble::before {
+    position: absolute;
+    bottom: 18px;
+    left: -10px;
+    width: 14px;
+    height: 14px;
+    border: solid var(--ink);
+    border-width: 0 0 2.5px 2.5px;
+    background: #fff;
+    content: "";
+    transform: rotate(45deg);
+  }
+  .right .bubble::before {
+    right: -10px;
+    left: auto;
+    border-width: 2.5px 2.5px 0 0;
+  }
+  p {
+    font-size: 15.5px;
+    font-weight: 700;
+    line-height: 1.65;
+    white-space: pre-line;
+  }
+  small {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  .yell p {
+    color: var(--red);
+    font-size: 17px;
+    font-weight: 900;
+  }
+</style>

@@ -1,0 +1,114 @@
+---
+// 仕様: SCR-top
+// 観客席の前で、予想屋がサイトを説明する
+import Seer from "../Seer.astro";
+import { CROWD, CROWD_VIEW } from "../../domain/crowd";
+---
+
+<div class="hero">
+  <svg
+    class="crowd"
+    viewBox={CROWD_VIEW}
+    preserveAspectRatio="xMidYMax slice"
+    aria-hidden="true"
+  >
+    <path d="M0 12Q390 66 780 12V150H0Z" fill="#3c5a86"></path>
+    {CROWD.map(({ color, d }) => (
+      <path d={d} stroke={color} />
+    ))}
+  </svg>
+  <div class="wrap row">
+    <span class="seer">
+      <Seer />
+    </span>
+    <div class="bubble">
+      <slot />
+    </div>
+  </div>
+</div>
+
+<style>
+  .hero {
+    position: relative;
+    margin-bottom: -14px;
+  }
+  .crowd {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 270px;
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 11.2;
+  }
+  .row {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 14px;
+    padding-top: 26px;
+  }
+  .seer {
+    flex: 0 0 118px;
+    margin: 0 -8px 0 -6px;
+  }
+  .bubble {
+    position: relative;
+    flex: 1;
+    margin-bottom: 44px;
+    border-width: 3px;
+  }
+  .bubble::before {
+    position: absolute;
+    bottom: 64px;
+    left: -11px;
+    width: 16px;
+    height: 16px;
+    border: solid var(--ink);
+    border-width: 0 0 3px 3px;
+    background: #fff;
+    content: "";
+    transform: rotate(45deg);
+  }
+  .bubble :global(h2) {
+    margin: 0;
+    font-size: clamp(17px, 5.1vw, 21px);
+    line-height: 1.4;
+    word-break: auto-phrase;
+  }
+  .bubble :global(p) {
+    margin: 7px 0 2px;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.65;
+  }
+  .bubble :global(a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  @media (max-width: 374px) {
+    .seer {
+      flex-basis: 96px;
+    }
+    .bubble :global(p) {
+      font-size: 14px;
+    }
+  }
+  @media (min-width: 620px) {
+    .seer {
+      flex-basis: 180px;
+    }
+    .row {
+      gap: 26px;
+    }
+    .bubble :global(h2) {
+      font-size: 27px;
+    }
+    .bubble :global(p) {
+      font-size: 17px;
+    }
+  }
+</style>

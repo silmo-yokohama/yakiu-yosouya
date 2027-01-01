@@ -1,0 +1,3 @@
+# AI の巡回も断らない。使うときの条件は /terms/ と /llms.txt にある
+User-agent: *
+Allow: /

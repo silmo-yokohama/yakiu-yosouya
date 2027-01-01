@@ -1,0 +1,96 @@
+---
+// 仕様: SCR-charts
+// スコアの出やすさの上位5つと、4点差以上つく確率
+import TeamTag from "../TeamTag.astro";
+import { scoreText } from "../../domain/format";
+import { oddsRows } from "../../domain/shapes";
+import type { Game, Prediction } from "../../domain/site";
+import { TEAMS } from "../../domain/teams";
+
+interface Props {
+  game: Game;
+  prediction: Prediction;
+}
+const { game, prediction } = Astro.props;
+const { score: own, bigMargin, ownOdds } = prediction;
+const rows = oddsRows(game, prediction);
+---
+
+<figure>
+  <figcaption>
+    出やすいスコアの上位5つと勝つほう（{TEAMS[game.home].name}-
+    {TEAMS[game.visitor].name}）
+  </figcaption>
+  <ul>
+    {rows.map(({ score, percent, winning, length, ours }) => (
+      <li class:list={{ ours }}>
+        <b>{scoreText(score)}</b>
+        <small>{winning ? <TeamTag team={winning} /> : "引き分け"}</small>
+        <span>
+          <i
+            style={{
+              width: `${length}%`,
+              background: winning ? TEAMS[winning].color : "var(--gray)",
+            }}
+          />
+          {percent.toFixed(1)}%
+        </span>
+      </li>
+    ))}
+  </ul>
+  <p class="note">
+    {rows.some((row) => row.ours) && "黄色い行がAIの予想。"}
+    {own &&
+      ownOdds !== null &&
+      `${scoreText(own)}が出る確率は${ownOdds.toFixed(1)}%。`}
+    4点差以上つく確率は{bigMargin}%
+  </p>
+</figure>
+
+<style>
+  figure {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+  figcaption {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.5;
+  }
+  ul {
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 2.3em 6.2em minmax(0, 1fr);
+    align-items: center;
+    gap: 6px;
+    padding: 0 6px;
+    line-height: 1.3;
+  }
+  .ours {
+    background: var(--mark);
+  }
+  b {
+    font: 700 22px/1 var(--number);
+  }
+  small {
+    --tag-size: 11.5px;
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+  span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 0;
+    border-left: 2.5px solid var(--ink);
+    font-size: 14px;
+    font-weight: 900;
+  }
+  i {
+    height: 22px;
+    border: 1.5px solid var(--ink);
+    border-left: 0;
+  }
+</style>

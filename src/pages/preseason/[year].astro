@@ -1,0 +1,299 @@
+---
+// 仕様: SCR-preseason, SCR-ads
+// 順位予想。住所は開幕の前と後で変えない
+import Ad from "../../components/Ad.astro";
+import Layout from "../../components/Layout.astro";
+import PageHead from "../../components/PageHead.astro";
+import FinalReview from "../../components/preseason/FinalReview.astro";
+import RankBoard from "../../components/preseason/RankBoard.astro";
+import RankGapTable from "../../components/preseason/RankGapTable.astro";
+import TeamBody from "../../components/preseason/TeamBody.astro";
+import TeamHead from "../../components/preseason/TeamHead.astro";
+import Speech from "../../components/Speech.astro";
+import TeamTag from "../../components/TeamTag.astro";
+import { loadSite } from "../../data/site";
+import { monthDay, phaseOf } from "../../domain/dates";
+import { rankGaps, rankSummary } from "../../domain/standings";
+import { LEAGUE_NAMES } from "../../domain/teams";
+
+export const getStaticPaths = () => [
+  { params: { year: String(loadSite().season.year) } },
+];
+
+const site = loadSite();
+const { preseason, season, standings } = site;
+const phase = phaseOf(site);
+const opened = phase !== "before";
+const finished = phase === "after";
+const gaps = opened ? rankGaps(preseason, standings) : [];
+const { teams: teamCount, exact } = rankSummary(gaps);
+const published = monthDay(preseason.publishedOn);
+---
+
+<Layout
+  title={`${season.year}年の順位予想`}
+  description={`${season.year}年のセ・リーグとパ・リーグの順位を、AIが12球団ぶんの理由つきで予想`}
+  site={site}
+>
+  <PageHead
+    title={`${season.year}年の順位予想`}
+    note={`${published}に公開。書きかえへん`}
+  >
+    {gaps.length > 0 ? (
+      <div class="panel count">
+        {finished ? "順位がぴったりだったのは" : "いま順位がぴったりなのは"}
+        <p>
+          <b>{exact}</b>球団
+          <small>／{teamCount}球団</small>
+        </p>
+      </div>
+    ) : (
+      <RankBoard preseason={preseason} />
+    )}
+  </PageHead>
+  {finished && (
+    <div class="band dirt">
+      <div class="wrap">
+        <FinalReview site={site} />
+      </div>
+    </div>
+  )}
+  {standings && gaps.length > 0 && (
+    <section class="band dark">
+      <div class="wrap">
+        <h2>
+          {finished ? "予想と、最後の順位" : "予想と、今の順位"}
+          <small>{monthDay(standings.through)}の試合まで</small>
+        </h2>
+        {gaps.map(({ league, rows }) => {
+          const comment = preseason.leagues.find(
+            (each) => each.league === league,
+          )?.comment;
+          return (
+            <>
+              <h3>{LEAGUE_NAMES[league]}</h3>
+              <RankGapTable rows={rows} finished={finished} />
+              {comment && (
+                <div class="comment">
+                  <Speech
+                    face="smile"
+                    text={comment.text}
+                    small={`${monthDay(comment.writtenOn)}に書いた`}
+                  />
+                </div>
+              )}
+            </>
+          );
+        })}
+      </div>
+    </section>
+  )}
+  <section class="band">
+    <div class="wrap">
+      <h2>見かた</h2>
+      <p>
+        70勝70敗を出発点にして、5つの理由で勝ちを足したり引いたりしとる。引き分けは3試合で計算しとる
+      </p>
+      <dl class="guide">
+        <dt>土台</dt>
+        <dd>去年の得点と失点から見た、ほんまの強さ</dd>
+        <dt>出入り</dt>
+        <dd>入った選手と出ていった選手の差</dd>
+        <dt>年齢</dt>
+        <dd>若手が伸びる分と、ベテランが落ちる分</dd>
+        <dt>DH</dt>
+        <dd>セ・リーグの6球団の中で、DHの得がどれだけ大きいか</dd>
+        <dt>二軍</dt>
+        <dd>ここ2年の二軍の強さ</dd>
+      </dl>
+    </div>
+  </section>
+  {preseason.leagues.map(({ league, teams }, index) => (
+    <section class:list={["band", { dark: index === 0 }]}>
+      <div class="wrap">
+        <h2>
+          {LEAGUE_NAMES[league]}
+          {opened && <small>{published}に書いた理由。球団を押すと開く</small>}
+        </h2>
+        {teams.map((team, i) =>
+          opened ? (
+            <details class="team">
+              <summary>
+                <TeamHead data={team} rank={i + 1} />
+              </summary>
+              <TeamBody data={team} rank={i + 1} />
+            </details>
+          ) : (
+            <article class="team">
+              <TeamHead data={team} rank={i + 1} />
+              <TeamBody data={team} rank={i + 1} />
+            </article>
+          ),
+        )}
+      </div>
+    </section>
+  ))}
+  <Ad />
+  {preseason.method.length > 0 && (
+    <section class="band dark">
+      <div class="wrap">
+        <h2>なんでこの足し方なんや</h2>
+        {preseason.method.map(({ title, body }) => (
+          <>
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </>
+        ))}
+      </div>
+    </section>
+  )}
+  {preseason.trial && (
+    <section class="band">
+      <div class="wrap">
+        <h2>この予想、どれくらい当たるんや</h2>
+        <p>{preseason.trial.lead}</p>
+        <div class="trial">
+          {preseason.trial.leagues.map(({ league, rows }) => (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{LEAGUE_NAMES[league].slice(0, 1)}の予想</th>
+                  <th scope="col">結果</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(({ team, actual }, i) => (
+                  <tr>
+                    <th scope="row">
+                      <b>{i + 1}</b>
+                      <TeamTag team={team} />
+                    </th>
+                    <td class:list={{ exact: actual === i + 1 }}>{actual}位</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+        </div>
+        <p>{preseason.trial.closing}</p>
+      </div>
+    </section>
+  )}
+</Layout>
+
+<style>
+  .count {
+    padding: 16px 10px 14px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .count b {
+    margin-right: 6px;
+    color: var(--sun);
+    font: 700 60px/1.05 var(--number);
+  }
+  h2 small {
+    display: block;
+    font: 700 14px/1.6 var(--body);
+  }
+  .comment {
+    margin-top: 14px;
+  }
+  .guide {
+    display: grid;
+    grid-template-columns: 3.4em 1fr;
+    gap: 8px 10px;
+    margin: 12px 0 0;
+    padding: 12px 14px;
+    border: 2.5px solid var(--ink);
+    border-radius: 10px;
+    background: #fff;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  .guide dt {
+    font-weight: 900;
+  }
+  .guide dd {
+    margin: 0;
+  }
+  .team {
+    padding: 18px 0 20px;
+    border-bottom: var(--dotted);
+  }
+  details.team {
+    padding: 0;
+  }
+  details.team[open] {
+    padding-bottom: 18px;
+  }
+  .team summary {
+    position: relative;
+    padding: 12px 26px 12px 0;
+  }
+  .team summary::after {
+    position: absolute;
+    top: 26px;
+    right: 6px;
+    width: 9px;
+    height: 9px;
+    border: solid var(--ink);
+    border-width: 0 3px 3px 0;
+    content: "";
+    transform: rotate(45deg);
+  }
+  .team[open] summary {
+    background: var(--picked);
+  }
+  .team[open] summary::after {
+    top: 31px;
+    transform: rotate(225deg);
+  }
+  .trial {
+    --tag-size: 13.5px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin: 12px 0 14px;
+  }
+  .trial table {
+    border-collapse: collapse;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .trial thead th {
+    padding-bottom: 4px;
+    font-size: 13.5px;
+  }
+  .trial tr > :first-child {
+    text-align: left;
+  }
+  .trial tr > :last-child {
+    text-align: right;
+  }
+  .trial tbody tr > * {
+    padding: 5px 0;
+    border-bottom: var(--dotted);
+  }
+  .trial b {
+    margin-right: 6px;
+    font: 700 20px/1 var(--number);
+  }
+  .exact {
+    color: var(--blue);
+  }
+  @media (max-width: 374px) {
+    .trial {
+      --tag-size: 11.5px;
+      gap: 12px;
+    }
+    .trial table {
+      font-size: 13.5px;
+    }
+    .trial b {
+      margin-right: 3px;
+    }
+  }
+</style>
