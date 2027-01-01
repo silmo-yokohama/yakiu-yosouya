@@ -26,7 +26,7 @@ function command(name: string, script: string) {
 }
 /** infra/ci のスクリプトを、まねたコマンドで動かす */
 function run(script: string, args: string[], env: Record<string, string> = {}) {
-  const { status, stdout } = spawnSync(
+  const { status, stdout, stderr } = spawnSync(
     "bash",
     [`infra/ci/${script}`, ...args],
     {
@@ -38,7 +38,7 @@ function run(script: string, args: string[], env: Record<string, string> = {}) {
       },
     },
   );
-  return { status, stdout };
+  return { status, stdout, stderr };
 }
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "ci-"));
@@ -299,13 +299,17 @@ esac`,
 // 設計: ARC-guards
 describe("check-stops.sh", () => {
   /** build は、組み立てを呼んだときのまね。once は、同じ言葉で最初に着いた1回だけ成り立つ */
-  function check(build: string, { used = 1, limit = "1" } = {}) {
+  function check(
+    build: string,
+    { used = 1, batch = "echo 1", build: limit = "echo 1" } = {},
+  ) {
     command(
       "aws",
       `once() { mkdir "${folder}/$1" 2>/dev/null; }
 answer="\${@: -1}"
 case "$*" in
-  *get-function*) echo ${limit} ;;
+  *"get-function --function-name yakiu-stg-batch "*) ${batch} ;;
+  *"get-function --function-name yakiu-stg-build "*) ${limit} ;;
   *'"share":0'*) echo '{"errorType":"OverBudgetError"}' >"$answer"; echo Unhandled ;;
   *usage*) echo '{"stg":{"DPU":${used},"MB":0.1}}' >"$answer"; echo None ;;
   *) ${build} ;;
@@ -321,12 +325,24 @@ esac`,
     expect(check(busy).status).toBe(0);
   });
 
-  it.each(["2", "None"])("上限が%sなら、呼ばずに失敗にする", (limit) => {
-    const { status, stdout } = check(`touch "${folder}/called"; ${works}`, {
-      limit,
-    });
+  const denied =
+    "echo 'An error occurred (AccessDeniedException): arn:aws:x' >&2; exit 254";
+
+  it.each([
+    ["batch", "echo 2", "設定が付いていない"],
+    ["build", "echo 2", "設定が付いていない"],
+    ["batch", "echo None", "設定が付いていない"],
+    ["build", "echo None", "設定が付いていない"],
+    ["build", denied, "読めなかった (AccessDeniedException)"],
+  ])("%sの上限が「%s」なら、呼ばずに失敗にする", (name, limit, reason) => {
+    const { status, stdout, stderr } = check(
+      `touch "${folder}/called"; ${works}`,
+      { [name]: limit },
+    );
     expect(status).toBe(1);
-    expect(stdout).toContain("設定が付いていない");
+    expect(stdout).toContain(`${name} `);
+    expect(stdout).toContain(reason);
+    expect(stdout + stderr).not.toContain("arn:");
     expect(existsSync(join(folder, "called"))).toBe(false);
   });
 
