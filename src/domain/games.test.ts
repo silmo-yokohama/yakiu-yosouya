@@ -198,6 +198,7 @@ test("採点しない試合に、印の代わりの言葉を付ける", () => {
   expect(label(game("no_game"))).toBe("ノーゲーム");
   expect(label(game("final", "waiting", score(5, 4)))).toBe("採点なし");
   expect(label(game("final"))).toBe("試合終了");
+  expect(label(game("called"))).toBe("コールド");
   expect(label(game("scheduled"))).toBe("結果を確認中");
   expect(label(game("final", score(1, 0), score(1, 0)))).toBeNull();
 });
