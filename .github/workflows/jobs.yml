@@ -1,0 +1,48 @@
+# 仕様: PRC-budget
+# 設計: ARC-services, ARC-guards
+# プログラムを手で1回動かす。main から動かすと本番、release/ で始まるブランチから動かすと検証環境
+name: Jobs
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: >-
+          usage は使った量を見る。stops は止める仕掛けをわざと超えさせる。build はページを組み立てる。
+          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）
+        type: choice
+        options: [usage, stops, build, probe]
+        required: true
+
+permissions: {}
+
+jobs:
+  run:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PLACE: ${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
+      JOB: ${{ inputs.job }}
+    # 入れ替えの途中で動かさない。ここでは env を使えないので、PLACE と同じ式を書く
+    concurrency:
+      group: deploy-${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
+      queue: max
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: 役割を借りる
+        env:
+          ROLE: ${{ env.PLACE == 'prod' && secrets.AWS_ROLE_DEPLOY_PROD || secrets.AWS_ROLE_DEPLOY_STG }}
+        run: infra/ci/login.sh
+      - name: 動かす
+        run: |
+          case "${JOB}" in
+            stops) infra/ci/check-stops.sh "${PLACE}" ;;
+            build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
+            *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;
+          esac

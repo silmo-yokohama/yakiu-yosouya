@@ -1,0 +1,59 @@
+# 設計: ARC-services, ARC-guards
+"""Lambda の入口。AWS の道具をそろえて、仕事に渡す。"""
+
+import os
+import time
+from collections.abc import Mapping
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+import boto3
+
+from yakiu.domain.usage import Place, Usage
+from yakiu.jobs.gate import Gate
+from yakiu.jobs.work import Answer, Desk, Event, run
+from yakiu.sources.fetch import NpbPages
+from yakiu.store.clusters import read_clusters
+from yakiu.store.connect import connect
+from yakiu.store.usage import read_usage
+
+# 読めるかを見る仕事で取るのは1枚だけ
+PROBE_PAGES = 1
+NOTHING = Usage(0, 0)
+
+
+def handler(event: Event, _context: object) -> Answer:
+    region = os.environ["AWS_REGION"]
+    topic = os.environ["ALERT_TOPIC"]
+    here = Place(os.environ["PLACE"])
+    now = datetime.now(UTC)
+    clusters = read_clusters(boto3.client("ssm"), os.environ["CLUSTER_IDS"])
+    # 自分の側が見つからないのに0と数えると、止める線が消える
+    mine = clusters[here]
+
+    def used() -> Mapping[Place, Usage]:
+        cloudwatch = boto3.client("cloudwatch")
+        return {
+            place: read_usage(cloudwatch, clusters[place], now) if place in clusters else NOTHING
+            for place in Place
+        }
+
+    def alert(subject: str, text: str) -> None:
+        # SNS の件名は英数字だけなので、日本語は本文に入れる
+        boto3.client("sns").publish(
+            TopicArn=topic, Subject=f"yakiu-{here}", Message=f"{subject}\n\n{text}"
+        )
+
+    return run(
+        Desk(
+            gate=Gate(
+                here=here,
+                used=used,
+                connect=lambda: connect(boto3.client("dsql"), mine, region),
+            ),
+            fetch=NpbPages(PROBE_PAGES, time.sleep),
+            alert=alert,
+            today=now.astimezone(ZoneInfo("Asia/Tokyo")).date(),
+        ),
+        event,
+    )
