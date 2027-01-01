@@ -35,7 +35,7 @@ for name in batch build; do
   # 失敗の中身は公開の記録に出さず、種類だけを出す
   if ! limit="$(aws lambda get-function --function-name "$(program_name "${place}" "${name}")" \
     --query Concurrency.ReservedConcurrentExecutions --output text 2>"${work}/err")"; then
-    echo "::error::${name} の設定を読めなかった $(grep -oE '\([A-Za-z]+\)' "${work}/err" | head -1 || true)"
+    echo "::error::${name} の設定を読めなかった $(error_kind "${work}/err")"
     exit 1
   fi
   if [ "${limit}" != 1 ]; then
