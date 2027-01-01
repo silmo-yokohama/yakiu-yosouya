@@ -15,7 +15,7 @@ PR にラベルは付けなくてよい。下書きでない PR は、全部 AI 
 
 ## ブランチとデプロイ
 
-どの変更を main へ直接出し、どれを release にためるかは、共通の [FLOW-14](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-14) に従う。ただし、[作る順番](../roadmap.md#作る順番) のタスクは、サイトの公開（T11）まで main へ出す（[決定記録 0013](../decisions/development/0013-main-until-launch.md)）。変わるのは入れ先だけで、検査、AI レビュー、OK が要る範囲は変わらない。
+どの変更を main へ直接出し、どれを release にためるかは、共通の [FLOW-14](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-14) に従う。ただし、[作る順番](../roadmap.md#作る順番) のタスクは、サイトの公開（T11）まで main へ出す（2027-01-01 の決定。[決定記録 0013](../decisions/development/0013-main-until-launch.md)）。変わるのは入れ先だけで、検査、AI レビュー、OK が要る範囲は変わらない。
 
 - main に入ったものは本番へ、`release/*` に入ったものは検証環境へ出す。入れ替えるのは [deploy.yml](../../.github/workflows/deploy.yml)
 - 小さい直しでも心配なものは、`release/*` のブランチに入れ、AI が検証環境で動かして確かめてから main へ出す。検証環境へ入れ替えられるのは `release/*` だけのため
