@@ -13,6 +13,7 @@
 | Python の側    | `npm run check:batch`                               | 書式と Lint（Ruff）、型（mypy）、単体テスト（pytest）、部品の版の一覧が古くないか、層の向き                                   |
 | 文書のつながり | `npm run check:docs`                                | リンク、ID、`仕様:` と `設計:` の行                                                                                           |
 | 組み立て       | `npm run build`                                     | ページを組み立てられるか                                                                                                      |
+| AWS の設定     | `terraform fmt`、`validate`、`test`（CI だけ）      | 書式と書き方、環境の取り違え、止める設定。AWS にはつながない                                                                  |
 | PR の題と版    | （CI だけ）                                         | 題の形（[版とリリースノート](workflow.md#版とリリースノート)）                                                                |
 | 秘密の鍵       | （CI だけ）                                         | 鍵やトークンの混入                                                                                                            |
 | 危ない書き方   | GitHub の CodeQL（既定の設定）と、Ruff の `S`       | 共通の QA-15                                                                                                                  |

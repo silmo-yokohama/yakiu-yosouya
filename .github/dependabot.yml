@@ -45,6 +45,24 @@ updates:
     cooldown:
       default-days: 7
 
+  # AWS の設定の部品
+  - package-ecosystem: terraform
+    directory: /infra
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+
+  # AWS の構成を当てる Terraform の本体
+  - package-ecosystem: docker
+    directory: /.github/terraform
+    schedule:
+      interval: weekly
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
