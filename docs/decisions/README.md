@@ -29,3 +29,4 @@
 | --------------------------------------------- | ------------------------------------------------------------ | ---- | ----------------------------------------------------------------------------------------------------------------- |
 | [0006](development/0006-staging-and-roles.md) | 検証環境を持ち、Actions に貸す役割を3つに分ける              | 決定 | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                                     |
 | [0007](development/0007-python-and-astro.md)  | Python と Astro を1つのリポジトリに置き、検査を1つにまとめる | 決定 | [層の分け方](../design/architecture.md#arc-layers-層の分け方)、[自動の検査](../development/quality.md#自動の検査) |
+| [0013](development/0013-main-until-launch.md) | 公開までは、大きい変更も main へ入れる                       | 決定 | [作る順番](../roadmap.md#作る順番)、[ブランチとデプロイ](../development/workflow.md#ブランチとデプロイ)           |
