@@ -2,6 +2,7 @@
 // 材料ごとの有利不利の表に、何をどの長さで並べるか
 
 import { share } from "./format";
+import { longest } from "./shapes";
 import type { Material, Side } from "./site";
 
 /** これより小さい差は、互角として出す（点） */
@@ -30,7 +31,7 @@ const gapOf = (material: Material) =>
   Math.round((material.runs.home - material.runs.visitor) * 100) / 100;
 
 export function materialBoard(materials: readonly Material[]): MaterialBoard {
-  const max = Math.max(...materials.map((m) => Math.abs(gapOf(m))), 0);
+  const max = longest(materials.map((m) => Math.abs(gapOf(m))));
   const rows = materials.map((material): MaterialRow => {
     const gap = gapOf(material);
     const even = Math.abs(gap) < EVEN_RUNS;

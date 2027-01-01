@@ -1,8 +1,8 @@
-// 仕様: SCR-game, SCR-charts, PRC-estimate
+// 仕様: SCR-common, SCR-game, SCR-charts, PRC-estimate
 // 有利不利の表、文の分け方、数字の書き方
 import { expect, test } from "vitest";
 
-import { averageText, savingsText, signed } from "./format";
+import { averageText, savingsText, scoreText, signed } from "./format";
 import { linePoints } from "./line-figure";
 import { materialBoard } from "./materials";
 import type { Material } from "./site";
@@ -78,6 +78,11 @@ test("符号を付け、四捨五入して0になる数は±にする", () => {
   expect(signed(-0.01, 1)).toBe("±0.0");
   expect(savingsText(0)).toBe("0");
   expect(savingsText(-3)).toBe("−3");
+});
+
+test("スコアは、ホームの得点を先に書く", () => {
+  expect(scoreText({ home: 3, visitor: 2 })).toBe("3-2");
+  expect(scoreText({ home: 0, visitor: 10 })).toBe("0-10");
 });
 
 test("打率は、1割台でも3桁で書く", () => {

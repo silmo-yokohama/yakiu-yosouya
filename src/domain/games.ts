@@ -1,6 +1,7 @@
-// 仕様: SCR-top, SCR-game, PRC-trouble, PRC-scoring
+// 仕様: SCR-common, SCR-top, SCR-game, PRC-trouble, PRC-scoring
 // 1試合を、いまどの見え方で出すか
 
+import { answerTime } from "./dates";
 import { grade, winner } from "./score";
 import type { Mark } from "./score";
 import type { Game, IsoDate, Result, Score, Site } from "./site";
@@ -50,7 +51,20 @@ export function statusLabel(game: Game): string | null {
 export function isOverdue(game: Game, today: IsoDate): boolean {
   return game.status === "scheduled" && game.date < today;
 }
-export const OVERDUE_LABEL = "結果を確認中";
+const OVERDUE_LABEL = "結果を確認中";
+
+/** 試合の札に付ける、いまの状態。これからの試合は空 */
+export function stateLabel(game: Game, today: IsoDate): string | null {
+  return statusLabel(game) ?? (isOverdue(game, today) ? OVERDUE_LABEL : null);
+}
+
+/** 答え合わせがまだの試合に、いつ出るかを書く。予想のない試合と、終わった試合は空 */
+export function answerNote(game: Game, today: IsoDate): string | null {
+  if (isOverdue(game, today)) return OVERDUE_LABEL;
+  return viewOf(game) === "before"
+    ? `答え合わせは${answerTime(game.startsAt)}`
+    : null;
+}
 
 /** ダブルヘッダーの何試合目か。例: 第1試合。1日1試合なら空 */
 export function gameNumber(game: Game, games: readonly Game[]): string | null {
@@ -86,7 +100,7 @@ export function markOf(game: Game): Mark | null {
 export function unmarkedLabel(game: Game, today: IsoDate): string | null {
   if (markOf(game) !== null) return null;
   if (finalOf(game)) return "採点なし";
-  return statusLabel(game) ?? (isOverdue(game, today) ? OVERDUE_LABEL : null);
+  return stateLabel(game, today);
 }
 
 /** 印の色。外れだけを分ける */

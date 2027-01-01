@@ -1,4 +1,4 @@
-// 仕様: SCR-top, PRC-results
+// 仕様: SCR-common, SCR-top, PRC-results
 // 日付の数え方と書き方。今の時刻は読まず、いつも引数で受け取る
 
 import type { IsoDate, IsoMinute, Site, Standings } from "./site";

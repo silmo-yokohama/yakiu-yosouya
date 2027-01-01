@@ -5,17 +5,17 @@ import Character from "../Character.astro";
 import TeamTag from "../TeamTag.astro";
 import ChanceBar from "../game/ChanceBar.astro";
 import { ADDRESS } from "../../domain/address";
-import { answerTime } from "../../domain/dates";
 import { fanFace } from "../../domain/faces";
 import { scoreText } from "../../domain/format";
 import {
-  OVERDUE_LABEL,
   answerName,
+  answerNote,
   finalOf,
   isOverdue,
   markOf,
   markTone,
-  statusLabel,
+  stateLabel,
+  unmarkedLabel,
   viewOf,
 } from "../../domain/games";
 import type { Game, IsoDate } from "../../domain/site";
@@ -34,13 +34,11 @@ const predicted = prediction?.score ?? null;
 const final = finalOf(game);
 const score = final?.score ?? predicted;
 const state =
-  statusLabel(game) ??
-  (isOverdue(game, today) ? OVERDUE_LABEL : null) ??
-  (answered && view === "before"
-    ? `答え合わせは${answerTime(game.startsAt)}`
-    : starters.home && starters.visitor
-      ? `先発 ${starters.home}、${starters.visitor}`
-      : null);
+  stateLabel(game, today) ??
+  (answered ? answerNote(game, today) : null) ??
+  (starters.home && starters.visitor
+    ? `先発 ${starters.home}、${starters.visitor}`
+    : null);
 const statusNote = {
   waiting: isOverdue(game, today)
     ? "予想は出さなかった"
@@ -99,7 +97,9 @@ const call = final
   {final && (
     <span class="mark">
       {mark && <b class={markTone(mark)}>{mark}</b>}
-      {predicted ? `予想は ${scoreText(predicted)}` : "採点なし"}
+      {predicted
+        ? `予想は ${scoreText(predicted)}`
+        : unmarkedLabel(game, today)}
     </span>
   )}
   {statusNote && (

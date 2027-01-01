@@ -12,12 +12,11 @@ import Stage from "../../components/Stage.astro";
 import TopBar from "../../components/TopBar.astro";
 import { loadSite } from "../../data/site";
 import { ADDRESS } from "../../domain/address";
-import { answerTime, monthDayWeek, updateTime } from "../../domain/dates";
+import { monthDayWeek, updateTime } from "../../domain/dates";
 import {
-  OVERDUE_LABEL,
+  answerNote,
   finalOf,
   gameNumber,
-  isOverdue,
   matchName,
   viewOf,
 } from "../../domain/games";
@@ -44,11 +43,7 @@ const number = gameNumber(game, site.games);
 const title = `${monthDayWeek(game.date)} ${matchName(game)}${number ? ` ${number}` : ""}`;
 const note = answered
   ? `${updateTime(result.updatedAt, game.date)}に更新`
-  : isOverdue(game, site.today)
-    ? OVERDUE_LABEL
-    : view === "before"
-      ? `答え合わせは${answerTime(game.startsAt)}`
-      : undefined;
+  : (answerNote(game, site.today) ?? undefined);
 ---
 
 <Layout

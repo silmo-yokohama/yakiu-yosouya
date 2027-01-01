@@ -10,6 +10,7 @@ import FigureView from "./FigureView.astro";
 import MaterialTable from "./MaterialTable.astro";
 import OddsChart from "./OddsChart.astro";
 import SabermetricsView from "./SabermetricsView.astro";
+import { scoreText } from "../../domain/format";
 import { winnerText } from "../../domain/games";
 import type { Game, Prediction } from "../../domain/site";
 
@@ -102,7 +103,7 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
     <div class="wrap">
       <h2>まとめ</h2>
       <p class="final">
-        {score.home}-{score.visitor}、{winnerText(game, score)}
+        {scoreText(score)}、{winnerText(game, score)}
       </p>
       {writing.closing && <Prose text={writing.closing.text} />}
       {writing.risk && (

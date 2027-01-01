@@ -1,4 +1,4 @@
-// 仕様: SCR-charts, SCR-preseason
+// 仕様: SCR-common, SCR-charts, SCR-preseason
 // 数字の書き方
 
 import type { Score } from "./site";

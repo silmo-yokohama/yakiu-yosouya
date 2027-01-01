@@ -1,4 +1,4 @@
-// 仕様: SCR-top, PRC-results
+// 仕様: SCR-common, SCR-top, PRC-results
 import { expect, test } from "vitest";
 
 import {

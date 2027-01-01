@@ -1,14 +1,20 @@
-// 仕様: SCR-top, SCR-game, PRC-trouble, PRC-scoring
+// 仕様: SCR-common, SCR-top, SCR-game, PRC-trouble, PRC-scoring
 import { expect, test } from "vitest";
 
 import {
+  answerName,
+  answerNote,
   boardOf,
   gameNumber,
   isOverdue,
   markOf,
+  markTone,
+  stateLabel,
   statusLabel,
   unmarkedLabel,
+  verdict,
   viewOf,
+  winnerText,
 } from "./games";
 import type { Game, GameStatus, Prediction, Result, Score } from "./site";
 
@@ -194,4 +200,39 @@ test("採点しない試合に、印の代わりの言葉を付ける", () => {
   expect(label(game("final"))).toBe("試合終了");
   expect(label(game("scheduled"))).toBe("結果を確認中");
   expect(label(game("final", score(1, 0), score(1, 0)))).toBeNull();
+});
+
+test("試合の札の状態は、試合の日を過ぎたら「結果を確認中」に変わる", () => {
+  expect(stateLabel(game("scheduled"), "2031-05-03")).toBeNull();
+  expect(stateLabel(game("scheduled"), "2031-05-04")).toBe("結果を確認中");
+  expect(stateLabel(game("cancelled"), "2031-05-04")).toBe("中止");
+});
+
+test("試合前は答え合わせの時刻を書き、終わった試合と発表待ちには書かない", () => {
+  const note = (each: Game, today = "2031-05-03") => answerNote(each, today);
+  const night = { ...game("scheduled"), startsAt: "18:00" };
+  expect(note(night)).toBe("答え合わせは夜10時");
+  expect(note(night, "2031-05-04")).toBe("結果を確認中");
+  expect(note(game("scheduled", "waiting"))).toBeNull();
+  expect(note(game("cancelled"))).toBeNull();
+  expect(note(game("final", score(1, 0), score(1, 0)))).toBeNull();
+});
+
+test("×だけ色を分け、答え合わせを「言い訳」と呼ぶ", () => {
+  const marks = ["◎", "○", "×"] as const;
+  expect(marks.map(markTone)).toEqual(["hit", "hit", "miss"]);
+  expect(marks.map(answerName)).toEqual(["答え合わせ", "答え合わせ", "言い訳"]);
+  expect(answerName(null)).toBe("答え合わせ");
+  expect(marks.map(verdict)).toEqual([
+    "勝敗もスコアも当たり",
+    "勝敗は当たり、スコアは外れ",
+    "勝敗もスコアも外れ",
+  ]);
+});
+
+test("勝ったほうの球団名を書き、同点は引き分けと書く", () => {
+  const card = { home: "t", visitor: "g" } as const;
+  expect(winnerText(card, score(3, 2))).toBe("阪神の勝ち");
+  expect(winnerText(card, score(2, 3))).toBe("巨人の勝ち");
+  expect(winnerText(card, score(2, 2))).toBe("引き分け");
 });

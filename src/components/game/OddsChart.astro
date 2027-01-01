@@ -2,6 +2,7 @@
 // 仕様: SCR-charts
 // スコアの出やすさの上位5つと、4点差以上つく確率
 import TeamTag from "../TeamTag.astro";
+import { scoreText } from "../../domain/format";
 import { oddsRows } from "../../domain/shapes";
 import type { Game, Prediction } from "../../domain/site";
 import { TEAMS } from "../../domain/teams";
@@ -23,9 +24,7 @@ const rows = oddsRows(game, prediction);
   <ul>
     {rows.map(({ score, percent, winning, length, ours }) => (
       <li class:list={{ ours }}>
-        <b>
-          {score.home}-{score.visitor}
-        </b>
+        <b>{scoreText(score)}</b>
         <small>{winning ? <TeamTag team={winning} /> : "引き分け"}</small>
         <span>
           <i
@@ -43,7 +42,7 @@ const rows = oddsRows(game, prediction);
     {rows.some((row) => row.ours) && "黄色い行がAIの予想。"}
     {own &&
       ownOdds !== null &&
-      `${own.home}-${own.visitor}が出る確率は${ownOdds.toFixed(1)}%。`}
+      `${scoreText(own)}が出る確率は${ownOdds.toFixed(1)}%。`}
     4点差以上つく確率は{bigMargin}%
   </p>
 </figure>
