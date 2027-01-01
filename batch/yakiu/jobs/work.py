@@ -40,12 +40,9 @@ def _migrate(desk: Desk, _: Event) -> Answer:
 
 
 def _usage(desk: Desk, _: Event) -> Answer:
-    # 少しでも使っていれば0にしない（ARC-guards の「使った量の出し方」）
+    # 丸めない。少しでも使っていれば0にしない（ARC-guards の「使った量の出し方」）
     used = desk.gate.used()
-    return {
-        place.value: {"DPU": round(x.dpu, 6), "MB": round(x.storage_bytes / 1e6, 6)}
-        for place, x in used.items()
-    }
+    return {place.value: {"DPU": x.dpu, "MB": x.storage_bytes / 1e6} for place, x in used.items()}
 
 
 def _switch(desk: Desk, event: Event) -> Answer:

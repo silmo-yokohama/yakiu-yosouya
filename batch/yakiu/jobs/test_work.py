@@ -24,7 +24,7 @@ class Office:
         self.pages: list[str] = []
         self.page = page
         database = MemoryDatabase()
-        used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(0.04, 20_480)}
+        used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(4e-7, 1)}
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database),
             fetch=self.fetch,
@@ -43,7 +43,7 @@ class Office:
 def test_使った量を数字だけで返す() -> None:
     assert run(Office().desk, {"job": "usage"}) == {
         "prod": {"DPU": 1234.56, "MB": 2.0},
-        "stg": {"DPU": 0.04, "MB": 0.02048},
+        "stg": {"DPU": 4e-7, "MB": 1e-6},
     }
 
 
