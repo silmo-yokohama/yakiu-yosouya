@@ -143,6 +143,15 @@ def test_一覧にいない選手は投げた回が多ければ投手と見る()
     assert player.pitcher
 
 
+def test_来日1年目の守れる位置を選手へ渡す() -> None:
+    data = raw()
+    _newcomer(data, positions=["LF"])
+    players = build_players(read_inputs(json.dumps(data)), LAST, [])
+    [new] = [each for each in players if each.player_id == "new"]
+    assert new.newcomer
+    assert new.positions == {"LF"}
+
+
 def _without_team(data: Raw) -> None:
     cast("dict[str, object]", data["teams"]).pop("t")
 
@@ -159,6 +168,19 @@ def _unknown_team(data: Raw) -> None:
     players_of(data)[0]["team"] = "zz"
 
 
+def _newcomer(data: Raw, **changed: object) -> None:
+    entry = {"id": "new", "team": "t", "pitcher": False, "newcomer": True}
+    players_of(data).append(entry | changed)
+
+
+def _without_position(data: Raw) -> None:
+    _newcomer(data)
+
+
+def _unknown_position(data: Raw) -> None:
+    _newcomer(data, positions=["OF"])
+
+
 @pytest.mark.parametrize(
     ("spoil", "match"),
     [
@@ -166,6 +188,8 @@ def _unknown_team(data: Raw) -> None:
         (_without_runs, "形"),
         (_twice, "2回"),
         (_unknown_team, "知らない球団"),
+        (_without_position, "守れる位置"),
+        (_unknown_position, "守れる位置"),
     ],
 )
 def test_材料がそろわなければ止まる(spoil: Callable[[Raw], None], match: str) -> None:

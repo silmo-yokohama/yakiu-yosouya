@@ -19,6 +19,7 @@ from random import Random
 
 from yakiu.domain.preseason import Dice, TeamForecast, TeamMaterial, forecast, key_player_effect
 from yakiu.domain.preseason_players import (
+    FIELD,
     Player,
     SeasonWar,
     age_war,
@@ -61,6 +62,8 @@ class PlayerInput:
     # 前の年の主力でなければ、なくてもよい
     born: date | None
     newcomer: bool
+    # 来日1年目の野手だけに要る、守れる位置
+    positions: frozenset[str]
     available: float
     # 途中で移った選手だけに要る、前の年の最後の球団
     last_team: str | None
@@ -114,6 +117,7 @@ def read_inputs(text: str) -> Inputs:
                     pitcher=bool(each["pitcher"]),
                     born=date.fromisoformat(each["born"]) if each.get("born") else None,
                     newcomer=bool(each.get("newcomer", False)),
+                    positions=frozenset(each.get("positions", ())),
                     available=float(each.get("available", 1.0)),
                     last_team=each.get("last_team"),
                 )
@@ -136,6 +140,15 @@ def read_inputs(text: str) -> Inputs:
         message = "同じ選手が2回載っている"
         raise InputError(message)
     used = {team for each in inputs.players for team in (each.next_team, each.last_team) if team}
+    unplaced = [
+        each.player_id
+        for each in inputs.players
+        if (each.newcomer and not each.pitcher and not each.positions)
+        or not each.positions <= set(FIELD)
+    ]
+    if unplaced:
+        message = f"来日1年目の野手の守れる位置がないか、書き方が違う: {unplaced}"
+        raise InputError(message)
     unknown = used - set(LEAGUE_OF)
     if unknown:
         message = f"知らない球団がある: {sorted(unknown)}"
@@ -194,6 +207,7 @@ def build_players(
                 last=_season(rows),
                 before=_season(before_years.get(player_id, [])),
                 newcomer=entry.newcomer if entry else False,
+                positions=entry.positions if entry else frozenset(),
                 available=entry.available if entry else 1.0,
             )
         )

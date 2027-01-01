@@ -23,7 +23,7 @@ HALF = 0.5
 # 二軍の勝率の、5割との差に掛ける数（PRC-preseason）
 FARM_WEIGHT = 0.12
 # 見込んだ力そのものが外れる幅。勝率の標準偏差（PRC-preseason）
-STRENGTH_ERROR = 0.035
+STRENGTH_ERROR = 0.037
 TRIALS = 20_000
 
 

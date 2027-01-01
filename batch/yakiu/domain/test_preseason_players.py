@@ -7,6 +7,8 @@ import pytest
 
 from yakiu.domain.preseason_players import (
     FIELD,
+    NEWCOMER_DEFENSE,
+    NEWCOMER_OFFENSE,
     Player,
     SeasonWar,
     age_on_june_30,
@@ -142,3 +144,14 @@ def test_投手と翌年いない選手は並びに入れない() -> None:
     absent = replace(fielder("gone", 9, 0, "LF"), next_team=None)
     with pytest.raises(ValueError, match="埋まらない"):
         dh_gain([*NINE[:-1], absent, PITCHER], "t")
+
+
+def test_来日1年目の打者は打つ分をDHで使い守れる位置にも置ける() -> None:
+    new = replace(BATTER, player_id="new", last=None, before=None, newcomer=True)
+    assert dh_gain([*NINE, new], "t") == pytest.approx(NEWCOMER_OFFENSE)
+    assert pytest.approx(projected_war(new)) == NEWCOMER_OFFENSE + NEWCOMER_DEFENSE
+    placed = replace(new, positions=frozenset({"LF"}))
+    bench = fielder("bench", 0.5, 0, "LF")
+    # DH がないと、左翼は 1.0。あると、DH の1.3と、左翼の 0.43
+    others = [each for each in NINE if each.player_id != "nLF"]
+    assert dh_gain([*others, placed, bench], "t") == pytest.approx(0.3 + 0.43 * 0.5)

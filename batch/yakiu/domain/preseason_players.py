@@ -12,6 +12,9 @@ PITCHER_WEIGHTS = (0.34, 0.23)
 # 来日1年目の WAR（PRC-preseason）
 NEWCOMER_BATTER = 1.0
 NEWCOMER_PITCHER = 0.6
+# 来日1年目の打者の、打つ分と守る分。足すと NEWCOMER_BATTER になる（PRC-preseason）
+NEWCOMER_OFFENSE = 1.3
+NEWCOMER_DEFENSE = -0.3
 # 年齢で足し引きする勝ち数（PRC-preseason）
 YOUNG_UNTIL = 24
 DECLINE_FROM = 31
@@ -58,6 +61,8 @@ class Player:
     before: SeasonWar | None
     # 来日1年目。ドラフトの新人は False のままにし、見込みを0にする
     newcomer: bool = False
+    # 守れる位置。前の年の記録がない、来日1年目の選手だけに要る
+    positions: frozenset[str] = frozenset()
     # 翌年に出られる割合。けがで半年休むなら 0.5
     available: float = 1.0
 
@@ -147,16 +152,22 @@ class _Hitter:
 def _hitters(players: Sequence[Player], team: str) -> list[_Hitter]:
     found = []
     for player in players:
-        if player.next_team != team or player.pitcher or player.last is None:
+        if player.next_team != team or player.pitcher:
             continue
         last, before = player.last, player.before
-        offense = _blend(player, last.offense, before.offense if before else 0.0)
-        defense = _blend(player, last.defense, before.defense if before else 0.0)
+        if player.newcomer:
+            offense, defense, positions = NEWCOMER_OFFENSE, NEWCOMER_DEFENSE, player.positions
+        elif last is None:
+            continue
+        else:
+            offense = _blend(player, last.offense, before.offense if before else 0.0)
+            defense = _blend(player, last.defense, before.defense if before else 0.0)
+            positions = last.positions
         found.append(
             _Hitter(
                 offense * player.available,
                 defense * player.available,
-                tuple(i for i, name in enumerate(FIELD) if name in last.positions),
+                tuple(i for i, name in enumerate(FIELD) if name in positions),
             )
         )
     return found
