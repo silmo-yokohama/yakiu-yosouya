@@ -1,6 +1,7 @@
 # 設計: DAT-games, DAT-batting, DAT-plays, DAT-pitching, DAT-starters, DAT-moves
 """試合の記録の形。取得元の書き方にも、データベースにもよらない。"""
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
@@ -15,6 +16,13 @@ class Side(StrEnum):
     @property
     def other(self) -> "Side":
         return Side.HOME if self is Side.VISITOR else Side.VISITOR
+
+
+def leader(home: float, visitor: float) -> Side | None:
+    """数の大きいほう。同じなら空。"""
+    if home == visitor:
+        return None
+    return Side.HOME if home > visitor else Side.VISITOR
 
 
 class Competition(StrEnum):
@@ -111,6 +119,13 @@ class GameKey:
     @property
     def game_id(self) -> str:
         return f"{self.game_date.isoformat()}-{self.home}-{self.visitor}-{self.round_no:02}"
+
+    def team_of(self, side: Side) -> str:
+        return self.home if side is Side.HOME else self.visitor
+
+    def side_of(self, team: str) -> Side | None:
+        """そのチームがどちら側か。出ていない試合は空。"""
+        return next((side for side in Side if self.team_of(side) == team), None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -235,6 +250,10 @@ class GameRecord:
             for line in self.pitching
             if line.side is side and line.line_no == 1
         )
+
+    def starter_ids(self) -> Mapping[Side, str]:
+        """実際に先発した投手の番号。"""
+        return {line.side: line.player_id for line in self.pitching if line.line_no == 1}
 
 
 class MoveKind(StrEnum):

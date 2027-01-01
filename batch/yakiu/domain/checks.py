@@ -15,6 +15,7 @@ from yakiu.domain.game import (
     ScheduledGame,
     Side,
     Status,
+    leader,
 )
 from yakiu.domain.pairing import SLOTS
 
@@ -68,7 +69,7 @@ def _pitching(game: GameRecord, side: Side) -> Iterator[str]:
 
 def _decisions(game: GameRecord) -> Iterator[str]:
     home, visitor = game.home_runs or 0, game.visitor_runs or 0
-    winner = None if home == visitor else Side.HOME if home > visitor else Side.VISITOR
+    winner = leader(home, visitor)
     for decision, expected in (
         (Decision.WIN, winner),
         (Decision.LOSS, winner.other if winner else None),
