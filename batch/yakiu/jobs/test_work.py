@@ -24,7 +24,7 @@ class Office:
         self.pages: list[str] = []
         self.page = page
         database = MemoryDatabase()
-        used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(0, 20_480)}
+        used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(0.04, 20_480)}
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database),
             fetch=self.fetch,
@@ -42,8 +42,8 @@ class Office:
 
 def test_使った量を数字だけで返す() -> None:
     assert run(Office().desk, {"job": "usage"}) == {
-        "prod": {"DPU": 1234.6, "MB": 2.0},
-        "stg": {"DPU": 0, "MB": 0.02048},
+        "prod": {"DPU": 1234.56, "MB": 2.0},
+        "stg": {"DPU": 0.04, "MB": 0.02048},
     }
 
 
@@ -77,9 +77,16 @@ def test_ページは1枚だけ読み中身を返さない() -> None:
 
 @pytest.mark.parametrize(
     ("today", "month"),
-    [(date(2031, 1, 31), "03"), (date(2031, 7, 1), "07"), (date(2031, 12, 31), "11")],
+    [
+        (date(2031, 1, 31), "03"),
+        (date(2031, 2, 28), "03"),
+        (date(2031, 3, 1), "03"),
+        (date(2031, 7, 1), "07"),
+        (date(2031, 11, 30), "11"),
+        (date(2031, 12, 31), "11"),
+    ],
 )
-def test_試合のない月はいちばん近い試合のある月のページを読む(today: date, month: str) -> None:
+def test_試合のない月はその年の試合のある月のページを読む(today: date, month: str) -> None:
     office = Office(today=today)
     run(office.desk, {"job": "probe"})
     assert office.pages == [f"/games/2031/schedule_{month}_detail.html"]

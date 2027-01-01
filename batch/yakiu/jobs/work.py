@@ -40,10 +40,10 @@ def _migrate(desk: Desk, _: Event) -> Answer:
 
 
 def _usage(desk: Desk, _: Event) -> Answer:
-    # バイトまで出す。丸めて0にすると、ほとんど空なのか、読めていないのかを見分けられない
+    # 細かい桁まで出す。丸めて0にすると、ほとんど空なのか、読めていないのかを見分けられない
     used = desk.gate.used()
     return {
-        place.value: {"DPU": round(x.dpu, 1), "MB": round(x.storage_bytes / 1e6, 6)}
+        place.value: {"DPU": round(x.dpu, 6), "MB": round(x.storage_bytes / 1e6, 6)}
         for place, x in used.items()
     }
 
@@ -64,7 +64,7 @@ def _probe(desk: Desk, _: Event) -> Answer:
     if desk.gate.here is not Place.PRODUCTION:
         message = "NPB公式を読みに行くのは本番だけ"
         raise PermissionError(message)
-    # 試合のない月の日程は、ページそのものがない（404）
+    # 2027年の1月は、日程のページそのものがなかった（404）。その年の試合のある月に寄せる
     month = min(max(desk.today.month, FIRST_MONTH), LAST_MONTH)
     return {"文字の数": len(desk.fetch(schedule_path(desk.today.replace(month=month, day=1))))}
 
