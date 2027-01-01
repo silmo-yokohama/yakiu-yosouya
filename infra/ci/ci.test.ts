@@ -29,16 +29,23 @@ afterEach(() => {
   rmSync(folder, { recursive: true });
 });
 
-/** state は今ある物。fail は、何回目の当てる操作が失敗するか */
+/** state は今ある物。fail は、何回目の当てる操作が失敗するか。reason は、そのときの返事 */
 function apply(
   options: {
     mode?: string;
     action?: string;
     state?: string[];
     fail?: number;
+    reason?: string[];
   } = {},
 ) {
-  const { mode = "apply", action = "create", state, fail = 0 } = options;
+  const {
+    mode = "apply",
+    action = "create",
+    state,
+    fail = 0,
+    reason = [],
+  } = options;
   command(
     "aws",
     `case "$*" in
@@ -53,7 +60,7 @@ esac`,
 case "$1 $2" in
   "show -json") echo '{"resource_changes":[{"address":"a.b","type":"aws_dsql_cluster","change":{"actions":["${action}"],"after":{}}}]}' ;;
   "state list") ${state ? `printf '%s\\n' ${state.map((x) => `'${x}'`).join(" ")}` : "exit 1"} ;;
-  apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then echo "Error: x"; exit 1; fi; echo "a.b: Creation complete" ;;
+  apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then printf '%s\\n' ${["Error: x", "  with a.b", ...reason].map((x) => `'${x}'`).join(" ")}; exit 1; fi; echo "a.b: Creation complete" ;;
 esac`,
   );
   const { status, stdout } = spawnSync(
@@ -102,6 +109,45 @@ describe("apply.sh", () => {
       status: 1,
       did: ["plan", "apply", `plan -destroy -target=${WAF}`, "apply"],
     });
+  });
+
+  const number = "1234".repeat(3);
+  it.each([
+    [
+      "折り返された返事",
+      [
+        "api error AccessDeniedException: User:",
+        `arn:aws:iam::${number}:role/x is not authorized to perform:`,
+        "example:Create",
+      ],
+      "api error AccessDeniedException: User: arn:*** is not authorized to perform: example:Create",
+    ],
+    [
+      "名前が Error で終わる返事",
+      ["api error ValidationError: bad"],
+      "api error ValidationError: bad",
+    ],
+    [
+      "api error と書かない返事",
+      ["https response error StatusCode: 403, AccessDenied: no"],
+      "https response error StatusCode: 403, AccessDenied: no",
+    ],
+    ["AWS の返事でない失敗", ["timeout"], "AWS の返事を取り出せなかった"],
+  ])("断られた理由を出す: %s", (_, reason, expected) => {
+    expect(apply({ state: [], fail: 1, reason }).stdout).toContain(expected);
+  });
+
+  it("2つ断られたら、両方の理由を出す", () => {
+    const reason = ["api error A: one", "Error: y", "api error B: two"];
+    const { stdout } = apply({ state: [], fail: 1, reason });
+    expect(stdout).toMatch(/^api error A: one *\napi error B: two/m);
+  });
+
+  it("長い理由を切るところに番号があっても、番号の一部を残さない", () => {
+    const reason = [`api error A: ${"x".repeat(381)} ${number}`];
+    const { stdout } = apply({ state: [], fail: 1, reason });
+    expect(stdout).toContain("api error A: xxx");
+    expect(stdout).not.toContain("1234");
   });
 
   it.each([
