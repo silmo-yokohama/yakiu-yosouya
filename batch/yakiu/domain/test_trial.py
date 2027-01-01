@@ -1,10 +1,11 @@
 # 仕様: PRC-replay, PRC-estimate, PRC-lineup
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
 
 from tests.records import FIELD, OPENING, batting, nine, record
-from yakiu.domain.estimate import Sample
+from yakiu.domain.estimate import Estimate, Sample
 from yakiu.domain.forecast import Settings
 from yakiu.domain.game import GameRecord, MoveKind, RosterMove, Side
 from yakiu.domain.season import season_of
@@ -94,3 +95,12 @@ def test_その朝までの今季のFIPを日ごとに渡して試せる() -> No
     (found,) = run_trial(season(), day(39), LEAGUE_OF, settings, Extras(fip=fip))
     # その日の値だけを使う。4点 × 20% × 9回のうち6回 × 50%
     assert found.forecast.estimate.parts[1].visitor == pytest.approx(-4 * 0.2 * 6 / 9 * 0.5)
+
+
+def test_見込みが同点の試合は決着に数えて当たりにしない() -> None:
+    # 勝つと出たチームがないので、どちらが勝っても当たりではない
+    for score in ((0, 9), (9, 0)):
+        (won,) = run_trial(season(score), day(39), LEAGUE_OF)
+        even = replace(won, forecast=replace(won.forecast, estimate=Estimate(3, ())))
+        found = summarize([even])
+        assert (found.decided, found.hits) == (1, 0)
