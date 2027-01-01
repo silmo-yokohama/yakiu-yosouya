@@ -12,6 +12,10 @@ from yakiu.sources.npb_schedule import schedule_path
 from yakiu.store.migrate import migrate
 from yakiu.store.switches import Source, is_enabled, set_enabled
 
+# 1軍の試合がある月。オープン戦から日本シリーズまで
+FIRST_MONTH = 3
+LAST_MONTH = 11
+
 type Event = Mapping[str, object]
 type Answer = dict[str, object]
 
@@ -36,11 +40,9 @@ def _migrate(desk: Desk, _: Event) -> Answer:
 
 
 def _usage(desk: Desk, _: Event) -> Answer:
+    # 丸めない。少しでも使っていれば0にしない（ARC-guards の「使った量の出し方」）
     used = desk.gate.used()
-    return {
-        place.value: {"DPU": round(x.dpu, 1), "MB": round(x.storage_bytes / 1e6, 1)}
-        for place, x in used.items()
-    }
+    return {place.value: {"DPU": x.dpu, "MB": x.storage_bytes / 1e6} for place, x in used.items()}
 
 
 def _switch(desk: Desk, event: Event) -> Answer:
@@ -59,7 +61,9 @@ def _probe(desk: Desk, _: Event) -> Answer:
     if desk.gate.here is not Place.PRODUCTION:
         message = "NPB公式を読みに行くのは本番だけ"
         raise PermissionError(message)
-    return {"文字の数": len(desk.fetch(schedule_path(desk.today)))}
+    # 2027年の1月は、日程のページそのものがなかった（404）。その年の試合のある月に寄せる
+    month = min(max(desk.today.month, FIRST_MONTH), LAST_MONTH)
+    return {"文字の数": len(desk.fetch(schedule_path(desk.today.replace(month=month, day=1))))}
 
 
 JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
