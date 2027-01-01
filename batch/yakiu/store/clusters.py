@@ -11,12 +11,13 @@ if TYPE_CHECKING:
     from types_boto3_ssm import SSMClient
 
 
-def parameter_of(place: Place) -> str:
-    return f"/yakiu/{place}/cluster-id"
+def read_clusters(ssm: "SSMClient", folder: str) -> Mapping[Place, str]:
+    """folder は、名前を置く所の頭。Terraform が環境変数で渡す（infra/database.tf）。
 
-
-def read_clusters(ssm: "SSMClient") -> Mapping[Place, str]:
-    """まだ作っていない側は入らない。読む権限がないときなど、ほかの失敗は例外のまま上げる。"""
-    answer = ssm.get_parameters(Names=[parameter_of(place) for place in Place])
+    自分の側に、両方の環境の分が書いてある。プログラムの役割が、相手の側を読めないため。
+    まだ作っていない側は入らない。読む権限がないときなど、ほかの失敗は例外のまま上げる。
+    """
+    names = {place: f"{folder}{place}" for place in Place}
+    answer = ssm.get_parameters(Names=list(names.values()))
     found = {item["Name"]: item["Value"] for item in answer["Parameters"]}
-    return {place: found[parameter_of(place)] for place in Place if parameter_of(place) in found}
+    return {place: found[name] for place, name in names.items() if name in found}

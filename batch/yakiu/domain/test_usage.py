@@ -42,3 +42,9 @@ def test_線を下げて試すと少ない量でも止まる() -> None:
 
 def test_線は決めた割合より上げられない() -> None:
     assert reasons_to_stop(Place.PRODUCTION, used(0, 70_001), share=5)
+
+
+@pytest.mark.parametrize("share", [float("nan"), -0.1])
+def test_線の下げ方が数でないか負なら断る(share: float) -> None:
+    with pytest.raises(ValueError, match="0以上"):
+        reasons_to_stop(Place.PRODUCTION, used(0, 0), share=share)

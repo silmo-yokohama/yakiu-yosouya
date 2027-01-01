@@ -27,7 +27,9 @@ def handler(event: Event, _context: object) -> Answer:
     topic = os.environ["ALERT_TOPIC"]
     here = Place(os.environ["PLACE"])
     now = datetime.now(UTC)
-    clusters = read_clusters(boto3.client("ssm"))
+    clusters = read_clusters(boto3.client("ssm"), os.environ["CLUSTER_IDS"])
+    # 自分の側が見つからないのに0と数えると、止める線が消える
+    mine = clusters[here]
 
     def used() -> Mapping[Place, Usage]:
         cloudwatch = boto3.client("cloudwatch")
@@ -47,7 +49,7 @@ def handler(event: Event, _context: object) -> Answer:
             gate=Gate(
                 here=here,
                 used=used,
-                connect=lambda: connect(boto3.client("dsql"), clusters[here], region),
+                connect=lambda: connect(boto3.client("dsql"), mine, region),
             ),
             fetch=NpbPages(PROBE_PAGES, time.sleep),
             alert=alert,

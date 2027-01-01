@@ -20,6 +20,7 @@
 | [0008](app/0008-one-page-per-game.md)    | 1試合を1ページから読み、日付と対戦と回戦で番号を付ける | 決定 | [データの作り](../design/data.md)                                                               |
 | [0009](app/0009-page-addresses.md)       | 試合のページの住所を、試合の番号で組む                 | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
 | [0010](app/0010-vue-for-interactions.md) | 動きのある部品だけを Vue で作る                        | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
+| [0011](app/0011-data-as-json.md)         | 組み立てに渡すデータを、JSON で S3 に置く              | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
 
 ### development
 

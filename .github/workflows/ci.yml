@@ -42,6 +42,16 @@ jobs:
       # 検査の並びは package.json の check が正本。ここに 1 つずつ書き写さない（QA-03）
       - name: 検査
         run: npm run check
+      # AWS にはつながない。Terraform を手元に入れていない人もいるので、package.json の check には入れない
+      - name: AWS の設定
+        run: |
+          infra/ci/install-terraform.sh
+          terraform="${RUNNER_TEMP}/terraform/terraform"
+          cd infra
+          "${terraform}" fmt -check -recursive
+          "${terraform}" init -backend=false -input=false -lockfile=readonly
+          "${terraform}" validate
+          "${terraform}" test
       # PR で変えた文書だけを見る（DOC-23）
       - name: 文章
         if: github.event_name == 'pull_request'

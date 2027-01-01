@@ -17,9 +17,9 @@ PR にラベルは付けなくてよい。下書きでない PR は、全部 AI 
 
 どの変更を main へ直接出し、どれを release にためるかは、共通の [FLOW-14](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-14) に従う。
 
-- main に入ったものは本番へ、`release/*` に入ったものは検証環境へ出す。仕組みは T3 で作る。それまでは、どこにも出ない
+- main に入ったものは本番へ、`release/*` に入ったものは検証環境へ出す。入れ替えるのは [deploy.yml](../../.github/workflows/deploy.yml)
 - 小さい直しでも心配なものは、`release/*` のブランチに入れ、AI が検証環境で動かして確かめてから main へ出す。検証環境へ入れ替えられるのは `release/*` だけのため
-- AWS の構成を変えるときは、SilMo さんが承認を1回押す。検証環境に当て、確かめが通ったら、続けて本番に当てる
+- AWS の構成を変えるときは、SilMo さんが承認を1回押す。検証環境に当て、確かめが通ったら、続けて本番に当てる。当てるのは [infra.yml](../../.github/workflows/infra.yml)、手順は [手順書](../operations/runbook.md)
 
 ## OK が要る変更の当てはめ
 
@@ -60,15 +60,16 @@ PR をマージすると、[branches.yml](../../.github/workflows/branches.yml) 
 5. 項目を消す、名前を変えるときは、使うコードをなくす PR を先に出す。消すのは、そのあとの別の PR で行う。途中で戻せるようにするため。消す文が Aurora DSQL で通るかは、公式の説明で先に確かめる
 6. 同じ PR で、[データの作り](../design/data.md) と、読み書きするコードとテストを直す
 
-当てるプログラムは [migrate.py](../../batch/yakiu/store/migrate.py)。まだ当てていないものだけを、番号の順に当てる。手元のテストは、同じファイルを使って、メモリの中のデータベース（SQLite）で動かす。検証環境と本番へ自動で当てる仕組みは、T3 で作る。
+当てるプログラムは [migrate.py](../../batch/yakiu/store/migrate.py)。まだ当てていないものだけを、番号の順に当てる。手元のテストは、同じファイルを使って、メモリの中のデータベース（SQLite）で動かす。検証環境と本番へは、入れ替えのたびに deploy.yml が当てる。
 
 ## 部品の更新
 
-- 更新は Dependabot が週に1回 PR を出す。設定は [dependabot.yml](../../.github/dependabot.yml)。npm、Python、CI で使う uv の本体、GitHub Actions の部品を見る。出てから7日たった版だけにする
+- 更新は Dependabot が週に1回 PR を出す。設定は [dependabot.yml](../../.github/dependabot.yml)。npm、Python、CI で使う uv の本体、Terraform の本体と部品、GitHub Actions の部品を見る。出てから7日たった版だけにする
 - Dependabot が自分で push し直した PR は、AI レビューが動かない（共通の [FLOW-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/workflow.md#flow-12)）。このリポジトリはラベルを使わないので、マージの前に PR を下書きに変え、すぐに下書きを外してレビューを動かす
 - dev-guideline と、その `peerDependencies` にある部品（`textlint` と2つの preset）は、手の PR で一緒に上げる（共通の [DEP-01](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/supply-chain.md#dep-01)）。部品の版は `peerDependencies` に合わせる
 - 版とリリースノートの部品と、ブランチを消す部品も、dev-guideline の中にある。npm の部品と同じ PR で、4か所を同じ SHA にする。そろっているかはテストが見る
 - 鍵の混入を見る gitleaks は、Dependabot が版を上げない。手の PR で、[ci.yml](../../.github/workflows/ci.yml) の版と SHA-256 を一緒に直す（DEP-01、[APV-04](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/approval.md#apv-04)）。値は公式のリリースの `checksums.txt` を見る
+- Terraform の本体は、公式のコンテナから取り出す。版は [Dockerfile](../../.github/terraform/Dockerfile) に書き、Dependabot が上げる。AWS を扱う部品と `infra/.terraform.lock.hcl` も Dependabot が上げる
 - npm の部品を手で足すときは、`npm install --before={7日前の日付}` で入れる。Python の側は、`batch/pyproject.toml` の `exclude-newer` が同じことをする
 
 ### 大きい版上げを止めている部品

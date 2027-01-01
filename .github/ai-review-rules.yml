@@ -19,6 +19,7 @@ approval:
       - batch/uv.lock
       - batch/.python-version
       - .github/uv/
+      - .github/terraform/
     # 部品の版上げは、Dependabot の PR なら OK が要らないので当てない。画面を描く部品の大きい版上げは、上の major-bump で当てる
     except-dependabot: true
   - item: APV-04 部品と参照先（AI レビューの呼び出し先）、APV-06 AI の裁量を広げる変更（AI レビューへの案内）
@@ -86,6 +87,8 @@ reviewers:
     - "src/**/*.vue"
     - "batch/**/*.py"
     - "scripts/**/*.ts"
+    - "infra/**/*.ts"
+    - "infra/**/*.mjs"
     - tests/
     - .githooks/
   # 値は「- 」の並びで書く。[ ] を次の行へ折り返すと、AI レビューがこの一覧を読めない
@@ -95,3 +98,5 @@ reviewers:
     - "src/**/*.vue"
     - "batch/**/*.py"
     - "scripts/**/*.ts"
+    - "infra/**/*.ts"
+    - "infra/**/*.mjs"
