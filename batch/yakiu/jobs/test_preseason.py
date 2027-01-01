@@ -208,6 +208,14 @@ def _unknown_team(data: Raw) -> None:
     players_of(data)[0]["team"] = "zz"
 
 
+def _outside_next(data: Raw) -> None:
+    players_of(data)[0]["team"] = "outside"
+
+
+def _empty_next(data: Raw) -> None:
+    players_of(data)[0]["team"] = ""
+
+
 def _unknown_key_team(data: Raw) -> None:
     data["key_players"] = {"hanshin": {"id": LAST[0].player_id, "good_war": 3}}
 
@@ -240,6 +248,8 @@ def _unknown_position(data: Raw) -> None:
         (_without_runs, "形"),
         (_twice, "2回"),
         (_unknown_team, "知らない球団"),
+        (_outside_next, "知らない球団"),
+        (_empty_next, "知らない球団"),
         (_unknown_key_team, "知らない球団"),
         (_flag_in_words, "true か false"),
         (_without_farm_games, "二軍"),

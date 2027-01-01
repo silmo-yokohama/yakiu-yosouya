@@ -11,6 +11,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from yakiu.domain.preseason_players import FIELD
 from yakiu.sources.page import PageError
 
 INDEX_PATH = "/"
@@ -30,7 +31,7 @@ TEAM_MARKS: Mapping[str, str] = {
     "ロ": "m",
     "楽": "e",
 }
-# 守備の位置ではないもの
+# 守備の行に出るが、守る位置として数えないもの
 NOT_FIELD = frozenset({"DH", "P"})
 # WAR の合計と内訳の和の、丸めでずれてよい幅
 ROUNDING = 0.05
@@ -122,7 +123,10 @@ def _player(row: object) -> PlayerYear:
     if abs(total - offense - defense - pitching) > ROUNDING:
         message = f"{player_id} の WAR の内訳が、合計と合わない"
         raise PageError(message)
-    places = [str(_table(each, player_id).get("POS")) for each in fielding]
+    places = {str(_table(each, player_id).get("POS")) for each in fielding} - NOT_FIELD
+    if not places <= set(FIELD):
+        message = f"{player_id} に知らない守備の位置がある: {sorted(places - set(FIELD))}"
+        raise PageError(message)
     return PlayerYear(
         player_id=player_id,
         name=str(record.get("nameJ") or record.get("nameSponavi") or ""),
@@ -134,7 +138,7 @@ def _player(row: object) -> PlayerYear:
         appearances=int(_number(bat, "PA", player_id) or 0),
         innings=_number(pitched, "IP", player_id) or 0.0,
         fip_minus=_number(pitched, "FIP-", player_id),
-        positions=frozenset(places) - NOT_FIELD,
+        positions=frozenset(places),
     )
 
 

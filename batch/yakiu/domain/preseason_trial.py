@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from statistics import fmean
 
-from yakiu.domain.preseason import DECISIONS, EVEN, TeamMaterial, league_factors
+from yakiu.domain.preseason import DECISIONS, TeamMaterial, by_expected_wins, league_factors
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,12 +43,11 @@ def score(past: Iterable[PastLeague], *, moves_share: float, age_share: float) -
     leagues = list(past)
     for league in leagues:
         factors = league_factors(league.materials, moves_share=moves_share, age_share=age_share)
-        order = sorted(factors, key=lambda team: -factors[team].total)
+        order = by_expected_wins(factors)
         champions += order[0] == league.actual[0]
         for place, team in enumerate(order):
             gaps.append(abs(place - list(league.actual).index(team)))
-            expected = DECISIONS * EVEN + factors[team].total
-            wins_gaps.append(abs(expected - league.rates[team] * DECISIONS))
+            wins_gaps.append(abs(factors[team].expected_wins - league.rates[team] * DECISIONS))
     return Score(
         leagues=len(leagues),
         champions=champions,

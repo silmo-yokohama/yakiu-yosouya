@@ -1,6 +1,7 @@
 # 仕様: PRC-materials, PRC-preseason
 # 架空の見本。選手、番号、数字は、どれも作り物
 import json
+from typing import cast
 
 import pytest
 
@@ -74,6 +75,8 @@ def test_引用符や改行の入った名前も読む() -> None:
                 "pit": {},
             },
         },
+        {**BATTER, "Stats": {**cast("dict[str, object]", BATTER["Stats"]), "fld": [{"POS": "OF"}]}},
+        {**BATTER, "Stats": {**cast("dict[str, object]", BATTER["Stats"]), "fld": [{}]}},
         "選手ではない",
     ],
 )

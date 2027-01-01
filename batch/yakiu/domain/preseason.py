@@ -8,11 +8,12 @@ from statistics import fmean
 from typing import Protocol
 
 from yakiu.domain.percent import to_percents
+from yakiu.domain.standings import SEASON_GAMES
+from yakiu.domain.teams import League
 
-# 143試合のうち、引き分けは3試合で置く（PRC-preseason）
-GAMES = 143
+# 引き分けは3試合で置く（PRC-preseason）
 TIES = 3
-DECISIONS = GAMES - TIES
+DECISIONS = SEASON_GAMES - TIES
 EVEN = 0.5
 # 得点と失点から勝率を見込む式の指数
 RUNS_EXPONENT = 1.83
@@ -25,6 +26,8 @@ FARM_WEIGHT = 0.12
 # 見込んだ力そのものが外れる幅。勝率の標準偏差（PRC-preseason）
 STRENGTH_ERROR = 0.037
 TRIALS = 20_000
+# セ・リーグに DH がある最初の年（PRC-preseason）
+DH_FROM = 2027
 
 
 class Dice(Protocol):
@@ -67,6 +70,11 @@ class Factors:
     def total(self) -> float:
         return self.base + self.moves + self.age + (self.dh or 0.0) + self.farm
 
+    @property
+    def expected_wins(self) -> float:
+        """引き分けを除いた試合の、勝ちの見込み。"""
+        return DECISIONS * EVEN + self.total
+
 
 @dataclass(frozen=True, slots=True)
 class TeamForecast:
@@ -84,6 +92,11 @@ class TeamForecast:
     @property
     def losses(self) -> int:
         return DECISIONS - self.wins
+
+
+def dh_counts(league: League, year: int) -> bool:
+    """DH の内訳を出す年とリーグか。パ・リーグは、もとから DH があるので出さない。"""
+    return league is League.CENTRAL and year >= DH_FROM
 
 
 def runs_rate(runs_for: int, runs_against: int) -> float:
@@ -118,6 +131,11 @@ def league_factors(
     }
 
 
+def by_expected_wins(factors: Mapping[str, Factors]) -> list[str]:
+    """勝ちの見込みが多い順の球団。"""
+    return sorted(factors, key=lambda team: -factors[team].expected_wins)
+
+
 def finish_shares(wins: Sequence[float], dice: Dice, trials: int = TRIALS) -> list[list[float]]:
     """シーズンを何度も動かし、球団ごとに、1位から順にその順位になった割合（合計1）を返す。"""
     count = len(wins)
@@ -139,11 +157,10 @@ def forecast(
 ) -> tuple[TeamForecast, ...]:
     """1リーグぶんの予想。勝ちの見込みが多い順に並べる。"""
     factors = league_factors(materials)
-    wins = {team: DECISIONS * EVEN + each.total for team, each in factors.items()}
-    order = sorted(wins, key=lambda team: -wins[team])
-    shares = finish_shares([wins[team] for team in order], dice, trials)
+    order = by_expected_wins(factors)
+    shares = finish_shares([factors[team].expected_wins for team in order], dice, trials)
     return tuple(
-        TeamForecast(team, wins[team], factors[team], to_percents(row))
+        TeamForecast(team, factors[team].expected_wins, factors[team], to_percents(row))
         for team, row in zip(order, shares, strict=True)
     )
 

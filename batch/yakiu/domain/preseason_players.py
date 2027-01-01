@@ -2,7 +2,7 @@
 # 設計: ARC-layers
 """開幕前の順位予想の、選手の計算。出入り、年齢、DH を、何勝ぶんかに直す。"""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -26,6 +26,9 @@ PITCHER_OLD = -0.25
 # 年齢を数える主力の線。前の年にこれだけ出た選手（PRC-preseason）
 REGULAR_APPEARANCES = 100
 REGULAR_INNINGS = 20.0
+
+# 前の年にいた所として書く、12球団の外（海外、独立リーグなど）
+OUTSIDE = "outside"
 
 FIELD = ("C", "1B", "2B", "3B", "SS", "LF", "CF", "RF")
 
@@ -72,6 +75,45 @@ class Player:
             raise ValueError(message)
 
 
+def combined_season(seasons: Sequence[SeasonWar]) -> SeasonWar | None:
+    """途中で移った選手の、球団ごとの記録を足す。記録がなければ空。"""
+    if not seasons:
+        return None
+    return SeasonWar(
+        offense=sum(each.offense for each in seasons),
+        defense=sum(each.defense for each in seasons),
+        pitching=sum(each.pitching for each in seasons),
+        appearances=sum(each.appearances for each in seasons),
+        innings=sum(each.innings for each in seasons),
+        positions=frozenset().union(*(each.positions for each in seasons)),
+    )
+
+
+def last_team_of(
+    given: str | None, next_team: str | None, *, last: Collection[str], before: Collection[str]
+) -> str | None:
+    """前の年の最後の球団。last と before は、前の年と一昨年に、一軍の記録がある球団。
+
+    given は、人が確かめて書いた球団。記録からも決まらなければ、書いてもらうために止める。
+    """
+    if given is not None:
+        if last and given not in last:
+            message = "前の年の球団が、BASEMENT の記録と違う"
+            raise ValueError(message)
+        return None if given == OUTSIDE else given
+    if len(last) == 1:
+        return next(iter(last))
+    # 途中で移った選手は、どちらが最後か分からない。一軍の記録がない年は、どこにいたか分からない。
+    # どちらも、翌年と同じ球団の記録があれば、そこにいたと見る
+    known = last or before
+    if not known:
+        return None
+    if next_team not in known:
+        message = "前の年の最後の球団が要る"
+        raise ValueError(message)
+    return next_team
+
+
 def _weights(*, pitcher: bool) -> tuple[float, float]:
     return PITCHER_WEIGHTS if pitcher else BATTER_WEIGHTS
 
@@ -90,6 +132,11 @@ def projected_war(player: Player) -> float:
         player.last.total if player.last else 0.0,
         player.before.total if player.before else 0.0,
     )
+
+
+def key_player_gain(player: Player, good_war: float) -> float:
+    """キーマンが良い年を送ったときに、見込みより増える勝ち。"""
+    return good_war - projected_war(player) * player.available
 
 
 def moves_war(players: Sequence[Player], team: str) -> float:

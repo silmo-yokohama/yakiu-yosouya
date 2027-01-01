@@ -9,12 +9,16 @@ from yakiu.domain.preseason_players import (
     FIELD,
     NEWCOMER_DEFENSE,
     NEWCOMER_OFFENSE,
+    OUTSIDE,
     Player,
     SeasonWar,
     age_on_june_30,
     age_points,
     age_war,
+    combined_season,
     dh_gain,
+    key_player_gain,
+    last_team_of,
     moves_war,
     projected_war,
 )
@@ -104,14 +108,16 @@ def test_年齢の境目で足し引きが変わる(age: int, batter: float, pit
     assert age_points(age, pitcher=True) == pitcher
 
 
-def test_年齢は翌年もいる主力だけを数える() -> None:
+def test_年齢は翌年その球団にいる主力だけを移ってきた人も含めて数える() -> None:
     young = replace(BATTER, born=date(2005, 1, 1))
     bench = replace(young, last=season(appearances=99))
     gone = replace(young, next_team="g")
+    joined = replace(young, last_team="g")
     short = replace(PITCHER, born=date(1990, 1, 1), last=season(innings=19.9))
     veteran = replace(short, last=season(innings=20))
     assert age_war([young, bench, gone, short], "t", 2027) == pytest.approx(0.4)
     assert age_war([young, veteran], "t", 2027) == pytest.approx(0.15)
+    assert age_war([joined], "t", 2027) == pytest.approx(0.4)
 
 
 def test_主力の生まれた日がなければ止まる() -> None:
@@ -155,3 +161,42 @@ def test_来日1年目の打者は打つ分をDHで使い守れる位置にも�
     # DH がないと、左翼は 1.0。あると、DH の1.3と、左翼の 0.43
     others = [each for each in NINE if each.player_id != "nLF"]
     assert dh_gain([*others, placed, bench], "t") == pytest.approx(0.3 + 0.43 * 0.5)
+
+
+def test_途中で移った選手の記録は全部の球団の分を足す() -> None:
+    both = combined_season(
+        [season(1, 0.5, appearances=60, positions=("LF",)), season(2, -1, appearances=50)]
+    )
+    assert both
+    assert (both.offense, both.defense, both.appearances) == (3, -0.5, 110)
+    assert both.positions == {"LF"}
+    assert combined_season([]) is None
+
+
+@pytest.mark.parametrize(
+    ("given", "next_team", "last", "before", "expected"),
+    [
+        (None, "g", {"t"}, set(), "t"),
+        (None, "g", {"t", "g"}, set(), "g"),
+        (None, "t", set(), {"t"}, "t"),
+        (None, "t", set(), set(), None),
+        ("t", "g", set(), {"t"}, "t"),
+        (OUTSIDE, "t", set(), {"t"}, None),
+    ],
+)
+def test_前の年の最後の球団を記録か手で書いたものから決める(
+    given: str | None, next_team: str, last: set[str], before: set[str], expected: str | None
+) -> None:
+    assert last_team_of(given, next_team, last=last, before=before) == expected
+
+
+def test_前の年の最後の球団が決まらなければ止まる() -> None:
+    with pytest.raises(ValueError, match="要る"):
+        last_team_of(None, "g", last=set(), before={"t"})
+    with pytest.raises(ValueError, match="記録と違う"):
+        last_team_of(OUTSIDE, "g", last={"t"}, before=set())
+
+
+def test_キーマンの増える勝ちは出られる割合で縮めた見込みとの差にする() -> None:
+    half = replace(BATTER, available=0.5)
+    assert key_player_gain(half, 5) == pytest.approx(5 - projected_war(BATTER) / 2)

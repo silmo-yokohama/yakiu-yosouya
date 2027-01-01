@@ -17,26 +17,32 @@ from itertools import batched
 from pathlib import Path
 from random import Random
 
-from yakiu.domain.preseason import Dice, TeamForecast, TeamMaterial, forecast, key_player_effect
+from yakiu.domain.preseason import (
+    Dice,
+    TeamForecast,
+    TeamMaterial,
+    dh_counts,
+    forecast,
+    key_player_effect,
+)
 from yakiu.domain.preseason_players import (
     FIELD,
+    OUTSIDE,
     Player,
     SeasonWar,
     age_war,
+    combined_season,
     dh_gain,
+    key_player_gain,
+    last_team_of,
     moves_war,
-    projected_war,
 )
 from yakiu.domain.preseason_trial import PastLeague, compare
 from yakiu.domain.teams import LEAGUE_OF, League
 from yakiu.sources.basement import PlayerYear, read_players
 
-# セ・リーグに DH がある最初の年
-DH_FROM = 2027
 # 割合の試し。足さない、半分、全部
 SHARES = (0.0, 0.5, 1.0)
-# last_team に書く、12球団の外（海外、独立リーグなど）
-OUTSIDE = "outside"
 # 投手が1回に取るアウトの数。投げた量を、打席の数と比べられる形にする
 OUTS = 3
 # 乱数の種。同じ材料なら、いつ動かしても同じ答えにする
@@ -152,7 +158,9 @@ def read_inputs(text: str) -> Inputs:
     if len(ids) != len(set(ids)):
         message = "同じ選手が2回載っている"
         raise InputError(message)
-    used = {team for each in inputs.players for team in (each.next_team, each.last_team) if team}
+    # 書き間違いで、出た選手に化けないように、空の文字と OUTSIDE は翌年の球団に認めない
+    used = {each.next_team for each in inputs.players} - {None}
+    used |= {each.last_team for each in inputs.players} - {None, OUTSIDE}
     empty = [
         team for team, each in inputs.teams.items() if any(sum(record) == 0 for record in each.farm)
     ]
@@ -168,23 +176,26 @@ def read_inputs(text: str) -> Inputs:
     if unplaced:
         message = f"来日1年目の野手の守れる位置がないか、書き方が違う: {unplaced}"
         raise InputError(message)
-    unknown = (used - {OUTSIDE} | set(inputs.key_players)) - set(LEAGUE_OF)
+    unknown = (used | set(inputs.key_players)) - set(LEAGUE_OF)
     if unknown:
-        message = f"知らない球団がある: {sorted(unknown)}"
+        message = f"知らない球団がある: {sorted(map(str, unknown))}"
         raise InputError(message)
     return inputs
 
 
 def _season(rows: Sequence[PlayerYear]) -> SeasonWar | None:
-    if not rows:
-        return None
-    return SeasonWar(
-        offense=sum(row.offense for row in rows),
-        defense=sum(row.defense for row in rows),
-        pitching=sum(row.pitching for row in rows),
-        appearances=sum(row.appearances for row in rows),
-        innings=sum(row.innings for row in rows),
-        positions=frozenset().union(*(row.positions for row in rows)),
+    return combined_season(
+        [
+            SeasonWar(
+                offense=row.offense,
+                defense=row.defense,
+                pitching=row.pitching,
+                appearances=row.appearances,
+                innings=row.innings,
+                positions=row.positions,
+            )
+            for row in rows
+        ]
     )
 
 
@@ -193,29 +204,6 @@ def _by_player(rows: Iterable[PlayerYear]) -> dict[str, list[PlayerYear]]:
     for row in rows:
         found.setdefault(row.player_id, []).append(row)
     return found
-
-
-def _last_team(
-    player_id: str, entry: PlayerInput | None, teams: set[str], earlier: set[str]
-) -> str | None:
-    """前の年の最後の球団。BASEMENT から決まらなければ、手で書いてもらうために止める。"""
-    given = entry.last_team if entry else None
-    if given:
-        if teams and given not in teams:
-            message = f"{player_id} の前の年の球団が、BASEMENT の記録と違う"
-            raise InputError(message)
-        return None if given == OUTSIDE else given
-    if len(teams) == 1:
-        return next(iter(teams))
-    # 途中で移った選手は、どちらが最後か分からない。一軍の記録がない年は、どこにいたか分からない。
-    # どちらも、翌年と同じ球団の記録があれば、そこにいたと見る
-    known = teams or earlier
-    if not known:
-        return None
-    if entry is None or entry.next_team not in known:
-        message = f"{player_id} の前の年の最後の球団が要る"
-        raise InputError(message)
-    return entry.next_team
 
 
 def build_players(
@@ -230,6 +218,16 @@ def build_players(
         rows = last_years.get(player_id, [])
         teams = {row.team for row in rows}
         earlier = {row.team for row in before_years.get(player_id, [])}
+        try:
+            last_team = last_team_of(
+                entry.last_team if entry else None,
+                entry.next_team if entry else None,
+                last=teams,
+                before=earlier,
+            )
+        except ValueError as error:
+            message = f"{player_id}: {error}"
+            raise InputError(message) from error
         players.append(
             Player(
                 player_id=player_id,
@@ -238,7 +236,7 @@ def build_players(
                 if entry
                 else OUTS * sum(row.innings for row in rows) > sum(row.appearances for row in rows),
                 born=entry.born if entry else None,
-                last_team=_last_team(player_id, entry, teams, earlier),
+                last_team=last_team,
                 next_team=entry.next_team if entry else None,
                 last=_season(rows),
                 before=_season(before_years.get(player_id, [])),
@@ -252,14 +250,13 @@ def build_players(
 
 def materials(inputs: Inputs, players: Sequence[Player], league: League) -> dict[str, TeamMaterial]:
     """1リーグぶんの材料。"""
-    with_dh = league is League.CENTRAL and inputs.year >= DH_FROM
     return {
         team: TeamMaterial(
             runs_for=each.runs_for,
             runs_against=each.runs_against,
             moves=moves_war(players, team),
             age=age_war(players, team, inputs.year),
-            dh=dh_gain(players, team) if with_dh else None,
+            dh=dh_gain(players, team) if dh_counts(league, inputs.year) else None,
             farm=(_rate(each.farm[0]), _rate(each.farm[1])),
         )
         for team, each in inputs.teams.items()
@@ -317,7 +314,7 @@ def _row(
         if player is None or player.next_team != each.team:
             message = f"{each.team} のキーマンが、その球団にいない"
             raise InputError(message)
-        added = key.good_war - projected_war(player) * player.available
+        added = key_player_gain(player, key.good_war)
         effect = asdict(key_player_effect(league, each.team, added, dice()))
     return {
         "team": each.team,

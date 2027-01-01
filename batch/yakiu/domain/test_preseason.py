@@ -30,13 +30,17 @@ def test_得点と失点が同じなら勝率は5割() -> None:
     assert runs_rate(480, 480) == 0.5
 
 
+def test_勝率の見込みは得点と失点の比の183乗で出す() -> None:
+    assert runs_rate(600, 500) == pytest.approx(600**1.83 / (600**1.83 + 500**1.83))
+
+
 def test_得点と失点を入れ替えると勝率の5割との差が逆になる() -> None:
     assert runs_rate(600, 450) + runs_rate(450, 600) == pytest.approx(1)
 
 
 def test_前の年の差は58パーセントだけ翌年に残す() -> None:
     base = league_factors(league(t=replace(EVEN, runs_for=600)))["t"].base
-    assert base == pytest.approx((runs_rate(600, 500) - 0.5) * 0.58 * 140)
+    assert base == pytest.approx((600**1.83 / (600**1.83 + 500**1.83) - 0.5) * 0.58 * 140)
 
 
 def test_出入りと年齢はリーグの平均との差の半分を足す() -> None:
