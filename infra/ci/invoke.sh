@@ -18,7 +18,7 @@ export AWS_MAX_ATTEMPTS=1
 if ! failed="$(aws lambda invoke --function-name "${name}" --cli-binary-format raw-in-base64-out --payload "$3" \
   --cli-read-timeout 0 --query FunctionError --output text "${answer}" 2>"${answer}.err")"; then
   # 例: TooManyRequestsException（もう1つが動いている）、ResourceNotFoundException（まだない）
-  kind="$(grep -oE '\([A-Za-z]+\)' "${answer}.err" | head -1 || true)"
+  kind="$(error_kind "${answer}.err")"
   echo "${name} を呼べなかった ${kind}"
   exit 1
 fi

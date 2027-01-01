@@ -11,6 +11,9 @@ clean() { sed -uE -f "${repository}/infra/ci/clean.sed"; }
 # Terraform の記録から、断られた理由を取り出す。番号の途中で切らないよう、消してから取り出す
 reasons() { clean | awk -f "${repository}/infra/ci/errors.awk"; }
 
+# AWS の返事から、公開の記録に出してよい失敗の種類だけを取り出す。例: (AccessDeniedException)。使い方: error_kind <ファイル>
+error_kind() { grep -oE '\([A-Za-z]+\)' "$1" | head -1 || true; }
+
 # 使い方: program_name <stg|prod> <batch|build>
 program_name() { echo "yakiu-$1-$2"; }
 

@@ -8,6 +8,9 @@ set -euo pipefail
 place="$1"
 here="$(dirname "$0")"
 
+# shellcheck source=infra/ci/common.sh
+source "${here}/common.sh"
+
 # 量が0のままなら、読む所の名前が違っていて、いつまでも止まらないおそれがある
 said="$("${here}/invoke.sh" "${place}" batch '{"job":"usage"}')" || { echo "${said}"; exit 1; }
 echo "${said}"
@@ -24,16 +27,38 @@ fi
 echo "${said}"
 grep -q OverBudgetError <<<"${said}" || { echo "::error::ほかの理由で止まった"; exit 1; }
 
-# 同じプログラムを2つ同時に呼ぶ
-first="$(mktemp)"
-"${here}/invoke.sh" "${place}" build '{}' >"${first}" 2>&1 &
-sleep 2
-if said="$("${here}/invoke.sh" "${place}" build '{}')"; then
-  echo "::error::同時に2つ動いた"
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+
+# 動く数だけを見ると、上限が2以上でも通る。設定が1なのを先に見る
+for name in batch build; do
+  # 失敗の中身は公開の記録に出さず、種類だけを出す
+  if ! limit="$(aws lambda get-function --function-name "$(program_name "${place}" "${name}")" \
+    --query Concurrency.ReservedConcurrentExecutions --output text 2>"${work}/err")"; then
+    echo "::error::${name} の設定を読めなかった $(error_kind "${work}/err")"
+    exit 1
+  fi
+  if [ "${limit}" != 1 ]; then
+    echo "::error::${name} に、同時に動く数を1つにする設定が付いていない（${limit}）"
+    exit 1
+  fi
+done
+
+# 同じプログラムをいっぺんに呼ぶ。1回が数秒で終わるので、間を空けると重ならない
+calls=5
+for i in $(seq "${calls}"); do
+  "${here}/invoke.sh" "${place}" build '{}' >"${work}/call-${i}" 2>&1 &
+done
+wait
+cat "${work}"/call-*
+refused="$(cat "${work}"/call-* | grep -c TooManyRequestsException || true)"
+worked="$(cat "${work}"/call-* | grep -c "^$(program_name "${place}" build): " || true)"
+if [ "${worked}" = 0 ] || [ $((refused + worked)) != "${calls}" ]; then
+  echo "::error::ほかの理由で止まった"
   exit 1
 fi
-echo "${said}"
-grep -q TooManyRequestsException <<<"${said}" || { echo "::error::ほかの理由で止まった"; exit 1; }
-wait $! || { cat "${first}"; exit 1; }
-cat "${first}"
-echo "使った量と、同時に動く数の、どちらの仕掛けでも止まった"
+if [ "${refused}" = 0 ]; then
+  echo "::error::いっぺんに呼んでも、断られなかった"
+  exit 1
+fi
+echo "使った量と、同時に動く数の、どちらの仕掛けでも止まった（${calls}回のうち${worked}回が動いた）"

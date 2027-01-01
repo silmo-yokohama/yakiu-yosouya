@@ -24,6 +24,22 @@ function command(name: string, script: string) {
   writeFileSync(file, `#!/usr/bin/env bash\n${script}`);
   chmodSync(file, 0o755);
 }
+/** infra/ci のスクリプトを、まねたコマンドで動かす */
+function run(script: string, args: string[], env: Record<string, string> = {}) {
+  const { status, stdout, stderr } = spawnSync(
+    "bash",
+    [`infra/ci/${script}`, ...args],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ...env,
+        PATH: `${folder}:${process.env.PATH}`,
+      },
+    },
+  );
+  return { status, stdout, stderr };
+}
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "ci-"));
 });
@@ -58,19 +74,10 @@ case "$1 $2" in
   apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then printf '%s\\n' 'Error: x' 'api error A: arn:aws:iam::${NUMBER}:role/x ${NUMBER}'; exit 1; fi; echo "a.b: Creation complete" ;;
 esac`,
   );
-  const { status, stdout } = spawnSync(
-    "bash",
-    ["infra/ci/apply.sh", "stg", mode],
-    {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        TF_STATE_BUCKET: "example",
-        AWS_REGION: "example",
-        PATH: `${folder}:${process.env.PATH}`,
-      },
-    },
-  );
+  const { status, stdout } = run("apply.sh", ["stg", mode], {
+    TF_STATE_BUCKET: "example",
+    AWS_REGION: "example",
+  });
   const did = readFileSync(join(folder, "log"), "utf8")
     .split("\n")
     .filter((line) => /^(plan|apply)/.test(line))
@@ -254,19 +261,10 @@ case "$*" in
   *) echo bucket ;;
 esac`,
     );
-    const { status, stdout } = spawnSync(
-      "bash",
-      ["infra/ci/deploy.sh", "prod", folder],
-      {
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          GITHUB_RUN_ID: "1",
-          GITHUB_RUN_ATTEMPT: "1",
-          PATH: `${folder}:${process.env.PATH}`,
-        },
-      },
-    );
+    const { status, stdout } = run("deploy.sh", ["prod", folder], {
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+    });
     return {
       status,
       stdout,
@@ -294,6 +292,87 @@ esac`,
       status: 1,
       replaced: false,
     });
+  });
+});
+
+// 仕様: PRC-budget
+// 設計: ARC-guards
+describe("check-stops.sh", () => {
+  /** build は、組み立てを呼んだときのまね。once は、同じ言葉で最初に着いた1回だけ成り立つ */
+  function check(
+    build: string,
+    { used = 1, batch = "echo 1", build: limit = "echo 1" } = {},
+  ) {
+    command(
+      "aws",
+      `once() { mkdir "${folder}/$1" 2>/dev/null; }
+answer="\${@: -1}"
+case "$*" in
+  *"get-function --function-name yakiu-stg-batch "*) ${batch} ;;
+  *"get-function --function-name yakiu-stg-build "*) ${limit} ;;
+  *'"share":0'*) echo '{"errorType":"OverBudgetError"}' >"$answer"; echo Unhandled ;;
+  *usage*) echo '{"stg":{"DPU":${used},"MB":0.1}}' >"$answer"; echo None ;;
+  *) ${build} ;;
+esac`,
+    );
+    return run("check-stops.sh", ["stg"]);
+  }
+  const works = `echo '{}' >"$answer"; echo None`;
+  const refuses = "echo '(TooManyRequestsException)' >&2; exit 254";
+
+  it("動いている間だけ断る作りなら、重ねて呼ぶので通る", () => {
+    const busy = `if once busy; then sleep 1; rmdir "${folder}/busy"; ${works}; else ${refuses}; fi`;
+    expect(check(busy).status).toBe(0);
+  });
+
+  const denied =
+    "echo 'An error occurred (AccessDeniedException): arn:aws:x' >&2; exit 254";
+
+  it.each([
+    ["batch", "echo 2", "設定が付いていない"],
+    ["build", "echo 2", "設定が付いていない"],
+    ["batch", "echo None", "設定が付いていない"],
+    ["build", "echo None", "設定が付いていない"],
+    ["build", denied, "読めなかった (AccessDeniedException)"],
+  ])("%sの上限が「%s」なら、呼ばずに失敗にする", (name, limit, reason) => {
+    const { status, stdout, stderr } = check(
+      `touch "${folder}/called"; ${works}`,
+      { [name]: limit },
+    );
+    expect(status).toBe(1);
+    expect(stdout).toContain(`${name} `);
+    expect(stdout).toContain(reason);
+    expect(stdout + stderr).not.toContain("arn:");
+    expect(existsSync(join(folder, "called"))).toBe(false);
+  });
+
+  it("1つだけ動いて、ほかが断られれば通る", () => {
+    expect(check(`if once a; then ${works}; else ${refuses}; fi`).status).toBe(
+      0,
+    );
+  });
+
+  it.each([
+    ["全部動いた", works, "断られなかった"],
+    ["1つも動かない", refuses, "ほかの理由"],
+    [
+      "ほかの理由で失敗した",
+      `if once a; then ${works}; else echo '(AccessDeniedException)' >&2; exit 254; fi`,
+      "ほかの理由",
+    ],
+    [
+      "断られたものに、ほかの失敗が混ざった",
+      `if once a; then ${works}; elif once b; then echo '(AccessDeniedException)' >&2; exit 254; else ${refuses}; fi`,
+      "ほかの理由",
+    ],
+  ])("%sなら、失敗にする", (_, build, reason) => {
+    const { status, stdout } = check(build);
+    expect(status).toBe(1);
+    expect(stdout).toContain(reason);
+  });
+
+  it("使った量が読めなければ、失敗にする", () => {
+    expect(check(works, { used: 0 }).status).toBe(1);
   });
 });
 
