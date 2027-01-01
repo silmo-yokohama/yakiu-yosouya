@@ -107,11 +107,15 @@ resource "aws_lambda_function" "batch" {
   reserved_concurrent_executions = local.concurrency
 
   environment {
-    variables = {
-      PLACE       = var.place
-      ALERT_TOPIC = local.alert_topic
-      CLUSTER_IDS = local.cluster_ids[var.place]
-    }
+    variables = merge(
+      {
+        PLACE       = var.place
+        ALERT_TOPIC = local.alert_topic
+        CLUSTER_IDS = local.cluster_ids[var.place]
+      },
+      # 取得したページの写しを書くのは本番だけ
+      var.place == "prod" ? { COPIES_BUCKET = aws_s3_bucket.main["copies"].id } : {},
+    )
   }
 
   lifecycle {

@@ -1,4 +1,4 @@
-# 仕様: PRC-budget
+# 仕様: PRC-backfill, PRC-budget, PRC-stop
 # 設計: ARC-services, ARC-guards
 # プログラムを手で1回動かす。main から動かすと本番、release/ で始まるブランチから動かすと検証環境
 name: Jobs
@@ -9,9 +9,11 @@ on:
       job:
         description: >-
           usage は使った量を見る。stops は止める仕掛けをわざと超えさせる。build はページを組み立てる。
-          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）
+          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）。
+          backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
+          npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る
         type: choice
-        options: [usage, stops, build, probe]
+        options: [usage, stops, build, probe, backfill, npb-on, npb-off]
         required: true
 
 permissions: {}
@@ -43,6 +45,8 @@ jobs:
         run: |
           case "${JOB}" in
             stops) infra/ci/check-stops.sh "${PLACE}" ;;
+            npb-on) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":true}' ;;
+            npb-off) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":false}' ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
             *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;
           esac

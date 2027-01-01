@@ -15,10 +15,9 @@ from yakiu.jobs.work import Answer, Desk, Event, run
 from yakiu.sources.fetch import NpbPages
 from yakiu.store.clusters import read_clusters
 from yakiu.store.connect import connect
+from yakiu.store.copies import Copies
 from yakiu.store.usage import read_usage
 
-# 読めるかを見る仕事で取るのは1枚だけ
-PROBE_PAGES = 1
 NOTHING = Usage(0, 0)
 
 
@@ -27,6 +26,8 @@ def handler(event: Event, _context: object) -> Answer:
     topic = os.environ["ALERT_TOPIC"]
     here = Place(os.environ["PLACE"])
     now = datetime.now(UTC)
+    # 写しの置き場は本番にだけある（infra/storage.tf）
+    bucket = os.environ.get("COPIES_BUCKET")
     clusters = read_clusters(boto3.client("ssm"), os.environ["CLUSTER_IDS"])
     # 自分の側が見つからないのに0と数えると、止める線が消える
     mine = clusters[here]
@@ -51,7 +52,8 @@ def handler(event: Event, _context: object) -> Answer:
                 used=used,
                 connect=lambda: connect(boto3.client("dsql"), mine, region),
             ),
-            fetch=NpbPages(PROBE_PAGES, time.sleep),
+            open_pages=lambda limit: NpbPages(limit, time.sleep),
+            copies=Copies(boto3.client("s3"), bucket) if bucket else None,
             alert=alert,
             today=now.astimezone(ZoneInfo("Asia/Tokyo")).date(),
         ),

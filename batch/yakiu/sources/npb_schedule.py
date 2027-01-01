@@ -3,8 +3,9 @@
 """NPB公式の「試合日程・結果」のページ（月ごと）を読む。"""
 
 import re
-from collections.abc import Mapping
-from datetime import date
+from calendar import monthrange
+from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
 
 from yakiu.domain.game import GameKey, ScheduledGame, Status
 from yakiu.domain.teams import TEAMS
@@ -57,10 +58,8 @@ def _row(row: Node, day: date, teams: Mapping[str, str]) -> ScheduledGame | None
     )
 
 
-def read_schedule(
-    html: str, day: date, *, teams: Mapping[str, str] = TEAMS
-) -> tuple[ScheduledGame, ...]:
-    """その日の試合を読む。試合のない日は空を返す。"""
+def _rows(html: str, day: date) -> list[Node]:
+    """その月の、日程の表の行。"""
     page = parse(html)
     box = page.one("div", id_="schedule_detail")
     if [cell.tight() for cell in box.one("thead").one("tr").cells()] != COLUMNS:
@@ -69,18 +68,26 @@ def read_schedule(
     if not any(node.tight() == f"{day.year}年" for node in page.find_all("h4")):
         message = f"{day.year}年の日程ではない"
         raise PageError(message)
-    days = {row.attrs.get("id", "") for row in box.one("tbody").find_all("tr")}
-    today = f"date{day:%m%d}"
+    rows = box.one("tbody").find_all("tr")
+    days = {row.attrs.get("id", "") for row in rows}
     if not days or not all(re.fullmatch(r"date\d{4}", name) for name in days):
         message = "日程の行の形が違う"
         raise PageError(message)
+    return rows
+
+
+def _games_on(
+    month: Sequence[Node], day: date, teams: Mapping[str, str]
+) -> tuple[ScheduledGame, ...]:
+    days = {row.attrs["id"] for row in month}
+    today = f"date{day:%m%d}"
     if today not in days:
         # 開幕の前と閉幕のあとの日は、行そのものがない。間の日が抜けるのは、形が違う
         if min(days) < today < max(days):
             message = f"日程に {day.isoformat()} の行がない"
             raise PageError(message)
         return ()
-    rows = [row for row in box.one("tbody").find_all("tr") if row.attrs["id"] == today]
+    rows = [row for row in month if row.attrs["id"] == today]
     # 試合のない日も、日付だけの行がある
     if len(rows) == 1 and not _keys(rows[0]):
         if rows[0].find_all("div"):
@@ -89,3 +96,19 @@ def read_schedule(
         return ()
     games = [_row(row, day, teams) for row in rows]
     return tuple(game for game in games if game)
+
+
+def read_schedule(
+    html: str, day: date, *, teams: Mapping[str, str] = TEAMS
+) -> tuple[ScheduledGame, ...]:
+    """その日の試合を読む。試合のない日は空を返す。"""
+    return _games_on(_rows(html, day), day, teams)
+
+
+def read_month(
+    html: str, first: date, *, teams: Mapping[str, str] = TEAMS
+) -> tuple[ScheduledGame, ...]:
+    """その月の試合を、日付の順に全部読む。first は月の初めの日。"""
+    rows = _rows(html, first)
+    days = (first + timedelta(days=n) for n in range(monthrange(first.year, first.month)[1]))
+    return tuple(game for day in days for game in _games_on(rows, day, teams))

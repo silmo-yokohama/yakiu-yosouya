@@ -49,3 +49,8 @@ def test_つながらなければ失敗する() -> None:
 
     with pytest.raises(FetchError):
         NpbPages(limit=5, sleep=lambda _: None, opener=broken)("/a")
+
+
+def test_文字を読めないページは取れなかったと見なす() -> None:
+    with pytest.raises(FetchError):
+        NpbPages(1, lambda _: None, lambda _host, _path: (200, b"\xff"))("/a")
