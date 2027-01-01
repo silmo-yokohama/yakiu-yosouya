@@ -1,5 +1,5 @@
 # 仕様: docs/development/workflow.md#版とリリースノート
-# PR の題の形と、更新履歴に足した番号を確かめる。中身は共通の部品にある
+# PR の題の形、更新履歴に足した番号、計画のタスクの入れ先を確かめる。中身は共通の部品にある
 name: Version
 
 on:
@@ -19,4 +19,4 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: silmo-yokohama/dev-guideline/release/check@49f82d17f608876e754854f8baa5a2f180a65686 # v1.0.20
+      - uses: silmo-yokohama/dev-guideline/release/check@7030328bd45e0a4b9ce3cee0134957f748ab3cd7 # v1.0.21
