@@ -117,3 +117,10 @@ def test_目安は試合の数に割合を掛ける() -> None:
     assert guide[Swing.MANY_RUNS] == pytest.approx(0.51)
     assert guide[Swing.BIG_MARGIN] == pytest.approx(1.98)
     assert set(swing_guide(0).values()) == {0}
+
+
+def test_引き分けも差が10ポイント未満の試合だけ() -> None:
+    draw = Pick(Score(2, 2), "投手戦")
+    assert pick_problems(draw, Chance(53, 44, 3), EDGES) == ()
+    (problem,) = pick_problems(draw, Chance(53, 43, 4), EDGES)
+    assert "引き分け" in problem

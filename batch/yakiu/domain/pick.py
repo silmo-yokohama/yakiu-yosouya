@@ -77,12 +77,12 @@ def swing_guide(games: int) -> Mapping[Swing, float]:
 
 
 def may_reverse(chance: Chance) -> bool:
-    """計算と逆の勝敗にしてよい試合か。画面に出す%で比べる。"""
+    """計算と逆の勝敗か、引き分けにしてよい試合か。画面に出す%で比べる。"""
     return chance.gap < REVERSE_BELOW
 
 
 def is_reversed(score: Score, chance: Chance) -> bool:
-    """計算で負けると出たほうの勝ちにしたか。引き分けの予想は、逆とは数えない。"""
+    """計算で負けると出たほうの勝ちにしたか。引き分けの予想は、材料2つが要る「逆」には数えない。"""
     return None not in (score.winner, chance.favorite) and score.winner is not chance.favorite
 
 
@@ -93,13 +93,15 @@ def pick_problems(pick: Pick, chance: Chance, edges: Mapping[Material, Side]) ->
 
 def _problems(pick: Pick, chance: Chance, edges: Mapping[Material, Side]) -> Iterator[str]:
     swings = swings_of(pick.score)
+    if pick.score.winner is None and not may_reverse(chance):
+        yield f"勝つ確率の差が{chance.gap}ポイントあるので、引き分けにできない"
     if is_reversed(pick.score, chance):
         if not may_reverse(chance):
             yield f"勝つ確率の差が{chance.gap}ポイントあるので、計算と逆にできない"
         # 使った材料はページに書くので、予想と合わない材料が混ざっていても止める
         good = {x for x in pick.used & REVERSIBLE if edges.get(x) is pick.score.winner}
         if len(good) < REVERSE_MATERIALS or good != pick.used:
-            yield "計算と逆にするには、勝つと予想したチームに有利な材料が2つ以上要る"
+            yield f"逆にするには、勝つと予想したチームに有利な材料が{REVERSE_MATERIALS}つ以上要る"
     # 勝つ確率が同じ試合は、計算が勝敗を決めていないので、どれを選んでも計算と違わない
     differs = chance.favorite is not None and pick.score.winner is not chance.favorite
     if differs and not pick.reason.strip():

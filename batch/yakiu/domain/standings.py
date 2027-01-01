@@ -9,10 +9,10 @@ from enum import StrEnum
 from fractions import Fraction
 from itertools import groupby
 
-from yakiu.domain.game import Competition, GameRecord
+from yakiu.domain.game import Competition, GameRecord, Side
 from yakiu.domain.scoring import score_of
 from yakiu.domain.season import COUNTED
-from yakiu.domain.teams import League
+from yakiu.domain.teams import LEAGUE_OF, League
 
 # 1球団の公式戦の数。2027年の日程の補足説明（NPB公式）による
 SEASON_GAMES = 143
@@ -84,15 +84,14 @@ def results_of(games: Iterable[GameRecord]) -> Mapping[str, tuple[Played, ...]]:
         if score is None or game.competition not in COUNTED:
             continue
         day = game.ended_on or game.key.game_date
-        if score.winner is None:
-            outcomes = (Outcome.DRAW, Outcome.DRAW)
-        elif score.home > score.visitor:
-            outcomes = (Outcome.WIN, Outcome.LOSS)
-        else:
-            outcomes = (Outcome.LOSS, Outcome.WIN)
-        pairs = ((game.key.home, game.key.visitor), (game.key.visitor, game.key.home))
-        for (team, opponent), outcome in zip(pairs, outcomes, strict=True):
-            found[team].append(Played(day, opponent, game.competition, outcome))
+        for side in Side:
+            if score.winner is None:
+                outcome = Outcome.DRAW
+            else:
+                outcome = Outcome.WIN if score.winner is side else Outcome.LOSS
+            found[game.key.team_of(side)].append(
+                Played(day, game.key.team_of(side.other), game.competition, outcome)
+            )
     return {team: tuple(played) for team, played in found.items()}
 
 
@@ -113,7 +112,8 @@ def _by_league(team: str, _: Sequence[str], results: Results) -> Fraction:
     return _rate_of([x for x in results.get(team, ()) if x.competition is Competition.REGULAR])
 
 
-# 勝率が同じときに比べる順。全部同じなら、前の年の順位で決める
+# 勝率が同じときに比べる順。全部同じなら、前の年の順位で決める。NPB公式の開催概要による
+# （セは2025年、パは2022年の、クライマックスシリーズのページ）。変わっていないかを毎年見る
 TIE_RULES: Mapping[League, tuple[Rule, ...]] = {
     League.CENTRAL: (_by_wins, _by_each_other, _by_league),
     League.PACIFIC: (_by_each_other, _by_league),
@@ -135,6 +135,10 @@ def _ordered(tied: Sequence[str], rules: Sequence[Rule], results: Results) -> li
 
 def standings(results: Results, last_order: Sequence[str], league: League) -> tuple[Row, ...]:
     """1つのリーグの順位表。last_order は、そのリーグの球団を前の年の順位の順に並べたもの。"""
+    # 球団が欠けた順位表を、気づかずに出さないため
+    if sorted(last_order) != sorted(team for team, where in LEAGUE_OF.items() if where is league):
+        message = "前の年の順位に、リーグの球団がちょうど1回ずつ入っていない"
+        raise ValueError(message)
 
     def by_rate(team: str, _: Sequence[str], played: Results) -> Fraction:
         return _rate_of(played.get(team, ()))

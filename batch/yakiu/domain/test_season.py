@@ -1,9 +1,11 @@
 # 仕様: PRC-estimate, PRC-dh
+from dataclasses import replace
+
 import pytest
 
 from tests.records import record
-from yakiu.domain.game import Competition
-from yakiu.domain.season import FILL_GAMES, Pitching, Totals, season_of
+from yakiu.domain.game import Competition, Status
+from yakiu.domain.season import FILL_GAMES, Pitching, Season, Totals, season_of
 
 
 def test_得点と失点と投手の成績を試合ごとに足す() -> None:
@@ -47,3 +49,8 @@ def test_昨季の記録がなければ今季だけを使う() -> None:
 def test_球場を比べられないときは平均とみなす() -> None:
     assert Totals().park == 1
     assert Totals(1, 4, 2, home_games=1, home_runs=6).park == 1
+
+
+def test_途中まで得点の入った続きありの試合は数えない() -> None:
+    game = replace(record(0, "t", "g", (4, 2)), status=Status.SUSPENDED)
+    assert season_of([game]) == Season({}, {})

@@ -101,15 +101,29 @@ class Estimate:
         return self.base + sum(part.visitor for part in self.parts)
 
 
-def fill(average: float, *seasons: Sample) -> float:
+@dataclass(frozen=True, slots=True)
+class Filled:
+    """100回に足りないぶんを埋めた数字。"""
+
+    value: float
+    # 昨季の数字を混ぜたか。「昨季を含む」と出すかを決める
+    uses_last: bool
+
+
+def fill(average: float, this: Sample | None, last: Sample | None) -> Filled:
     """今季、昨季の順に合わせて100回まで使い、残りはリーグ平均で埋める。"""
-    left = float(FULL_INNINGS)
     total = 0.0
-    for season in seasons:
-        used = min(season.innings, left)
-        total += season.value * used
+    left = float(FULL_INNINGS)
+    used_last = 0.0
+    if this:
+        used = min(this.innings, left)
+        total += this.value * used
         left -= used
-    return (total + average * left) / FULL_INNINGS
+    if last:
+        used_last = min(last.innings, left)
+        total += last.value * used_last
+        left -= used_last
+    return Filled((total + average * left) / FULL_INNINGS, used_last > 0)
 
 
 def limited(home: float, visitor: float, limit: float) -> tuple[float, float]:

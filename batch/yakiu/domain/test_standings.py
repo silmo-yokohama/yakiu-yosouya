@@ -2,6 +2,8 @@
 from datetime import timedelta
 from fractions import Fraction
 
+import pytest
+
 from tests.records import OPENING, record
 from yakiu.domain.game import Competition, GameRecord, Status
 from yakiu.domain.standings import (
@@ -157,3 +159,9 @@ def test_残り試合を打ち切ったら表の順で決まる() -> None:
     rows = [row("t", 5, 3), row("g", 5, 3)]
     assert decided_ranks(rows, 10) == {}
     assert decided_ranks(rows, 10, over=True) == {"t": 1, "g": 2}
+
+
+@pytest.mark.parametrize("last", [(), LAST[:5], (*LAST[:5], "h"), (*LAST, "t")])
+def test_前の年の順位にリーグの球団がそろっていなければ止める(last: tuple[str, ...]) -> None:
+    with pytest.raises(ValueError, match="前の年の順位"):
+        table(last=last)

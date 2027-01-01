@@ -5,7 +5,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 
-from yakiu.domain.game import GameRecord, Side
+from yakiu.domain.game import GameRecord, Side, leader
 
 
 class Mark(StrEnum):
@@ -26,9 +26,7 @@ class Score:
     @property
     def winner(self) -> Side | None:
         """勝ったほう。引き分けは空。"""
-        if self.home == self.visitor:
-            return None
-        return Side.HOME if self.home > self.visitor else Side.VISITOR
+        return leader(self.home, self.visitor)
 
     @property
     def margin(self) -> int:

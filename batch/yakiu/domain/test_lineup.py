@@ -44,8 +44,8 @@ def test_その投手のときだけ先発する選手を足す() -> None:
     past = [game(0, nine((5, "左キラー")), other="今日の相手")]
     past += [game(x, nine()) for x in range(1, 6)]
     found = names(past)
-    assert "左キラー" in found
-    assert len(found) == 9
+    # 外れるのは、同じ守備位置の選手
+    assert found == nine((5, "左キラー"))
     # 相手の先発がその投手でなければ足さない
     plain = predict_lineup(Matchup("t", "先発甲", "別の相手"), past)
     assert [x.player_id for x in plain] == nine()

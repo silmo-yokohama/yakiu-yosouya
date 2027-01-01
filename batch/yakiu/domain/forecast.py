@@ -7,7 +7,6 @@ from statistics import fmean
 
 from yakiu.domain.estimate import (
     AVERAGE_INDEX,
-    FULL_INNINGS,
     SPEC_WEIGHTS,
     Estimate,
     Sample,
@@ -47,6 +46,8 @@ class Book:
     last: Season
     # 昨季の成績を混ぜたチーム。「昨季を含む」と出す
     mixed: frozenset[str]
+    # 投手ごとの、その日の朝までの今季の FIP- と投球回。last_fip を使うときだけ見る
+    fip: Mapping[str, Sample]
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,8 +55,9 @@ class Settings:
     """シーズンの間は変えない計算の決め方。"""
 
     weights: Weights = SPEC_WEIGHTS
-    # 投手ごとの FIP- と投球回を、今季、昨季の順に並べたもの。空なら、失点率で代える
-    qualities: Mapping[str, tuple[Sample, ...]] | None = None
+    # 投手ごとの、昨季の FIP- と投球回。空なら、先発の力は失点率で代える。
+    # 今季の FIP- は日ごとに変わるので、ここではなく Book に入れる
+    last_fip: Mapping[str, Sample] | None = None
     extra_innings: int = EXTRA_INNINGS
 
 
@@ -69,12 +71,19 @@ class Forecast:
 
 
 SPEC_SETTINGS = Settings()
+NO_FIP: Mapping[str, Sample] = {}
 
 
 def book_of(
-    this: Iterable[GameRecord], leagues: Mapping[str, League], last: Season = NO_SEASON
+    this: Iterable[GameRecord],
+    leagues: Mapping[str, League],
+    last: Season = NO_SEASON,
+    fip: Mapping[str, Sample] = NO_FIP,
 ) -> Book:
-    """this は今季の前の日までの試合、last は昨季の成績（指名打者の直しを済ませたもの）。"""
+    """this は今季の前の日までの試合、last は昨季の成績（指名打者の直しを済ませたもの）。
+
+    fip も、前の日までの試合から出したものだけを渡す。
+    """
     season = season_of(this)
     teams = {
         team: season.teams.get(team, Totals()).filled(last.teams.get(team, Totals()))
@@ -93,6 +102,7 @@ def book_of(
         season,
         last,
         frozenset(mixed),
+        fip,
     )
 
 
@@ -122,12 +132,12 @@ def forecast(
     settings: Settings = SPEC_SETTINGS,
     absences: Mapping[Side, float] | None = None,
 ) -> Forecast | None:
-    """1試合を計算する。先発が分からない試合と、平均を作れない試合は空。
+    """1試合を計算する。先発が分からない試合、平均を作れない試合、見込みが0点以下の試合は空。
 
     absences は、代わりに出る選手から休む選手を引いた、1試合あたりの WAR の合計。
     """
     key = plan.key
-    teams = {Side.HOME: key.home, Side.VISITOR: key.visitor}
+    teams = {side: key.team_of(side) for side in Side}
     starters = {starter.side: starter.player_id for starter in plan.starters}
     sheets = {}
     with_last = set()
@@ -138,13 +148,15 @@ def forecast(
         totals = book.teams[team]
         if player is None or mean is None or not totals.games:
             return None
-        if team in book.mixed or _needs_last(player, book, settings):
+        strength = fill(AVERAGE_INDEX, *_strengths(player, team, book, settings))
+        innings = fill(mean.starter_innings, *_innings_per_start(player, book))
+        if team in book.mixed or strength.uses_last or innings.uses_last:
             with_last.add(side)
         sheets[side] = TeamSheet(
             attack=totals.scored / totals.games - mean.scored,
             defence=totals.allowed / totals.games - mean.allowed,
-            starter_index=fill(AVERAGE_INDEX, *_qualities(player, team, book, settings)),
-            starter_innings=_starter_innings(player, book, mean),
+            starter_index=strength.value,
+            starter_innings=innings.value,
             absence=(absences or {}).get(side, 0.0),
         )
     # 交流戦と日本シリーズは、両方のリーグの平均の間を取る
@@ -156,6 +168,9 @@ def forecast(
         book.teams[key.home].park,
         settings.weights,
     )
+    # 点の入らない試合は計算できない。無理に直さず、予想を出さない（PRC-trouble）
+    if min(found.home, found.visitor) <= 0:
+        return None
     return Forecast(
         found,
         score_odds(found.home, found.visitor, settings.extra_innings),
@@ -163,37 +178,35 @@ def forecast(
     )
 
 
-def _qualities(player: str, team: str, book: Book, settings: Settings) -> tuple[Sample, ...]:
-    """先発の力を、今季、昨季の順に。FIP- がなければ、失点率を同じ読み方に直して使う。"""
-    if settings.qualities is not None:
-        return settings.qualities.get(player, ())
+def _strengths(
+    player: str, team: str, book: Book, settings: Settings
+) -> tuple[Sample | None, Sample | None]:
+    """先発の力を、今季、昨季の順に。FIP- を使わないときは、失点率を同じ読み方に直す。"""
+    if settings.last_fip is not None:
+        return book.fip.get(player), settings.last_fip.get(player)
     league = book.leagues[team]
-    found = []
-    for season, means in ((book.this, book.means), (book.last, book.last_means)):
-        pitching = season.pitchers.get(player, Pitching())
-        mean = means.get(league)
-        if pitching.outs and mean and mean.runs_per_out:
-            index = pitching.runs / pitching.outs / mean.runs_per_out * AVERAGE_INDEX
-            found.append(Sample(index, pitching.innings))
-    return tuple(found)
-
-
-def _needs_last(player: str, book: Book, settings: Settings) -> bool:
-    """先発の力か投球回に、昨季の成績を使うか。"""
-    this, last = (x.pitchers.get(player, Pitching()) for x in (book.this, book.last))
-    seasons = (settings.qualities or {}).get(player, ())
-    return (this.innings < FULL_INNINGS and last.outs > 0) or (
-        len(seasons) > 1 and seasons[0].innings < FULL_INNINGS and seasons[1].innings > 0
+    return (
+        _runs_index(book.this.pitchers.get(player), book.means.get(league)),
+        _runs_index(book.last.pitchers.get(player), book.last_means.get(league)),
     )
 
 
-def _starter_innings(player: str, book: Book, mean: LeagueMean) -> float:
-    """先発が投げる見込みの回。先発の力と同じように、100回に足りないぶんを昨季、リーグ平均で埋める。"""
-    return fill(
-        mean.starter_innings,
-        *(
-            Sample(one.start_outs / OUTS_PER_INNING / one.starts, one.start_outs / OUTS_PER_INNING)
-            for season in (book.this, book.last)
-            if (one := season.pitchers.get(player, Pitching())).starts
-        ),
-    )
+def _runs_index(pitching: Pitching | None, mean: LeagueMean | None) -> Sample | None:
+    """失点率を、同じ年の同じリーグの平均と比べた数。"""
+    if not pitching or not pitching.outs or not mean or not mean.runs_per_out:
+        return None
+    index = pitching.runs / pitching.outs / mean.runs_per_out * AVERAGE_INDEX
+    return Sample(index, pitching.innings)
+
+
+def _innings_per_start(player: str, book: Book) -> tuple[Sample | None, Sample | None]:
+    """先発した試合で投げた回を、今季、昨季の順に。救援で投げた回は数えない。"""
+    this, last = (x.pitchers.get(player) for x in (book.this, book.last))
+    return _per_start(this), _per_start(last)
+
+
+def _per_start(pitching: Pitching | None) -> Sample | None:
+    if not pitching or not pitching.starts:
+        return None
+    innings = pitching.start_outs / OUTS_PER_INNING
+    return Sample(innings / pitching.starts, innings)

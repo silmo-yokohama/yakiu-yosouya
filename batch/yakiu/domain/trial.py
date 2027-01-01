@@ -13,7 +13,7 @@ from yakiu.domain.game import DayPlan, GameRecord, RosterMove, Side
 from yakiu.domain.lineup import Matchup, predict_lineup
 from yakiu.domain.pairing import SLOTS
 from yakiu.domain.scoring import lineup_hits, score_of
-from yakiu.domain.season import NO_SEASON, Season, team_of
+from yakiu.domain.season import NO_SEASON, Season
 from yakiu.domain.teams import League
 
 
@@ -125,12 +125,12 @@ def run_lineup_trial(
     for day, past, today in _mornings(games, span):
         known = [move for move in moves if move.move_date < day]
         for game in today:
-            pitchers = {x.side: x.player_id or "" for x in game.starters()}
+            pitchers = game.starter_ids()
             size = SLOTS - is_without_dh(game, leagues)
             for side in Side:
                 predicted = predict_lineup(
                     Matchup(
-                        team_of(game, side), pitchers.get(side, ""), pitchers.get(side.other, "")
+                        game.key.team_of(side), pitchers.get(side, ""), pitchers.get(side.other, "")
                     ),
                     past,
                     moves=known,

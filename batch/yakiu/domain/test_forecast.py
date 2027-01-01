@@ -1,10 +1,11 @@
 # 仕様: PRC-estimate, PRC-dh, PRC-trouble
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
-from tests.records import record
-from yakiu.domain.estimate import Material, Sample, Weights
+from tests.records import pitching, record
+from yakiu.domain.estimate import Material, Sample
 from yakiu.domain.forecast import Settings, book_of, forecast
 from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side, Starter
 from yakiu.domain.season import FILL_GAMES, Season, season_of
@@ -97,12 +98,19 @@ def test_交流戦は両方のリーグの平均の間から始める() -> None:
 
 
 def test_FIPを渡すと失点率の代わりに使う() -> None:
-    settings = Settings(Weights(starter=0.5), {"甲": (Sample(90, 100),)})
+    settings = Settings(last_fip={"甲": Sample(90, 100)})
     found = forecast(plan(), book_of(season(40), LEAGUES), settings)
     assert found
     # 4点 × 10% × 9回のうち6回 × 50%。FIP- のない乙は、リーグ平均
     assert found.estimate.parts[1].visitor == pytest.approx(-4 * 0.1 * 6 / 9 * 0.5)
     assert found.estimate.parts[1].home == 0
+    assert found.includes_last_season
+    # その日の朝までの今季の FIP- が100回ぶんあれば、昨季は使わない
+    today = book_of(season(40), LEAGUES, fip={"甲": Sample(80, 100)})
+    now = forecast(plan(), today, settings)
+    assert now
+    assert now.estimate.parts[1].visitor == pytest.approx(-4 * 0.2 * 6 / 9 * 0.5)
+    assert not now.includes_last_season
 
 
 def test_欠場の差を渡すと点に入る() -> None:
@@ -131,10 +139,16 @@ def last_without_c(last: Season) -> Season:
     return Season({team: x for team, x in last.teams.items() if team != "c"}, last.pitchers)
 
 
-def test_FIPの昨季の回を使うときも昨季を含むと分かる() -> None:
-    for innings, expected in ((99, True), (100, False)):
-        settings = Settings(qualities={"甲": (Sample(90, innings), Sample(80, 50))})
-        found = forecast(plan(), book_of(season(40), LEAGUES), settings)
+def test_救援を足すと100回を超える先発も昨季を含むと分かる() -> None:
+    last = season_of(season(40))
+    for starts, expected in ((16, True), (17, False)):
+        # 先発は1試合6回。ほかの試合では、甲が救援で3回ずつ投げる
+        games = season(starts)
+        for x in range(starts, 40):
+            other = record(x, "t", "g", (5, 3), starters=("ほか", "別"))
+            relief = pitching(Side.HOME, 3, "甲", 9, 0)
+            games.append(replace(other, pitching=(*other.pitching, relief)))
+        found = forecast(plan(players=("甲", "新人")), book_of(games, LEAGUES, last))
         assert found
         assert found.includes_last_season is expected
 
@@ -155,3 +169,8 @@ def test_先発は同じリーグの同じ年の平均と比べる() -> None:
         expected = found.estimate.base * 0.5 * 6 / 9 * 0.5
         assert found.estimate.parts[1].home == pytest.approx(expected)
         assert found.estimate.parts[1].visitor == pytest.approx(expected)
+
+
+def test_得点の見込みが0点以下になる試合は計算しない() -> None:
+    book = book_of(season(40), LEAGUES)
+    assert forecast(plan(), book, absences={Side.HOME: -2, Side.VISITOR: -2}) is None

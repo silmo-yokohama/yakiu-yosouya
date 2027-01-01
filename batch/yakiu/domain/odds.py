@@ -8,7 +8,7 @@ from functools import cached_property
 from math import exp, lgamma, log
 
 from yakiu.domain.estimate import INNINGS
-from yakiu.domain.game import Side
+from yakiu.domain.game import Side, leader
 from yakiu.domain.percent import WHOLE, to_percents
 from yakiu.domain.scoring import Score
 
@@ -42,9 +42,7 @@ class Chance:
     @property
     def favorite(self) -> Side | None:
         """計算で勝つと出たほう。同じなら空。"""
-        if self.home == self.visitor:
-            return None
-        return Side.HOME if self.home > self.visitor else Side.VISITOR
+        return leader(self.home, self.visitor)
 
 
 @dataclass(frozen=True)

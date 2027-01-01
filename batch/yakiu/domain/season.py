@@ -6,7 +6,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Self
 
-from yakiu.domain.game import OUTS_PER_INNING, Competition, GameRecord, Side
+from yakiu.domain.game import OUTS_PER_INNING, Competition, GameRecord
+from yakiu.domain.scoring import score_of
 
 # 成績と順位表に数える試合。クライマックスシリーズと日本シリーズは入れない（PRC-standings）
 COUNTED = (Competition.REGULAR, Competition.INTERLEAGUE)
@@ -102,10 +103,11 @@ def season_of(games: Iterable[GameRecord], scale: Scale = unscaled) -> Season:
     teams: defaultdict[str, Totals] = defaultdict(Totals)
     pitchers: defaultdict[str, Pitching] = defaultdict(Pitching)
     for game in games:
-        if game.competition not in COUNTED or game.home_runs is None or game.visitor_runs is None:
+        score = score_of(game)
+        if score is None or game.competition not in COUNTED:
             continue
         times = scale(game)
-        home, visitor = game.home_runs * times, game.visitor_runs * times
+        home, visitor = score.home * times, score.visitor * times
         both = home + visitor
         teams[game.key.home] = teams[game.key.home].plus(
             Totals(1, home, visitor, home_games=1, home_runs=both)
@@ -115,13 +117,9 @@ def season_of(games: Iterable[GameRecord], scale: Scale = unscaled) -> Season:
         )
         for line in game.pitching:
             started = line.line_no == 1
-            team = team_of(game, line.side)
+            team = game.key.team_of(line.side)
             teams[team] = teams[team].plus(Totals(outs=line.outs, start_outs=line.outs * started))
             pitchers[line.player_id] = pitchers[line.player_id].plus(
                 Pitching(line.outs, line.runs * times, int(started), line.outs * started)
             )
     return Season(dict(teams), dict(pitchers))
-
-
-def team_of(game: GameRecord, side: Side) -> str:
-    return game.key.home if side is Side.HOME else game.key.visitor

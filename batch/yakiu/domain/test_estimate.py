@@ -76,19 +76,29 @@ def test_ちょうど上限なら変えない() -> None:
 
 
 @pytest.mark.parametrize(
-    ("seasons", "expected"),
+    ("this", "last", "expected", "uses_last"),
     [
         # 100回に足りないぶんは、リーグ平均の100とみなす
-        ([Sample(80, 50)], 90),
-        ([Sample(80, 100)], 80),
-        ([Sample(80, 150)], 80),
+        (Sample(80, 50), None, 90, False),
+        (Sample(80, 100), None, 80, False),
+        (Sample(80, 150), None, 80, False),
         # 今季が足りなければ、昨季で埋める
-        ([Sample(80, 50), Sample(60, 50)], 70),
-        ([Sample(80, 50), Sample(60, 180)], 70),
-        ([Sample(80, 120), Sample(60, 180)], 80),
-        ([Sample(80, 20), Sample(60, 30)], 84),
-        ([], 100),
+        (Sample(80, 50), Sample(60, 50), 70, True),
+        (Sample(80, 50), Sample(60, 180), 70, True),
+        (Sample(80, 99), Sample(60, 180), 79.8, True),
+        (Sample(80, 100), Sample(60, 180), 80, False),
+        (Sample(80, 20), Sample(60, 30), 84, True),
+        (None, Sample(60, 180), 60, True),
+        (None, Sample(60, 0), 100, False),
+        (None, None, 100, False),
     ],
 )
-def test_先発の力は100回まで記録を使う(seasons: list[Sample], expected: float) -> None:
-    assert fill(100, *seasons) == pytest.approx(expected)
+def test_先発の力は100回まで記録を使う(
+    this: Sample | None,
+    last: Sample | None,
+    expected: float,
+    uses_last: bool,  # noqa: FBT001 表の値のため
+) -> None:
+    found = fill(100, this, last)
+    assert found.value == pytest.approx(expected)
+    assert found.uses_last is uses_last

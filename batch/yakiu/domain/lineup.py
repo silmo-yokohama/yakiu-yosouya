@@ -4,7 +4,7 @@
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 
-from yakiu.domain.game import BattingLine, GameRecord, MoveKind, RosterMove, Side
+from yakiu.domain.game import BattingLine, GameRecord, MoveKind, RosterMove
 from yakiu.domain.pairing import SLOTS
 
 # 先発した回数を数える、直近の試合の数
@@ -58,10 +58,10 @@ def _games_of(team: str, past: Iterable[GameRecord]) -> list[_Game]:
     """そのチームの試合を、新しい順に。"""
     found = []
     for game in sorted(past, key=lambda x: (x.key.game_date, x.key.round_no), reverse=True):
-        if team not in (game.key.home, game.key.visitor) or not game.status.has_result:
+        side = game.key.side_of(team)
+        if side is None or not game.status.has_result:
             continue
-        side = Side.HOME if team == game.key.home else Side.VISITOR
-        starters = {x.side: x.player_id or "" for x in game.starters()}
+        starters = game.starter_ids()
         found.append(
             _Game(
                 tuple(x for x in game.batting if x.side is side),
