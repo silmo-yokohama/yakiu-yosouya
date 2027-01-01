@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import {
   answerName,
   answerNote,
+  boardKicker,
   boardOf,
   gameNumber,
   isOverdue,
@@ -236,4 +237,16 @@ test("勝ったほうの球団名を書き、同点は引き分けと書く", ()
   expect(winnerText(card, score(3, 2))).toBe("阪神の勝ち");
   expect(winnerText(card, score(2, 3))).toBe("巨人の勝ち");
   expect(winnerText(card, score(2, 2))).toBe("引き分け");
+});
+
+test("板の見出しは、終わり方か、予想を残しているわけを添える", () => {
+  const final = score(1, 0);
+  expect(boardKicker(game("scheduled"))).toBe("AIの予想");
+  expect(boardKicker(game("final", final, final))).toBe("試合の結果");
+  expect(boardKicker(game("called", final, final))).toBe(
+    "試合の結果（コールド）",
+  );
+  expect(boardKicker(game("cancelled"))).toBe("中止。下は試合前の予想");
+  expect(boardKicker(game("final"))).toBe("試合終了。下は試合前の予想");
+  expect(boardKicker(game("called"))).toBe("コールド。下は試合前の予想");
 });

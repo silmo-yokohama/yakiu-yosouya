@@ -6,6 +6,7 @@ import ChanceBar from "./ChanceBar.astro";
 import { clock } from "../../domain/dates";
 import { scoreText } from "../../domain/format";
 import {
+  boardKicker,
   finalOf,
   isOverdue,
   markOf,
@@ -31,14 +32,8 @@ const mark = markOf(game);
 const overdue = isOverdue(game, today);
 const final = finalOf(game);
 const answered = final !== null;
+const kicker = boardKicker(game);
 const score = final?.score ?? prediction?.score ?? null;
-const kicker = answered
-  ? label === "コールド"
-    ? "試合の結果（コールド）"
-    : "試合の結果"
-  : label === null || view === "withheld"
-    ? "AIの予想"
-    : `${label}。下は試合前の予想`;
 ---
 
 <div class="board">
@@ -89,9 +84,7 @@ const kicker = answered
         {view === "suspended" && (
           <p class="small">続きが終わった日に、この予想を採点します</p>
         )}
-        {view === "withheld" && (
-          <p class="small">試合は終わりました。結果の数字は出していません</p>
-        )}
+        {view === "withheld" && <p class="small">結果の数字は出していません</p>}
         {answered && (
           <div class="verdict">
             {mark && <b class={markTone(mark)}>{mark}</b>}

@@ -47,6 +47,14 @@ export function statusLabel(game: Game): string | null {
   return LABELS[game.status];
 }
 
+/** 試合のページの板の見出し。終わり方か、予想を残しているわけを添える */
+export function boardKicker(game: Game): string {
+  const label = statusLabel(game);
+  if (finalOf(game))
+    return game.status === "called" ? `試合の結果（${label}）` : "試合の結果";
+  return label === null ? "AIの予想" : `${label}。下は試合前の予想`;
+}
+
 /** 試合の日が過ぎたのに、結果がまだ入っていない */
 export function isOverdue(game: Game, today: IsoDate): boolean {
   return game.status === "scheduled" && game.date < today;
