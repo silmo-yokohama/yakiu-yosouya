@@ -4,6 +4,8 @@ from datetime import timedelta
 import pytest
 
 from tests.records import FIELD, OPENING, batting, nine, record
+from yakiu.domain.estimate import Sample
+from yakiu.domain.forecast import Settings
 from yakiu.domain.game import GameRecord, MoveKind, RosterMove, Side
 from yakiu.domain.season import season_of
 from yakiu.domain.teams import LEAGUE_OF
@@ -81,3 +83,14 @@ def test_昨季の成績と欠場の差を渡して試せる() -> None:
     (found,) = run_trial(season(), day(0), LEAGUE_OF, extras=Extras(last, absences))
     assert found.forecast.includes_last_season
     assert found.forecast.estimate.parts[3].home == pytest.approx(-0.13986, abs=1e-5)
+
+
+def test_その朝までの今季のFIPを日ごとに渡して試せる() -> None:
+    settings = Settings(last_fip={})
+    fip = {
+        OPENING + timedelta(days=38): {"先発甲": Sample(50, 100)},
+        OPENING + timedelta(days=39): {"先発甲": Sample(80, 100)},
+    }
+    (found,) = run_trial(season(), day(39), LEAGUE_OF, settings, Extras(fip=fip))
+    # その日の値だけを使う。4点 × 20% × 9回のうち6回 × 50%
+    assert found.forecast.estimate.parts[1].visitor == pytest.approx(-4 * 0.2 * 6 / 9 * 0.5)

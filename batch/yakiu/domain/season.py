@@ -51,10 +51,13 @@ class Totals:
             start_outs=self.start_outs + other.start_outs * times,
         )
 
+    def share_of(self, last: "Totals") -> float:
+        """昨季の成績を混ぜる割合。今季の試合が足りているか、昨季の記録がなければ0。"""
+        return max(0.0, FILL_GAMES - self.games) / last.games if last.games else 0.0
+
     def filled(self, last: "Totals") -> "Totals":
         """今季の試合が足りないぶんだけ、昨季の成績を混ぜる。"""
-        lack = max(0.0, FILL_GAMES - self.games)
-        return self.plus(last, lack / last.games) if last.games else self
+        return self.plus(last, self.share_of(last))
 
     @property
     def park(self) -> float:

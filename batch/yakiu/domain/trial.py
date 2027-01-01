@@ -8,8 +8,9 @@ from itertools import groupby
 from statistics import fmean
 
 from yakiu.domain.dh import is_without_dh
-from yakiu.domain.forecast import SPEC_SETTINGS, Forecast, Settings, book_of, forecast
-from yakiu.domain.game import DayPlan, GameRecord, RosterMove, Side
+from yakiu.domain.estimate import Sample
+from yakiu.domain.forecast import NO_FIP, SPEC_SETTINGS, Forecast, Settings, book_of, forecast
+from yakiu.domain.game import DayPlan, GameRecord, RosterMove, Side, leader
 from yakiu.domain.lineup import Matchup, predict_lineup
 from yakiu.domain.pairing import SLOTS
 from yakiu.domain.scoring import lineup_hits, score_of
@@ -53,6 +54,9 @@ class Extras:
     last: Season = NO_SEASON
     # 試合の番号ごとの、代わりに出る選手から休む選手を引いた、1試合あたりの WAR の合計
     absences: Mapping[str, Mapping[Side, float]] = field(default_factory=dict)
+    # 日ごとの、その朝までの今季の FIP- と投球回。昨季の FIP- で試すときは、いっしょに渡す。
+    # 渡さないと、今季の投球が先発の力に入らず、失点率より不利な比べ方になる
+    fip: Mapping[date, Mapping[str, Sample]] = field(default_factory=dict)
 
 
 NO_EXTRAS = Extras()
@@ -78,8 +82,8 @@ def run_trial(
 ) -> tuple[GameTrial, ...]:
     """実際の先発を予告の代わりにして計算する（PRC-replay）。材料のそろわない試合は飛ばす。"""
     found = []
-    for _, past, today in _mornings(games, span):
-        book = book_of(past, leagues, extras.last)
+    for day, past, today in _mornings(games, span):
+        book = book_of(past, leagues, extras.last, extras.fip.get(day, NO_FIP))
         for game in today:
             plan = DayPlan(game.key, game.place, game.starters())
             made = forecast(plan, book, settings, extras.absences.get(game.key.game_id))
@@ -101,7 +105,7 @@ def summarize(trials: Sequence[GameTrial]) -> Summary:
         if score.winner is not None:
             decided += 1
             # 画面の%は丸めてあるので、得点の見込みの大きいほうを、計算で勝つと出たほうとする
-            favorite = Side.HOME if expected.home > expected.visitor else Side.VISITOR
+            favorite = leader(expected.home, expected.visitor)
             hits += favorite is score.winner
     return Summary(len(trials), decided, hits, fmean(errors) if errors else 0.0)
 

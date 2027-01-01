@@ -17,7 +17,7 @@ from yakiu.domain.estimate import (
 )
 from yakiu.domain.game import OUTS_PER_INNING, DayPlan, GameRecord, Side
 from yakiu.domain.odds import EXTRA_INNINGS, ScoreOdds, score_odds
-from yakiu.domain.season import FILL_GAMES, NO_SEASON, Pitching, Season, Totals, season_of
+from yakiu.domain.season import NO_SEASON, Pitching, Season, Totals, season_of
 from yakiu.domain.teams import League
 
 
@@ -85,15 +85,11 @@ def book_of(
     fip も、前の日までの試合から出したものだけを渡す。
     """
     season = season_of(this)
-    teams = {
-        team: season.teams.get(team, Totals()).filled(last.teams.get(team, Totals()))
-        for team in leagues
+    both = {
+        team: (season.teams.get(team, Totals()), last.teams.get(team, Totals())) for team in leagues
     }
-    mixed = {
-        team
-        for team in leagues
-        if team in last.teams and season.teams.get(team, Totals()).games < FILL_GAMES
-    }
+    teams = {team: now.filled(before) for team, (now, before) in both.items()}
+    mixed = frozenset(team for team, (now, before) in both.items() if now.share_of(before))
     return Book(
         teams,
         leagues,
@@ -101,7 +97,7 @@ def book_of(
         _means(last.teams, leagues),
         season,
         last,
-        frozenset(mixed),
+        mixed,
         fip,
     )
 
