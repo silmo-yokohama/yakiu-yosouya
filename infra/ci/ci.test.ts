@@ -55,7 +55,7 @@ esac`,
 case "$1 $2" in
   "show -json") echo '{"resource_changes":[{"address":"a.b","type":"aws_dsql_cluster","change":{"actions":["${action}"],"after":{}}}]}' ;;
   "state list") ${state ? `printf '%s\\n' ${state.map((x) => `'${x}'`).join(" ")}` : "exit 1"} ;;
-  apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then echo 'Error: x'; exit 1; fi; echo "a.b: Creation complete" ;;
+  apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then printf '%s\\n' 'Error: x' 'api error A: arn:aws:iam::${NUMBER}:role/x ${NUMBER}'; exit 1; fi; echo "a.b: Creation complete" ;;
 esac`,
   );
   const { status, stdout } = spawnSync(
@@ -103,7 +103,7 @@ describe("apply.sh", () => {
     expect(apply({ state: [WAF], fail: 1 })).toMatchObject({
       status: 1,
       did: ["plan", "apply", `plan -destroy -target=${WAF}`, "apply"],
-      stdout: expect.stringContaining("Error: x\nAWS の返事を取り出せなかった"),
+      stdout: expect.stringContaining("Error: x\napi error A: arn:*** ***\n"),
     });
   });
 
@@ -141,7 +141,7 @@ describe("apply.sh", () => {
 
 describe("公開の記録に出すもの", () => {
   const clean = (input: string) =>
-    spawnSync("sed", ["-E", "-f", "infra/ci/clean.sed"], {
+    spawnSync("bash", ["-c", ". infra/ci/common.sh; clean"], {
       encoding: "utf8",
       input,
     }).stdout;
@@ -169,11 +169,10 @@ describe("公開の記録に出すもの", () => {
 
 describe("断られた理由の取り出し", () => {
   const errors = (...lines: string[]) =>
-    spawnSync(
-      "bash",
-      ["-c", "sed -E -f infra/ci/clean.sed | awk -f infra/ci/errors.awk"],
-      { encoding: "utf8", input: lines.join("\n") },
-    ).stdout.split("\n");
+    spawnSync("bash", ["-c", ". infra/ci/common.sh; reasons"], {
+      encoding: "utf8",
+      input: lines.join("\n"),
+    }).stdout.split("\n");
   // Terraform が、題のあとに付けるもの
   const where = [
     "",

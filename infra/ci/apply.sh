@@ -16,8 +16,6 @@ plan="${work}/plan.tfplan"
 export TF_IN_AUTOMATION=1 TF_INPUT=0 TF_VAR_place="${place}"
 [ "${mode}" = delete ] && export TF_VAR_allow_delete=true
 
-clean() { sed -uE -f ci/clean.sed; }
-
 # 予約できるのは、アカウントの枠から100を残した分だけ
 limit="$(aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions --output text)"
 if [ "${limit}" -lt 104 ]; then
@@ -32,21 +30,16 @@ terraform init -no-color -reconfigure -lockfile=readonly \
 # if の中で呼ぶと set -e が効かないので、1つずつ確かめて戻る
 change() {
   terraform plan -no-color -out="${plan}" "$@" >"${work}/log.txt" 2>&1 || {
-    errors
+    reasons <"${work}/log.txt"
     return 1
   }
   terraform show -json "${plan}" >"${work}/plan.json" || return 1
   node ../scripts/check-plan.ts "${work}/plan.json" "${place}" "${mode}" || return 1
   terraform apply -no-color "${plan}" >"${work}/log.txt" 2>&1 || {
-    errors
+    reasons <"${work}/log.txt"
     return 1
   }
   grep 'complete' "${work}/log.txt" | clean
-}
-
-# 番号の途中で切らないよう、消してから取り出す
-errors() {
-  clean <"${work}/log.txt" | awk -f ci/errors.awk
 }
 
 # 無料プランに入れないまま守り（WAF）が残ると、置いてあるだけで料金がかかる
