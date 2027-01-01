@@ -297,6 +297,62 @@ esac`,
   });
 });
 
+describe("check-stops.sh", () => {
+  /** build は、組み立てを呼んだときのまね。once は、同じ言葉で最初に着いた1回だけ成り立つ */
+  function check(build: string, used = 1) {
+    command(
+      "aws",
+      `once() { mkdir "${folder}/$1" 2>/dev/null; }
+answer="\${@: -1}"
+case "$*" in
+  *'"share":0'*) echo '{"errorType":"OverBudgetError"}' >"$answer"; echo Unhandled ;;
+  *usage*) echo '{"stg":{"DPU":${used},"MB":0.1}}' >"$answer"; echo None ;;
+  *) ${build} ;;
+esac`,
+    );
+    const { status, stdout } = spawnSync(
+      "bash",
+      ["infra/ci/check-stops.sh", "stg"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${folder}:${process.env.PATH}` },
+      },
+    );
+    return { status, stdout };
+  }
+  const works = `echo '{}' >"$answer"; echo None`;
+  const refuses = "echo '(TooManyRequestsException)' >&2; exit 254";
+
+  it("1つだけ動いて、ほかが断られれば通る", () => {
+    expect(check(`if once a; then ${works}; else ${refuses}; fi`).status).toBe(
+      0,
+    );
+  });
+
+  it.each([
+    ["全部動いた", works, "断られなかった"],
+    ["1つも動かない", refuses, "ほかの理由"],
+    [
+      "ほかの理由で失敗した",
+      `if once a; then ${works}; else echo '(AccessDeniedException)' >&2; exit 254; fi`,
+      "ほかの理由",
+    ],
+    [
+      "断られたものに、ほかの失敗が混ざった",
+      `if once a; then ${works}; elif once b; then echo '(AccessDeniedException)' >&2; exit 254; else ${refuses}; fi`,
+      "ほかの理由",
+    ],
+  ])("%sなら、失敗にする", (_, build, reason) => {
+    const { status, stdout } = check(build);
+    expect(status).toBe(1);
+    expect(stdout).toContain(reason);
+  });
+
+  it("使った量が読めなければ、失敗にする", () => {
+    expect(check(works, 0).status).toBe(1);
+  });
+});
+
 test("7日で消すのは、渡し終えたプログラムだけで、構成の印は残す", () => {
   const prefix = readFileSync("infra/storage.tf", "utf8").match(
     /prefix = "(.+)"/,
