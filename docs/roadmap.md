@@ -38,7 +38,7 @@
 | T7   | 文章。予想、言い訳、ファンの反応、一言コメントと、毎朝の調べ物と反省 | [#7](https://github.com/silmo-yokohama/yakiu-yosouya/issues/7)   | T5、API クレジット                                | 型と口調の見本を、検証の結果と一緒に1回                        |        |
 | 検証 | 費用の検証。昨季の30試合を、検証環境で本番と同じ流れで回す           | [#14](https://github.com/silmo-yokohama/yakiu-yosouya/issues/14) | T3、T7。T4 は約450試合ぶん、T5 と T6 は使う分だけ | 結果と見本を1回見せる                                          |        |
 | T8   | 本番で毎日の自動更新を通す。失敗の知らせ、止めるスイッチ             | [#8](https://github.com/silmo-yokohama/yakiu-yosouya/issues/8)   | T3 から T7                                        | 計画で済み                                                     |        |
-| T9   | 順位予想の計算し直し                                                 | [#9](https://github.com/silmo-yokohama/yakiu-yosouya/issues/9)   | T6                                                | 12球団の文を、公開の前に1回                                    |        |
+| T9   | 順位予想の計算し直し                                                 | [#9](https://github.com/silmo-yokohama/yakiu-yosouya/issues/9)   | T6                                                | 12球団の文を、公開の前に1回                                    | 作業中 |
 | T10  | 全体の確かめ                                                         | [#10](https://github.com/silmo-yokohama/yakiu-yosouya/issues/10) | T3、T6、T9                                        | 計画で済み。上書きか、直さずに残す警告があれば要る             |        |
 | T11  | サイトの公開                                                         | [#11](https://github.com/silmo-yokohama/yakiu-yosouya/issues/11) | T10、ドメイン                                     | 始める前に要る。見せるもの: 画面、順位予想の文、利用規約の全文 |        |
 | T12  | 毎日の予想の公開                                                     | [#12](https://github.com/silmo-yokohama/yakiu-yosouya/issues/12) | T8、T11                                           | T11 の OK と一緒に                                             |        |
@@ -110,7 +110,6 @@
 - **先発の FIP- と、欠場の WAR が効くか:** 確かめ方: T5 で、2025年の数字を2026年の試合に当てる。今季ぶんの FIP- を日ごとに集められなければ、失点率のほうも昨季だけにして、材料の量をそろえて比べる。良くならなければ、先発は失点率に替え、欠場は点数から外す
 - **スタメンの予測がどれだけ当たるか:** 確かめ方: T5 で、昨季の別の日に当てる
 - **指名打者が入ったときの、セ・リーグの得点の上げ幅:** 確かめ方: T5 で、2026年の打席の記録から計算する
-- **順位予想で、出入りと年齢を半分にしてよいか:** 確かめ方: T9 で、2021年から2023年の WAR も集め、4年ぶんで試す
 - **試合のあと、何分で記録がそろうか:** 確かめ方: オープン戦の間に、非公開で見る
 - **BASEMENT がシーズン中にどの間隔で更新されるか:** 確かめ方: 開幕のあとに見る
 
