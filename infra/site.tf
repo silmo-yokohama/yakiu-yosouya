@@ -14,13 +14,13 @@ resource "random_password" "site" {
 }
 
 resource "aws_ssm_parameter" "password" {
-  name  = "/yakiu/${var.place}/site-password"
+  name  = "${local.parameters[var.place]}site-password"
   type  = "SecureString"
   value = random_password.site.result
 }
 
 resource "aws_ssm_parameter" "url" {
-  name  = "/yakiu/${var.place}/site-url"
+  name  = "${local.parameters[var.place]}site-url"
   type  = "String"
   value = "https://${aws_cloudfront_distribution.site.domain_name}/"
 }

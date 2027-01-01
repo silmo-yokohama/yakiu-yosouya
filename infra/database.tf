@@ -8,7 +8,7 @@ resource "aws_dsql_cluster" "main" {
 
 locals {
   # 環境の名前を後ろに足すと、その環境のデータベースの番号を置く所になる
-  cluster_ids = { for place in local.places : place => "/yakiu/${place}/cluster-id/" }
+  cluster_ids = { for place in local.places : place => "${local.parameters[place]}cluster-id/" }
 }
 
 # 使った量は、本番と検証環境を足して見る。プログラムは自分の側の名前しか読めないので、両方の名前の下に書く

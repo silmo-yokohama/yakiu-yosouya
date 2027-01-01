@@ -20,17 +20,15 @@ terraform {
     }
   }
 
-  # 控えの置き場の名前は公開しないので、当てるときに渡す
+  # 控えの置き場の名前は公開しないので、地域と一緒に、当てるときに渡す
   backend "s3" {
-    region       = "ap-northeast-1"
     encrypt      = true
     use_lockfile = true
   }
 }
 
+# 地域は書かない。infra/ci/login.sh が渡す AWS_REGION を使う
 provider "aws" {
-  region = "ap-northeast-1"
-
   default_tags {
     tags = local.tags
   }

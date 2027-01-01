@@ -1,10 +1,6 @@
 # 設計: ARC-guards
 # 環境の取り違えを、AWS につながずに確かめる。役割の権限では断れない組み合わせのため
 
-variables {
-  config_mark = "example"
-}
-
 mock_provider "aws" {
   mock_data "aws_region" {
     defaults = { region = "ap-northeast-1" }
@@ -56,6 +52,16 @@ run "staging_uses_only_staging_roles" {
   }
 
   assert {
+    condition     = toset([for name in aws_ssm_parameter.cluster : name.name]) == toset(["/yakiu/stg/cluster-id/stg", "/yakiu/prod/cluster-id/stg"])
+    error_message = "検証環境のデータベースの番号を、両方の環境の下に置いていない"
+  }
+
+  assert {
+    condition     = aws_lambda_function.batch.environment[0].variables.CLUSTER_IDS == "/yakiu/stg/cluster-id/"
+    error_message = "検証環境のプログラムに、番号を読む所を正しく渡していない"
+  }
+
+  assert {
     condition     = !contains(keys(aws_s3_bucket.main), "copies")
     error_message = "両方で使うバケットは、本番と一緒に1つだけ作る"
   }
@@ -76,6 +82,16 @@ run "production_uses_only_production_roles" {
   assert {
     condition     = aws_lambda_function.batch.environment[0].variables.PLACE == "prod"
     error_message = "本番の関数が、本番の設定になっていない"
+  }
+
+  assert {
+    condition     = toset([for name in aws_ssm_parameter.cluster : name.name]) == toset(["/yakiu/stg/cluster-id/prod", "/yakiu/prod/cluster-id/prod"])
+    error_message = "本番のデータベースの番号を、両方の環境の下に置いていない"
+  }
+
+  assert {
+    condition     = aws_lambda_function.batch.environment[0].variables.CLUSTER_IDS == "/yakiu/prod/cluster-id/"
+    error_message = "本番のプログラムに、番号を読む所を正しく渡していない"
   }
 }
 

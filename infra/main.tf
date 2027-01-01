@@ -22,11 +22,6 @@ variable "run_one_at_a_time" {
   default     = true
 }
 
-variable "config_mark" {
-  description = "この設定の印。入れ替えのワークフローが、当て終えた設定かを見分ける"
-  type        = string
-}
-
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
 
@@ -34,6 +29,9 @@ locals {
   places = ["stg", "prod"]
   name   = "yakiu-${var.place}"
   tags   = { project = "yakiu-yosouya", env = var.place }
+
+  # 環境ごとの、パラメータの名前の頭。プログラムは自分の環境の下だけを読める
+  parameters = { for place in local.places : place => "/yakiu/${place}/" }
 
   # 知らせの宛先は、ほかと共通の設定が持つ
   alert_topic = "arn:aws:sns:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:yakiu-alerts"

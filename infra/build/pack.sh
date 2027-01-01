@@ -19,7 +19,7 @@ uv pip install --quiet --require-hashes --only-binary :all: --python-platform x8
 # ---- Astro（ページの組み立て）----
 mkdir -p "${out}/build/infra/build"
 cp -R "${root}/src" "${root}/public" "${root}"/{astro.config.mjs,tsconfig.json,package.json,package-lock.json,.npmrc} "${out}/build/"
-cp "${root}"/infra/build/{handler,publish,upload}.mjs "${out}/build/infra/build/"
+cp "${root}"/infra/build/*.mjs "${out}/build/infra/build/"
 find "${out}/build/src" -name '*.test.ts' -delete
 (cd "${out}/build" && npm ci --omit=dev --ignore-scripts --silent)
 # 組み立てに使わない部品を外す。Lambda に置ける大きさ（広げて250MB）に収めるため

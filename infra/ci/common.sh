@@ -8,11 +8,17 @@ repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # 使い方: program_name <stg|prod> <batch|build>
 program_name() { echo "yakiu-$1-$2"; }
 
+# 使い方: parameter_name <stg|prod> <名前>
+parameter_name() { echo "/yakiu/$1/$2"; }
+
 # 使い方: program_setting <stg|prod> <環境変数の名前>。組み立てのプログラムに渡してある設定を読む
 program_setting() {
   aws lambda get-function-configuration --function-name "$(program_name "$1" build)" \
     --query "Environment.Variables.$2" --output text
 }
+
+# 当て終えた構成の印を置く所。使い方: mark_address <バケットの名前>
+mark_address() { echo "s3://$1/config-mark"; }
 
 # AWS の構成の印。同じ設定なら同じ値になる。infra.yml の paths と、同じ一覧にする（infra/ci/ci.test.ts が見る）
 config_mark() {

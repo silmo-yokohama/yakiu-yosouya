@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -38,7 +39,14 @@ function apply(
   } = {},
 ) {
   const { mode = "apply", action = "create", state, fail = 0 } = options;
-  command("aws", "echo 1000");
+  command(
+    "aws",
+    `case "$*" in
+  "s3 cp"*) echo "$*" >>"${folder}/marks"; cat >/dev/null ;;
+  *Environment*) echo bucket ;;
+  *) echo 1000 ;;
+esac`,
+  );
   command(
     "terraform",
     `echo "$*" >>"${folder}/log"
@@ -56,6 +64,7 @@ esac`,
       env: {
         ...process.env,
         TF_STATE_BUCKET: "example",
+        AWS_REGION: "example",
         PATH: `${folder}:${process.env.PATH}`,
       },
     },
@@ -69,12 +78,16 @@ esac`,
         .trim()
         .replace(/\s+/g, " "),
     );
-  return { status, stdout, did };
+  return { status, stdout, did, marked: existsSync(join(folder, "marks")) };
 }
 
 describe("apply.sh", () => {
-  it("確かめが通れば当てる", () => {
-    expect(apply()).toMatchObject({ status: 0, did: ["plan", "apply"] });
+  it("確かめが通れば当てて、当て終えた印を置く", () => {
+    expect(apply()).toMatchObject({
+      status: 0,
+      did: ["plan", "apply"],
+      marked: true,
+    });
   });
 
   it("戻せない物を消す変更は、当てずに止まる", () => {
@@ -97,7 +110,11 @@ describe("apply.sh", () => {
     ["今ある物を読めない", undefined],
   ])("失敗しても、%sときは何も消さない", (_, state) => {
     const result = apply({ fail: 1, ...(state && { state }) });
-    expect(result).toMatchObject({ status: 1, did: ["plan", "apply"] });
+    expect(result).toMatchObject({
+      status: 1,
+      did: ["plan", "apply"],
+      marked: false,
+    });
   });
 
   it("全部消すときは、今ある物の守りだけを外してから消す", () => {
@@ -156,7 +173,7 @@ describe("deploy.sh", () => {
       "aws",
       `echo "$*" >>"${folder}/log"
 case "$*" in
-  *CONFIG_MARK*) ${applied} ;;
+  *config-mark*) ${applied} ;;
   *invoke*) echo '{}' >"\${@: -1}"; echo None ;;
   *) echo bucket ;;
 esac`,
@@ -191,6 +208,7 @@ esac`,
   it.each([
     ["前の構成のまま", "echo old"],
     ["まだ作っていない", "echo ResourceNotFoundException >&2; exit 254"],
+    ["一度も当て終えていない", "echo 'error (404)' >&2; exit 1"],
   ])("%sなら、入れ替えずに待つ", (_, applied) => {
     expect(deploy(applied)).toMatchObject({ status: 0, replaced: false });
   });

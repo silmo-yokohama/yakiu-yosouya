@@ -102,7 +102,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "code" {
   rule {
     id     = "old-code"
     status = "Enabled"
-    filter {}
+
+    # 同じバケットにある構成の印（config-mark）は消さない
+    filter {
+      prefix = "programs/"
+    }
 
     expiration {
       days = 7

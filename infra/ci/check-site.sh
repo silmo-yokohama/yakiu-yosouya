@@ -9,7 +9,7 @@ place="$1"
 # shellcheck source=infra/ci/common.sh
 source "$(dirname "$0")/common.sh"
 setting() {
-  aws ssm get-parameter --with-decryption --name "/yakiu/${place}/$1" --query Parameter.Value --output text
+  aws ssm get-parameter --with-decryption --name "$(parameter_name "${place}" "$1")" --query Parameter.Value --output text
 }
 url="$(setting site-url)"
 password="$(setting site-password)"

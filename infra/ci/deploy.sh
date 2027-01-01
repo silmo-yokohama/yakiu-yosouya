@@ -13,9 +13,14 @@ source "${here}/common.sh"
 
 # 本番では、今の設定が当たるまで待つ。承認の前に入れ替えると、まだない設定をプログラムが読みに行く。
 # 当て終えた infra.yml が、もう一度ここを呼ぶ。検証環境は、release の設定を当てる道がないので見ない
+applied_mark() {
+  local bucket
+  bucket="$(program_setting prod CODE_BUCKET)" && aws s3 cp --only-show-errors "$(mark_address "${bucket}")" -
+}
 if [ "${place}" = prod ]; then
-  if ! applied="$(program_setting prod CONFIG_MARK 2>&1)"; then
-    grep -q ResourceNotFoundException <<<"${applied}" || { echo "::error::本番の設定を読めなかった"; exit 1; }
+  if ! applied="$(applied_mark 2>&1)"; then
+    # まだ何も作っていないか、一度も当て終えていない
+    grep -qE 'ResourceNotFoundException|NoSuchKey|\(404\)' <<<"${applied}" || { echo "::error::本番の構成の印を読めなかった"; exit 1; }
     applied=まだない
   fi
   if [ "${applied}" != "$(config_mark)" ]; then
@@ -26,7 +31,7 @@ fi
 
 bucket="$(program_setting "${place}" CODE_BUCKET)"
 for name in batch build; do
-  key="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/${name}.zip"
+  key="programs/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/${name}.zip"
   function="$(program_name "${place}" "${name}")"
   aws s3 cp --quiet "${folder}/${name}.zip" "s3://${bucket}/${key}"
   aws lambda update-function-code --function-name "${function}" --s3-bucket "${bucket}" --s3-key "${key}" >/dev/null

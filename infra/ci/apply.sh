@@ -14,8 +14,6 @@ work="$(mktemp -d)"
 plan="${work}/plan.tfplan"
 
 export TF_IN_AUTOMATION=1 TF_INPUT=0 TF_VAR_place="${place}"
-TF_VAR_config_mark="$(config_mark)"
-export TF_VAR_config_mark
 [ "${mode}" = delete ] && export TF_VAR_allow_delete=true
 
 clean() { sed -uE -f ci/clean.sed; }
@@ -28,7 +26,8 @@ if [ "${limit}" -lt 104 ]; then
 fi
 
 terraform init -no-color -reconfigure -lockfile=readonly \
-  -backend-config="bucket=${TF_STATE_BUCKET}" -backend-config="key=${place}/terraform.tfstate" | clean
+  -backend-config="region=${AWS_REGION}" -backend-config="bucket=${TF_STATE_BUCKET}" \
+  -backend-config="key=${place}/terraform.tfstate" | clean
 
 # if の中で呼ぶと set -e が効かないので、1つずつ確かめて戻る
 change() {
@@ -81,4 +80,7 @@ if ! change; then
   remove_unpaid_plan
   exit 1
 fi
+# 全部当て終えてから印を置く。途中で失敗したときは前の印のままなので、本番の入れ替えは待つ
+bucket="$(program_setting "${place}" CODE_BUCKET)"
+config_mark | aws s3 cp --quiet - "$(mark_address "${bucket}")"
 terraform output -no-color

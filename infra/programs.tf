@@ -39,7 +39,7 @@ data "aws_iam_policy_document" "batch" {
   statement {
     sid       = "Settings"
     actions   = ["ssm:GetParameter", "ssm:GetParameters"]
-    resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/yakiu/${var.place}/*"]
+    resources = ["arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter${local.parameters[var.place]}*"]
   }
 
   statement {
@@ -162,17 +162,16 @@ resource "aws_lambda_function" "build" {
   handler       = "infra/build/handler.handler"
   filename      = data.archive_file.empty.output_path
   memory_size   = 2048
-  # ふだんは1分かからない。本番の2つが毎回上限まで動いても、無料の枠に収まる長さにする
-  timeout = 600
+  # ふだんは1分かからない。本番の毎日の分が全部上限まで動いても、入れ替えと検証環境の分の無料の枠が残る長さにする
+  timeout = 300
 
   reserved_concurrent_executions = local.concurrency
 
   environment {
     variables = {
       SITE_BUCKET = aws_s3_bucket.main["site"].id
-      # 下の2つは、入れ替えのワークフローが読む。渡す先と、当て終えた設定の印
+      # 当てるときと入れ替えるときに、ワークフローが読む
       CODE_BUCKET = aws_s3_bucket.main["code"].id
-      CONFIG_MARK = var.config_mark
     }
   }
 
