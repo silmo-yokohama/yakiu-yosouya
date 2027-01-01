@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, test } from "vitest";
 
 const WAF = "aws_wafv2_web_acl.site";
 const PLAN = "aws_pricingplanmanager_subscription.site";
+// 架空の番号。そのまま書くと、入れないものの検査に当たるので、組み立てる
+const NUMBER = "1234".repeat(3);
 let folder: string;
 
 function command(name: string, script: string) {
@@ -29,23 +31,16 @@ afterEach(() => {
   rmSync(folder, { recursive: true });
 });
 
-/** state は今ある物。fail は、何回目の当てる操作が失敗するか。reason は、そのときの返事 */
+/** state は今ある物。fail は、何回目の当てる操作が失敗するか */
 function apply(
   options: {
     mode?: string;
     action?: string;
     state?: string[];
     fail?: number;
-    reason?: string[];
   } = {},
 ) {
-  const {
-    mode = "apply",
-    action = "create",
-    state,
-    fail = 0,
-    reason = [],
-  } = options;
+  const { mode = "apply", action = "create", state, fail = 0 } = options;
   command(
     "aws",
     `case "$*" in
@@ -60,7 +55,7 @@ esac`,
 case "$1 $2" in
   "show -json") echo '{"resource_changes":[{"address":"a.b","type":"aws_dsql_cluster","change":{"actions":["${action}"],"after":{}}}]}' ;;
   "state list") ${state ? `printf '%s\\n' ${state.map((x) => `'${x}'`).join(" ")}` : "exit 1"} ;;
-  apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then printf '%s\\n' ${["Error: x", "  with a.b", ...reason].map((x) => `'${x}'`).join(" ")}; exit 1; fi; echo "a.b: Creation complete" ;;
+  apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then echo 'Error: x'; exit 1; fi; echo "a.b: Creation complete" ;;
 esac`,
   );
   const { status, stdout } = spawnSync(
@@ -108,46 +103,8 @@ describe("apply.sh", () => {
     expect(apply({ state: [WAF], fail: 1 })).toMatchObject({
       status: 1,
       did: ["plan", "apply", `plan -destroy -target=${WAF}`, "apply"],
+      stdout: expect.stringContaining("Error: x\nAWS の返事を取り出せなかった"),
     });
-  });
-
-  const number = "1234".repeat(3);
-  it.each([
-    [
-      "折り返された返事",
-      [
-        "api error AccessDeniedException: User:",
-        `arn:aws:iam::${number}:role/x is not authorized to perform:`,
-        "example:Create",
-      ],
-      "api error AccessDeniedException: User: arn:*** is not authorized to perform: example:Create",
-    ],
-    [
-      "名前が Error で終わる返事",
-      ["api error ValidationError: bad"],
-      "api error ValidationError: bad",
-    ],
-    [
-      "api error と書かない返事",
-      ["https response error StatusCode: 403, AccessDenied: no"],
-      "https response error StatusCode: 403, AccessDenied: no",
-    ],
-    ["AWS の返事でない失敗", ["timeout"], "AWS の返事を取り出せなかった"],
-  ])("断られた理由を出す: %s", (_, reason, expected) => {
-    expect(apply({ state: [], fail: 1, reason }).stdout).toContain(expected);
-  });
-
-  it("2つ断られたら、両方の理由を出す", () => {
-    const reason = ["api error A: one", "Error: y", "api error B: two"];
-    const { stdout } = apply({ state: [], fail: 1, reason });
-    expect(stdout).toMatch(/^api error A: one *\napi error B: two/m);
-  });
-
-  it("長い理由を切るところに番号があっても、番号の一部を残さない", () => {
-    const reason = [`api error A: ${"x".repeat(381)} ${number}`];
-    const { stdout } = apply({ state: [], fail: 1, reason });
-    expect(stdout).toContain("api error A: xxx");
-    expect(stdout).not.toContain("1234");
   });
 
   it.each([
@@ -188,17 +145,15 @@ describe("公開の記録に出すもの", () => {
       encoding: "utf8",
       input,
     }).stdout;
-  // 架空の番号。そのまま書くと、入れないものの検査に当たるので、組み立てる
-  const number = "1234".repeat(3);
 
   it.each([
     ["物の番号", "a.b: Creation complete [id=abc/1]", "a.b: Creation complete"],
     [
       "役割の住所",
-      `User: arn:aws:iam::${number}:role/x is not authorized`,
+      `User: arn:aws:iam::${NUMBER}:role/x is not authorized`,
       "User: arn:*** is not authorized",
     ],
-    ["アカウント番号", `id ${number} です`, "id *** です"],
+    ["アカウント番号", `id ${NUMBER} です`, "id *** です"],
     ["配信の住所", "https://d1ab2.cloudfront.net/", "https://***/"],
     ["配信の番号", "distribution E1AB2CD3EF4GH5", "distribution ***"],
     ["データベースの番号", `cluster ${"a1".repeat(13)}`, "cluster ***"],
@@ -209,6 +164,82 @@ describe("公開の記録に出すもの", () => {
   it("断られた操作の名前は残す", () => {
     const line = "not authorized to perform: wafv2:CreateWebACL";
     expect(clean(line)).toBe(line);
+  });
+});
+
+describe("断られた理由の取り出し", () => {
+  const errors = (...lines: string[]) =>
+    spawnSync(
+      "bash",
+      ["-c", "sed -E -f infra/ci/clean.sed | awk -f infra/ci/errors.awk"],
+      { encoding: "utf8", input: lines.join("\n") },
+    ).stdout.split("\n");
+  // Terraform が、題のあとに付けるもの
+  const where = [
+    "",
+    "  with a.b,",
+    "  on a.tf line 1, in resource:",
+    "   1: x",
+  ];
+
+  it("あとの文に入って折り返された返事を、1行で出す", () => {
+    expect(
+      errors(
+        "a.b: Creating...",
+        "Error: creating X",
+        ...where,
+        "",
+        "operation error Y: https response error StatusCode: 403, RequestID: r, api",
+        `error AccessDenied: User: arn:aws:iam::${NUMBER}:role/x is not`,
+        "authorized to perform: example:Create",
+        "",
+        "Warning: z",
+        "",
+        "api error W: no",
+      ),
+    ).toEqual([
+      "Error: creating X",
+      "  with a.b,",
+      "https response error StatusCode: 403, RequestID: r, api error AccessDenied: User: arn:*** is not authorized to perform: example:Create",
+      "",
+    ]);
+  });
+
+  it("題に入った返事を、2回出さない", () => {
+    expect(
+      errors("Error: creating X: api error ValidationError: bad", ...where),
+    ).toEqual([
+      "Error: creating X: ",
+      "  with a.b,",
+      "api error ValidationError: bad",
+      "",
+    ]);
+  });
+
+  it("2つ断られたら、両方を出す。AWS の返事がなければ、そう出す", () => {
+    expect(errors("Error: x", "", "api error A: one", "Error: y", "")).toEqual([
+      "Error: x",
+      "api error A: one",
+      "Error: y",
+      "AWS の返事を取り出せなかった",
+      "",
+    ]);
+  });
+
+  it("長い返事は上限で切り、切るところの番号の一部を残さない", () => {
+    const limit = Number(
+      readFileSync("infra/ci/errors.awk", "utf8").match(/limit = (\d+)/)?.[1],
+    );
+    // 番号が、ちょうど上限をまたぐ
+    const start = "api error A: ";
+    const filler = "x".repeat(limit - start.length - 6);
+    const line = errors(
+      "Error: x",
+      "",
+      `${start}${filler} ${NUMBER} ${"y".repeat(limit)}`,
+    )[1];
+    expect(line).toHaveLength(limit);
+    expect(line).not.toContain("1");
   });
 });
 

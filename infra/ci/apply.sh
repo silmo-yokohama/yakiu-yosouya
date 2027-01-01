@@ -44,12 +44,9 @@ change() {
   grep 'complete' "${work}/log.txt" | clean
 }
 
-# 断られた操作の名前と理由、どの設定で起きたかだけを出す
+# 番号の途中で切らないよう、消してから取り出す
 errors() {
-  grep -E 'Error:|  with ' "${work}/log.txt" | clean
-  # AWS の返事は途中で折り返されるので、エラーごとに1行へつなぐ。番号の途中で切らないよう、消してから短くする
-  sed 's/^Error: /\x01/' "${work}/log.txt" | tr '\n\001' ' \n' | clean |
-    { grep -oE '(https response error|api error) .*' || echo "AWS の返事を取り出せなかった"; } | cut -c1-400
+  clean <"${work}/log.txt" | awk -f ci/errors.awk
 }
 
 # 無料プランに入れないまま守り（WAF）が残ると、置いてあるだけで料金がかかる
