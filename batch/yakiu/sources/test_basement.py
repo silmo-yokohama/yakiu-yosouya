@@ -64,6 +64,16 @@ def test_引用符や改行の入った名前も読む() -> None:
         {**BATTER, "Stats": {"war": {}, "bat": {}, "pit": {}, "fld": []}},
         {**BATTER, "Stats": {"war": {"WAR": 1.0}, "bat": {"PA": 1}, "fld": [], "pit": {}}},
         {**BATTER, "Stats": {"war": {"WAR": "1.0"}, "bat": {}, "fld": [], "pit": {}}},
+        # 合計はあるのに、内訳が空
+        {
+            **BATTER,
+            "Stats": {
+                "war": {"WAR": 5, "batWAR": None, "runnWAR": 0, "fldWAR": 0, "pitWAR": None},
+                "bat": {"PA": 480.0},
+                "fld": [],
+                "pit": {},
+            },
+        },
         "選手ではない",
     ],
 )

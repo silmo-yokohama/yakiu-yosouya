@@ -10,7 +10,7 @@
 
 import json
 import sys
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date
 from itertools import batched
@@ -35,6 +35,10 @@ from yakiu.sources.basement import PlayerYear, read_players
 DH_FROM = 2027
 # 割合の試し。足さない、半分、全部
 SHARES = (0.0, 0.5, 1.0)
+# last_team に書く、12球団の外（海外、独立リーグなど）
+OUTSIDE = "outside"
+# 投手が1回に取るアウトの数。投げた量を、打席の数と比べられる形にする
+OUTS = 3
 # 乱数の種。同じ材料なら、いつ動かしても同じ答えにする
 SEED = 2027
 
@@ -65,7 +69,8 @@ class PlayerInput:
     # 来日1年目の野手だけに要る、守れる位置
     positions: frozenset[str]
     available: float
-    # 途中で移った選手だけに要る、前の年の最後の球団
+    # 前の年の最後の球団。途中で移った選手と、一軍の記録がなく、
+    # 一昨年と違う球団にいる選手に要る。12球団の外にいたなら OUTSIDE
     last_team: str | None
 
 
@@ -88,6 +93,14 @@ class Inputs:
 
 class InputError(ValueError):
     """材料がそろっていないか、形が違う。"""
+
+
+def _flag(value: object) -> bool:
+    """true か false だけを受ける。"false" という文字を、真と読まないため。"""
+    if not isinstance(value, bool):
+        message = f"true か false ではない: {value!r}"
+        raise TypeError(message)
+    return value
 
 
 def read_inputs(text: str) -> Inputs:
@@ -114,9 +127,9 @@ def read_inputs(text: str) -> Inputs:
                 PlayerInput(
                     player_id=str(each["id"]),
                     next_team=each["team"],
-                    pitcher=bool(each["pitcher"]),
+                    pitcher=_flag(each["pitcher"]),
                     born=date.fromisoformat(each["born"]) if each.get("born") else None,
-                    newcomer=bool(each.get("newcomer", False)),
+                    newcomer=_flag(each.get("newcomer", False)),
                     positions=frozenset(each.get("positions", ())),
                     available=float(each.get("available", 1.0)),
                     last_team=each.get("last_team"),
@@ -140,6 +153,12 @@ def read_inputs(text: str) -> Inputs:
         message = "同じ選手が2回載っている"
         raise InputError(message)
     used = {team for each in inputs.players for team in (each.next_team, each.last_team) if team}
+    empty = [
+        team for team, each in inputs.teams.items() if any(sum(record) == 0 for record in each.farm)
+    ]
+    if empty:
+        message = f"二軍の勝敗が空の球団がある: {empty}"
+        raise InputError(message)
     unplaced = [
         each.player_id
         for each in inputs.players
@@ -149,7 +168,7 @@ def read_inputs(text: str) -> Inputs:
     if unplaced:
         message = f"来日1年目の野手の守れる位置がないか、書き方が違う: {unplaced}"
         raise InputError(message)
-    unknown = used - set(LEAGUE_OF)
+    unknown = (used - {OUTSIDE} | set(inputs.key_players)) - set(LEAGUE_OF)
     if unknown:
         message = f"知らない球団がある: {sorted(unknown)}"
         raise InputError(message)
@@ -176,6 +195,29 @@ def _by_player(rows: Iterable[PlayerYear]) -> dict[str, list[PlayerYear]]:
     return found
 
 
+def _last_team(
+    player_id: str, entry: PlayerInput | None, teams: set[str], earlier: set[str]
+) -> str | None:
+    """前の年の最後の球団。BASEMENT から決まらなければ、手で書いてもらうために止める。"""
+    given = entry.last_team if entry else None
+    if given:
+        if teams and given not in teams:
+            message = f"{player_id} の前の年の球団が、BASEMENT の記録と違う"
+            raise InputError(message)
+        return None if given == OUTSIDE else given
+    if len(teams) == 1:
+        return next(iter(teams))
+    # 途中で移った選手は、どちらが最後か分からない。一軍の記録がない年は、どこにいたか分からない。
+    # どちらも、翌年と同じ球団の記録があれば、そこにいたと見る
+    known = teams or earlier
+    if not known:
+        return None
+    if entry is None or entry.next_team not in known:
+        message = f"{player_id} の前の年の最後の球団が要る"
+        raise InputError(message)
+    return entry.next_team
+
+
 def build_players(
     inputs: Inputs, last: Iterable[PlayerYear], before: Iterable[PlayerYear]
 ) -> list[Player]:
@@ -187,22 +229,16 @@ def build_players(
         entry = entered.get(player_id)
         rows = last_years.get(player_id, [])
         teams = {row.team for row in rows}
-        last_team = entry.last_team if entry else None
-        if last_team is None and len(teams) > 1:
-            # 途中で移った選手は、どちらが最後か BASEMENT からは分からない
-            if entry is None or entry.next_team is None or entry.next_team not in teams:
-                message = f"{player_id} の前の年の最後の球団が要る"
-                raise InputError(message)
-            last_team = entry.next_team
+        earlier = {row.team for row in before_years.get(player_id, [])}
         players.append(
             Player(
                 player_id=player_id,
                 # 一覧にいない選手は、投げた回の打者数の目安が打席より多ければ投手と見る
                 pitcher=entry.pitcher
                 if entry
-                else 3 * sum(row.innings for row in rows) > sum(row.appearances for row in rows),
+                else OUTS * sum(row.innings for row in rows) > sum(row.appearances for row in rows),
                 born=entry.born if entry else None,
-                last_team=last_team or next(iter(teams), None),
+                last_team=_last_team(player_id, entry, teams, earlier),
                 next_team=entry.next_team if entry else None,
                 last=_season(rows),
                 before=_season(before_years.get(player_id, [])),
@@ -236,20 +272,32 @@ def _rate(record: tuple[int, int]) -> float:
 
 
 def run_forecast(
-    inputs: Inputs, last: Sequence[PlayerYear], before: Sequence[PlayerYear], dice: Dice
+    inputs: Inputs,
+    last: Sequence[PlayerYear],
+    before: Sequence[PlayerYear],
+    dice: Callable[[], Dice],
 ) -> dict[str, object]:
-    """12球団ぶんの数字。文はこのあとに書く。"""
+    """12球団ぶんの数字。文はこのあとに書く。
+
+    dice は、いつも同じ目が出る乱数を、新しく作って返す。リーグごと、キーマンごとに初めから使い、
+    1人を替えたときに、関係のない球団の割合が動かないようにする。
+    """
     players = build_players(inputs, last, before)
     by_id = {each.player_id: each for each in players}
     leagues = []
     for league in League:
-        teams = forecast(materials(inputs, players, league), dice)
+        teams = forecast(materials(inputs, players, league), dice())
         rows = [_row(inputs, by_id, teams, each, dice) for each in teams]
         leagues.append({"league": league.value, "teams": rows})
-    names = {row.player_id: row.name for row in last}
+    names = {row.player_id: row.name for row in (*before, *last)}
+    unseen = [
+        each.player_id for each in players if each.last is None and each.before and each.last_team
+    ]
     gone = [each.player_id for each in players if each.next_team is None]
     return {
         "leagues": leagues,
+        # 前の年に一軍の記録がなく、球団にはいたと見た選手。海外から戻った人などがいないか、人が見る
+        "unseen": [f"{player_id} {names.get(player_id, '')}" for player_id in unseen],
         # 載せ忘れが、そのまま「出た選手」になるので、人が見て確かめる
         "gone": [f"{player_id} {names.get(player_id, '')}" for player_id in gone],
     }
@@ -260,7 +308,7 @@ def _row(
     players: Mapping[str, Player],
     league: Sequence[TeamForecast],
     each: TeamForecast,
-    dice: Dice,
+    dice: Callable[[], Dice],
 ) -> dict[str, object]:
     key = inputs.key_players.get(each.team)
     effect = None
@@ -270,7 +318,7 @@ def _row(
             message = f"{each.team} のキーマンが、その球団にいない"
             raise InputError(message)
         added = key.good_war - projected_war(player) * player.available
-        effect = asdict(key_player_effect(league, each.team, added, dice))
+        effect = asdict(key_player_effect(league, each.team, added, dice()))
     return {
         "team": each.team,
         "wins": each.wins,
@@ -327,8 +375,10 @@ def main(arguments: Sequence[str]) -> int:
         sys.stderr.write(f"{__doc__}\n")
         return 2
     years = [_load(group) for group in batched(paths, 3, strict=True)]
-    dice = Random(SEED)  # noqa: S311 秘密には使わない
-    result = run_forecast(*years[0], dice) if command == "forecast" else run_trial(years)
+    if command == "forecast":
+        result: object = run_forecast(*years[0], lambda: Random(SEED))  # noqa: S311 秘密には使わない
+    else:
+        result = run_trial(years)
     sys.stdout.write(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
     return 0
 

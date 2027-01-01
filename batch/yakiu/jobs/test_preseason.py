@@ -92,15 +92,19 @@ def test_二軍の勝敗を勝率に直す() -> None:
 def test_一覧にいない去年の選手は出た選手と見て名前を知らせる() -> None:
     data = raw()
     dropped = str(players_of(data).pop()["id"])
-    result = run_forecast(read_inputs(json.dumps(data)), LAST, [], dice())
+    result = run_forecast(read_inputs(json.dumps(data)), LAST, [], dice)
     assert result["gone"] == [f"{dropped} 見本{dropped}"]
+
+
+def rows_of(result: dict[str, object]) -> list[dict[str, object]]:
+    leagues = cast("list[dict[str, list[dict[str, object]]]]", result["leagues"])
+    return [row for each in leagues for row in each["teams"]]
 
 
 def test_12球団ぶんの数字と去年の順位と空きを返す() -> None:
     data = raw() | {"key_players": {"t": {"id": LAST[0].player_id, "good_war": 2.43}}}
-    result = run_forecast(read_inputs(json.dumps(data)), LAST, [], dice())
-    leagues = cast("list[dict[str, list[dict[str, object]]]]", result["leagues"])
-    rows = [row for each in leagues for row in each["teams"]]
+    result = run_forecast(read_inputs(json.dumps(data)), LAST, [], dice)
+    rows = rows_of(result)
     assert {row["team"] for row in rows} == set(TEAMS)
     [hanshin] = [row for row in rows if row["team"] == "t"]
     assert (hanshin["lastRank"], hanshin["openings"]) == (1, 5)
@@ -113,7 +117,7 @@ def test_12球団ぶんの数字と去年の順位と空きを返す() -> None:
 def test_キーマンがその球団にいなければ止まる() -> None:
     data = text(key_players={"g": {"id": LAST[0].player_id, "good_war": 3}})
     with pytest.raises(InputError, match="キーマン"):
-        run_forecast(read_inputs(data), LAST, [], dice())
+        run_forecast(read_inputs(data), LAST, [], dice)
 
 
 def test_途中で移って残った選手は残った球団を前の球団と見る() -> None:
@@ -135,6 +139,42 @@ def test_途中で移ってから出た選手は前の年の最後の球団が�
         build_players(read_inputs(text(players=[entry])), moved, [])
     [player] = build_players(read_inputs(text(players=[entry | {"last_team": "g"}])), moved, [])
     assert (player.last_team, player.next_team) == ("g", None)
+
+
+def test_前の年に一軍の記録がない選手は一昨年と同じ球団なら残ったと見て知らせる() -> None:
+    data = raw()
+    players_of(data).append({"id": "rest", "team": "t", "pitcher": True})
+    inputs, before = read_inputs(json.dumps(data)), [year_of("rest", "t", 5.0)]
+    [player] = [each for each in build_players(inputs, LAST, before) if each.player_id == "rest"]
+    assert (player.last_team, player.next_team) == ("t", "t")
+    assert run_forecast(inputs, LAST, before, dice)["unseen"] == ["rest 見本rest"]
+
+
+def test_前の年に一軍の記録がなく球団が変わった選手は前の球団が要る() -> None:
+    entry = {"id": "rest", "team": "g", "pitcher": True}
+    before = [year_of("rest", "t", 5.0)]
+    with pytest.raises(InputError, match="最後の球団"):
+        build_players(read_inputs(text(players=[entry])), [], before)
+    for given, expected in (("t", "t"), ("outside", None)):
+        inputs = read_inputs(text(players=[entry | {"last_team": given}]))
+        [player] = build_players(inputs, [], before)
+        assert player.last_team == expected
+
+
+def test_手で書いた前の球団が記録と違えば止まる() -> None:
+    entry = {"id": "m", "team": "db", "pitcher": False, "last_team": "g"}
+    with pytest.raises(InputError, match="記録と違う"):
+        build_players(read_inputs(text(players=[entry])), [year_of("m", "t")], [])
+
+
+def test_キーマンを足してもほかの割合は動かず足す勝ちが0なら変わらない() -> None:
+    key = {"t": {"id": LAST[0].player_id, "good_war": 0.43}}
+    before = rows_of(run_forecast(read_inputs(text()), LAST, [], dice))
+    after = rows_of(run_forecast(read_inputs(text(key_players=key)), LAST, [], dice))
+    assert [row["finish"] for row in before] == [row["finish"] for row in after]
+    [hanshin] = [row for row in after if row["team"] == "t"]
+    effect = cast("dict[str, tuple[int, int]]", hanshin["keyPlayerEffect"])
+    assert effect["top3"][0] == effect["top3"][1]
 
 
 def test_一覧にいない選手は投げた回が多ければ投手と見る() -> None:
@@ -168,6 +208,18 @@ def _unknown_team(data: Raw) -> None:
     players_of(data)[0]["team"] = "zz"
 
 
+def _unknown_key_team(data: Raw) -> None:
+    data["key_players"] = {"hanshin": {"id": LAST[0].player_id, "good_war": 3}}
+
+
+def _flag_in_words(data: Raw) -> None:
+    players_of(data)[0]["pitcher"] = "false"
+
+
+def _without_farm_games(data: Raw) -> None:
+    cast("dict[str, dict[str, object]]", data["teams"])["t"]["farm"] = [[0, 0], [1, 1]]
+
+
 def _newcomer(data: Raw, **changed: object) -> None:
     entry = {"id": "new", "team": "t", "pitcher": False, "newcomer": True}
     players_of(data).append(entry | changed)
@@ -188,6 +240,9 @@ def _unknown_position(data: Raw) -> None:
         (_without_runs, "形"),
         (_twice, "2回"),
         (_unknown_team, "知らない球団"),
+        (_unknown_key_team, "知らない球団"),
+        (_flag_in_words, "true か false"),
+        (_without_farm_games, "二軍"),
         (_without_position, "守れる位置"),
         (_unknown_position, "守れる位置"),
     ],
@@ -241,3 +296,5 @@ def test_ファイルを読んで答えを書き出す(tmp_path: Path, capsys: p
     paths = [str(tmp_path / name) for name in ("in.json", "y.js", "y.js")]
     assert main(["trial", *paths]) == 0
     assert len(json.loads(capsys.readouterr().out)) == 9
+    assert main(["forecast", *paths]) == 0
+    assert set(json.loads(capsys.readouterr().out)) == {"leagues", "unseen", "gone"}

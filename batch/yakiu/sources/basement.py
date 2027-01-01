@@ -32,6 +32,8 @@ TEAM_MARKS: Mapping[str, str] = {
 }
 # 守備の位置ではないもの
 NOT_FIELD = frozenset({"DH", "P"})
+# WAR の合計と内訳の和の、丸めでずれてよい幅
+ROUNDING = 0.05
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,16 +113,24 @@ def _player(row: object) -> PlayerYear:
     if total is None:
         message = f"{player_id} の WAR がない"
         raise PageError(message)
+    offense = (_number(war, "batWAR", player_id) or 0.0) + (
+        _number(war, "runnWAR", player_id) or 0.0
+    )
+    defense = _number(war, "fldWAR", player_id) or 0.0
+    pitching = _number(war, "pitWAR", player_id) or 0.0
+    # 投手の打つ分のように、もともと空の列がある。あるはずの列が空かどうかは、合計と照らして見分ける
+    if abs(total - offense - defense - pitching) > ROUNDING:
+        message = f"{player_id} の WAR の内訳が、合計と合わない"
+        raise PageError(message)
     places = [str(_table(each, player_id).get("POS")) for each in fielding]
     return PlayerYear(
         player_id=player_id,
         name=str(record.get("nameJ") or record.get("nameSponavi") or ""),
         team=TEAM_MARKS[mark],
         war=total,
-        offense=(_number(war, "batWAR", player_id) or 0.0)
-        + (_number(war, "runnWAR", player_id) or 0.0),
-        defense=_number(war, "fldWAR", player_id) or 0.0,
-        pitching=_number(war, "pitWAR", player_id) or 0.0,
+        offense=offense,
+        defense=defense,
+        pitching=pitching,
         appearances=int(_number(bat, "PA", player_id) or 0),
         innings=_number(pitched, "IP", player_id) or 0.0,
         fip_minus=_number(pitched, "FIP-", player_id),
