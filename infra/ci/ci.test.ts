@@ -24,6 +24,22 @@ function command(name: string, script: string) {
   writeFileSync(file, `#!/usr/bin/env bash\n${script}`);
   chmodSync(file, 0o755);
 }
+/** infra/ci のスクリプトを、まねたコマンドで動かす */
+function run(script: string, args: string[], env: Record<string, string> = {}) {
+  const { status, stdout } = spawnSync(
+    "bash",
+    [`infra/ci/${script}`, ...args],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ...env,
+        PATH: `${folder}:${process.env.PATH}`,
+      },
+    },
+  );
+  return { status, stdout };
+}
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "ci-"));
 });
@@ -58,19 +74,10 @@ case "$1 $2" in
   apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then printf '%s\\n' 'Error: x' 'api error A: arn:aws:iam::${NUMBER}:role/x ${NUMBER}'; exit 1; fi; echo "a.b: Creation complete" ;;
 esac`,
   );
-  const { status, stdout } = spawnSync(
-    "bash",
-    ["infra/ci/apply.sh", "stg", mode],
-    {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        TF_STATE_BUCKET: "example",
-        AWS_REGION: "example",
-        PATH: `${folder}:${process.env.PATH}`,
-      },
-    },
-  );
+  const { status, stdout } = run("apply.sh", ["stg", mode], {
+    TF_STATE_BUCKET: "example",
+    AWS_REGION: "example",
+  });
   const did = readFileSync(join(folder, "log"), "utf8")
     .split("\n")
     .filter((line) => /^(plan|apply)/.test(line))
@@ -254,19 +261,10 @@ case "$*" in
   *) echo bucket ;;
 esac`,
     );
-    const { status, stdout } = spawnSync(
-      "bash",
-      ["infra/ci/deploy.sh", "prod", folder],
-      {
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          GITHUB_RUN_ID: "1",
-          GITHUB_RUN_ATTEMPT: "1",
-          PATH: `${folder}:${process.env.PATH}`,
-        },
-      },
-    );
+    const { status, stdout } = run("deploy.sh", ["prod", folder], {
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+    });
     return {
       status,
       stdout,
@@ -297,31 +295,40 @@ esac`,
   });
 });
 
+// 仕様: PRC-budget
+// 設計: ARC-guards
 describe("check-stops.sh", () => {
   /** build は、組み立てを呼んだときのまね。once は、同じ言葉で最初に着いた1回だけ成り立つ */
-  function check(build: string, used = 1) {
+  function check(build: string, { used = 1, limit = "1" } = {}) {
     command(
       "aws",
       `once() { mkdir "${folder}/$1" 2>/dev/null; }
 answer="\${@: -1}"
 case "$*" in
+  *get-function*) echo ${limit} ;;
   *'"share":0'*) echo '{"errorType":"OverBudgetError"}' >"$answer"; echo Unhandled ;;
   *usage*) echo '{"stg":{"DPU":${used},"MB":0.1}}' >"$answer"; echo None ;;
   *) ${build} ;;
 esac`,
     );
-    const { status, stdout } = spawnSync(
-      "bash",
-      ["infra/ci/check-stops.sh", "stg"],
-      {
-        encoding: "utf8",
-        env: { ...process.env, PATH: `${folder}:${process.env.PATH}` },
-      },
-    );
-    return { status, stdout };
+    return run("check-stops.sh", ["stg"]);
   }
   const works = `echo '{}' >"$answer"; echo None`;
   const refuses = "echo '(TooManyRequestsException)' >&2; exit 254";
+
+  it("動いている間だけ断る作りなら、重ねて呼ぶので通る", () => {
+    const busy = `if once busy; then sleep 1; rmdir "${folder}/busy"; ${works}; else ${refuses}; fi`;
+    expect(check(busy).status).toBe(0);
+  });
+
+  it.each(["2", "None"])("上限が%sなら、呼ばずに失敗にする", (limit) => {
+    const { status, stdout } = check(`touch "${folder}/called"; ${works}`, {
+      limit,
+    });
+    expect(status).toBe(1);
+    expect(stdout).toContain("設定が付いていない");
+    expect(existsSync(join(folder, "called"))).toBe(false);
+  });
 
   it("1つだけ動いて、ほかが断られれば通る", () => {
     expect(check(`if once a; then ${works}; else ${refuses}; fi`).status).toBe(
@@ -349,7 +356,7 @@ esac`,
   });
 
   it("使った量が読めなければ、失敗にする", () => {
-    expect(check(works, 0).status).toBe(1);
+    expect(check(works, { used: 0 }).status).toBe(1);
   });
 });
 

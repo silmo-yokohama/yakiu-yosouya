@@ -27,6 +27,16 @@ fi
 echo "${said}"
 grep -q OverBudgetError <<<"${said}" || { echo "::error::ほかの理由で止まった"; exit 1; }
 
+# 動く数だけを見ると、上限が2以上でも通る。設定が1なのを先に見る
+for name in batch build; do
+  limit="$(aws lambda get-function --function-name "$(program_name "${place}" "${name}")" \
+    --query Concurrency.ReservedConcurrentExecutions --output text)"
+  if [ "${limit}" != 1 ]; then
+    echo "::error::${name} に、同時に動く数を1つにする設定が付いていない（${limit}）"
+    exit 1
+  fi
+done
+
 # 同じプログラムをいっぺんに呼ぶ。1回が数秒で終わるので、間を空けると重ならない
 calls=5
 work="$(mktemp -d)"
