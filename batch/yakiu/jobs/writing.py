@@ -85,6 +85,8 @@ class Done:
     written: list[str] = field(default_factory=list)
     # 文を外し、材料と計算か、採点だけを出した試合と、その理由
     bare: dict[str, str] = field(default_factory=dict)
+    # bare のうち、再生で前の文を元に戻した試合（PRC-replay）
+    kept: list[str] = field(default_factory=list)
     # 先発が分からないか、計算できない試合
     skipped: list[str] = field(default_factory=list)
     # 時間が足りず、次の回に回した試合

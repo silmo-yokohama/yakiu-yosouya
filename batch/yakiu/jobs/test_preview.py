@@ -1,5 +1,5 @@
 # 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop
-# 設計: ARC-pages, ARC-notes, DAT-predictions, DAT-reviews, DAT-comments
+# 設計: ARC-pages, ARC-notes, DAT-predictions, DAT-reviews, DAT-comments, DAT-aside
 """架空の写しと架空の Claude API で、画面に渡すデータができるまでを見る。"""
 
 import json
@@ -232,6 +232,49 @@ def test_もう一度動かすと同じ日を書き直す() -> None:
     world.preview(*REPLIES)
     assert len(world.preview(*REPLIES).predictions.written) == 1
     assert len(world.put) == 2
+
+
+def test_書き直しで文を書けなければ前の文に戻す() -> None:
+    world = World()
+    world.preview(*REPLIES)
+    # 予想と一言2つが、どれも書けない。答え合わせは前のものが戻るので、頼まない
+    done = world.preview(*[TimeoutError("x")] * 3)
+    assert [len(x.kept) for x in (done.predictions, done.reviews, done.comments)] == [1, 0, 2]
+    assert world.put[1] == world.put[0]
+    # 予想は書けても、答え合わせを書けなければ、予想も前のものに戻す
+    other = {**WITH_FIGURES, "teaser": {"text": "先発が粘るやろ。", "facts": ["f2"]}}
+    done = world.preview(other, CLEAN, *[TimeoutError("x")] * 3)
+    assert (len(done.predictions.written), len(done.reviews.kept)) == (1, 1)
+    assert world.put[2] == world.put[0]
+
+
+def test_書けないまま途中で止まっても続きで前の文に戻す(monkeypatch: pytest.MonkeyPatch) -> None:
+    world = World()
+    world.preview(*REPLIES)
+    with monkeypatch.context() as patch:
+        # 文のない予想を残した直後に打ち切られた形
+        patch.setattr("yakiu.jobs.preview.put_back", _cut)
+        with pytest.raises(KeyboardInterrupt):
+            world.preview(TimeoutError("x"))
+    done = world.preview(*REPLIES[4:], wanted=DAY + timedelta(days=GAMES - 2), more=True)
+    assert len(done.predictions.kept) == 1
+    assert world.put[1] == world.put[0]
+
+
+def _cut(*_: object) -> None:
+    raise KeyboardInterrupt
+
+
+def test_続きの回で答え合わせを書けなくても前の文に戻す() -> None:
+    world = World()
+    world.preview(*REPLIES)
+    clock = chain([1800, 1800, 1700], repeat(1500))
+    other = {**WITH_FIGURES, "teaser": {"text": "先発が粘るやろ。", "facts": ["f2"]}}
+    world.preview(other, CLEAN, clock=clock)
+    day = DAY + timedelta(days=GAMES - 2)
+    done = world.preview(TimeoutError("x"), *REPLIES[4:], wanted=day, more=True)
+    assert len(done.reviews.kept) == 1
+    assert world.put[2] == world.put[0]
 
 
 def test_1回の長さを超えたら残りを次の回に回し続きだけを書く() -> None:

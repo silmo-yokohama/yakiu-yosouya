@@ -199,6 +199,7 @@ def _preview(desk: Desk, event: Event) -> Answer:
             name: {
                 "書けた": len(x.written),
                 "文を外した": len(x.bare),
+                "前の文を残した": len(x.kept),
                 "飛ばした": len(x.skipped),
                 "時間が足りない": len(x.left),
             }

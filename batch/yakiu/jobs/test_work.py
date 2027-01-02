@@ -251,7 +251,7 @@ def test_試しに書かせるのは検証環境だけで置き場がなけれ�
 def test_試した結果は日付と数と額だけを返しわけは中の記録に残す(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    done = Done(written=["g1"], bare={"g2": "見本の理由"}, left=["g3"])
+    done = Done(written=["g1"], bare={"g2": "見本の理由"}, kept=["g2"], left=["g3"])
 
     def write(
         studio: Studio, _copies: object, put: Callable[[str, str], None], **options: object
@@ -268,7 +268,13 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     answer = run(office.desk, {"job": "preview"})
     assert office.data == {SITE_FILE: "{}"}
     assert answer["試した日"] == "2031-05-03"
-    counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 1}
+    counts = {
+        "書けた": 1,
+        "文を外した": 1,
+        "前の文を残した": 1,
+        "飛ばした": 0,
+        "時間が足りない": 1,
+    }
     assert answer["予想"] == counts
     assert answer["残り"] == 1
     assert answer["確かめを通らなかった回数"] == 2

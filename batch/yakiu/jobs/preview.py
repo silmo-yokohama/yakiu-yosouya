@@ -1,5 +1,5 @@
 # 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop, PRC-budget
-# 設計: ARC-services, ARC-pages
+# 設計: ARC-services, ARC-pages, DAT-aside
 """昨季の1日分の試合を書かせ、検証環境のページで見られるようにする。公開はしない。
 
 動かすたびに1日ずつ増え、前に書かせた日は、過去の答え合わせからたどれる。
@@ -27,11 +27,12 @@ from yakiu.jobs.writing import (
     write_predictions,
     write_reviews,
 )
+from yakiu.store.aside import put_back, set_aside
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import finished_between
 from yakiu.store.switches import switches_of
-from yakiu.store.writings import clear_day, comments_between, stored_on
+from yakiu.store.writings import comments_between, stored_on
 
 # 1回の中で、新しく書き始めてよい秒数。
 # 長く待つうちに返事を受け取れないことがあるので、短く切り、続きを頼んでもらう
@@ -69,6 +70,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
 
     wanted は書かせる日。なければ、記録のそろった最後の日。
     more は、前の回が書き残した分だけを書く。偽なら、その日を最初から書き直す。
+    書き直しで文を外した試合は、前の文があれば、それを元に戻す。
     """
     database = studio.database
     rows = restore(database, shelf, Outcome(), season, teams=teams)
@@ -89,12 +91,14 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     whole_time = studio
     studio = _one_turn(studio)
     if not more:
-        clear_day(database, here, day)
+        set_aside(database, here, day)
     predictions = write_predictions(
         _at(studio, day, _MORNING),
         replace(whole.morning, plans=plans),
         book_of(past, LEAGUE_OF),
     )
+    # 予想が戻れば、前の答え合わせも一緒に戻り、下の write_reviews は飛ばす
+    predictions.kept = put_back(database, day)
     # 開幕の日は、前の日までの記録がないので計算できない。額のかかる一言を書かせる前に止める
     if not stored_on(database, day):
         message = "1試合も予想を残せなかった"
@@ -106,10 +110,12 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         last_try=True,
         turn=night.remaining,
     )
+    reviews.kept = put_back(database, day)
     games = (*past, *whole.results)
     told = _comments(database, day)
     orders = {x: y for x, y in _ORDERS.items() if x not in told}
     comments = write_comments(night, games, orders, day)
+    comments.kept = put_back(database, day, comments.bare)
     days = sorted({x.key.game_date for x in rows})
     written = {x: y for x in days if (y := stored_on(database, x))}
     latest = max(written)
