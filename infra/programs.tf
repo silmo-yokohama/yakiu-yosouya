@@ -112,6 +112,7 @@ resource "aws_lambda_function" "batch" {
         PLACE       = var.place
         ALERT_TOPIC = local.alert_topic
         CLUSTER_IDS = local.cluster_ids[var.place]
+        CLAUDE_IDS  = "${local.parameters[var.place]}claude-ids"
       },
       # 取得したページの写しを書くのは本番だけ
       var.place == "prod" ? { COPIES_BUCKET = aws_s3_bucket.main["copies"].id } : {},

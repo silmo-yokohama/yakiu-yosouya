@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 import boto3
+from anthropic import Anthropic
 
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs.gate import Gate
@@ -17,6 +18,7 @@ from yakiu.store.clusters import read_clusters
 from yakiu.store.connect import connect
 from yakiu.store.copies import Copies
 from yakiu.store.usage import read_usage
+from yakiu.writer import claude
 
 NOTHING = Usage(0, 0)
 
@@ -39,6 +41,11 @@ def handler(event: Event, _context: object) -> Answer:
             for place in Place
         }
 
+    def connect_claude() -> Anthropic:
+        # 番号は、手で置く（docs/operations/runbook.md）
+        ids = claude.read_ids(boto3.client("ssm"), os.environ["CLAUDE_IDS"])
+        return claude.connect(boto3.client("sts"), ids)
+
     def alert(subject: str, text: str) -> None:
         # SNS の件名は英数字だけなので、日本語は本文に入れる
         boto3.client("sns").publish(
@@ -51,6 +58,7 @@ def handler(event: Event, _context: object) -> Answer:
                 here=here,
                 used=used,
                 connect=lambda: connect(boto3.client("dsql"), mine, region),
+                connect_claude=connect_claude,
             ),
             open_pages=lambda limit: NpbPages(limit, time.sleep),
             copies=Copies(boto3.client("s3"), bucket) if bucket else None,

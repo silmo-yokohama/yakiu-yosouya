@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
+import httpx2
+
 from yakiu.store.database import Cursor, Value
 from yakiu.store.migrate import migrate
 
@@ -249,6 +251,23 @@ def moves_box(kind: str, name: str, number: int) -> str:
     return f"""<div class="half_inner_wrap"><h5>{kind}</h5><table><tr><td>{HOME}</td>
 <td>投手</td><td>99</td><td><a href="/bis/players/{number}.html">{name}</a></td></tr>
 </table></div>"""
+
+
+def claude_reply(*content: dict[str, object], stop: str = "end_turn") -> httpx2.Response:
+    """Claude API の返事。"""
+    return httpx2.Response(
+        200,
+        json={
+            "id": "msg_sample",
+            "type": "message",
+            "role": "assistant",
+            "model": "sample",
+            "content": list(content),
+            "stop_reason": stop,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 20, "output_tokens": 5},
+        },
+    )
 
 
 class _SqliteCursor:

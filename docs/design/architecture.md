@@ -115,7 +115,8 @@ Astro の側（`src/`）:
 
 ### Claude API
 
-- **つなぎ方:** `writer` の層から呼ぶ。鍵の文字は作らず、Lambda の役割を身分証にする（Workload Identity Federation）
+- **つなぎ方:** `writer` の層から呼ぶ。鍵の文字は作らず、Lambda の役割を身分証にする（Workload Identity Federation）。作りは [claude.py](../../batch/yakiu/writer/claude.py)
+- **つなぐ先の番号:** [鍵と変数の置き場所](../operations/environments.md#鍵と変数の置き場所) に、環境ごとに [手で置く](../operations/runbook.md#claude-api-につなぐ番号を置く)
 - **本物で通らなかったとき:** 鍵を1つ作り、AWS のパラメータストアに置く
 - **渡すもの:** 計算の終わった数字と、傾向のまとめ。AI に計算はさせない
 - **落ちているとき:** 判断材料と計算の結果だけを出す
@@ -124,7 +125,7 @@ Astro の側（`src/`）:
 
 - **つなぎ方:** `store` の層から、ふつうの PostgreSQL の書き方で読み書きする。ほかの PostgreSQL へ移せるように、DSQL だけの書き方を使わない
 - **形:** 試合ごとに変わらない番号を付ける。先々、試合に書き込みを結びつけられるようにするため。中身は [データの作り](data.md) にある
-- **入口:** AWS で動くプログラムは、使った量を確かめる [gate.py](../../batch/yakiu/jobs/gate.py) からだけデータベースを受け取る
+- **入口:** AWS で動くプログラムは、使った量を確かめる [gate.py](../../batch/yakiu/jobs/gate.py) からだけ、データベースと Claude API のつなぎを受け取る
 - **データの形:** 入れ替えのたびに、まだ当てていない変更を当てる（[DAT-migrations](data.md#dat-migrations-当て終えた変更)）
 - **落ちているとき:** その回の更新を止める。出ているページはそのまま読める
 

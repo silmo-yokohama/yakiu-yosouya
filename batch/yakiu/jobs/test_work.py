@@ -3,9 +3,11 @@
 from collections.abc import Callable
 from datetime import date
 
+import httpx2
 import pytest
+from anthropic import Anthropic
 
-from tests.samples import MemoryDatabase
+from tests.samples import MemoryDatabase, claude_reply
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
 from yakiu.jobs.backfill import Library, Progress, Shelf
@@ -30,10 +32,11 @@ class Office:
         self.pages: list[str] = []
         self.limits: list[int] = []
         self.page = page
+        self.claude_calls = 0
         database = MemoryDatabase()
         used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(4e-7, 1)}
         self.desk = Desk(
-            gate=Gate(here, lambda: used, lambda: database),
+            gate=Gate(here, lambda: used, lambda: database, self.connect_claude),
             open_pages=self.open_pages,
             copies=copies,
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
@@ -43,6 +46,12 @@ class Office:
     def open_pages(self, limit: int) -> Callable[[str], str]:
         self.limits.append(limit)
         return self.fetch
+
+    def connect_claude(self) -> Anthropic:
+        self.claude_calls += 1
+        answer = claude_reply({"type": "text", "text": "架空の見本"})
+        http = httpx2.Client(transport=httpx2.MockTransport(lambda _: answer))
+        return Anthropic(api_key="sample", http_client=http)
 
     def fetch(self, path: str) -> str:
         self.pages.append(path)
@@ -110,6 +119,18 @@ def test_検証環境からは取得元を読みに行かない(job: str) -> Non
     with pytest.raises(PermissionError):
         run(office.desk, {"job": job})
     assert office.pages == []
+
+
+@pytest.mark.parametrize("here", list(Place))
+def test_どちらの環境からもAIを呼べて使った量だけを返す(here: Place) -> None:
+    assert run(Office(here).desk, {"job": "claude"}) == {"入れた量": 20, "出た量": 5}
+
+
+def test_使った量の線を超えていればAIを呼ばずに止まる() -> None:
+    office = Office()
+    with pytest.raises(OverBudgetError):
+        run(office.desk, {"job": "claude", "share": 0})
+    assert office.claude_calls == 0
 
 
 def test_断られたら知らせて止まる() -> None:

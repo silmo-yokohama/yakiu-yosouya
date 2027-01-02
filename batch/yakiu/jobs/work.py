@@ -13,6 +13,7 @@ from yakiu.jobs.ingest import Outcome
 from yakiu.sources.npb_schedule import schedule_path
 from yakiu.store.migrate import migrate
 from yakiu.store.switches import Source, is_enabled, set_enabled
+from yakiu.writer.claude import check
 
 # 1軍の試合がある月。オープン戦から日本シリーズまで
 FIRST_MONTH = 3
@@ -108,11 +109,18 @@ def _backfill(desk: Desk, _: Event) -> Answer:
     }
 
 
+def _claude(desk: Desk, _: Event) -> Answer:
+    """鍵なしで Claude API を呼べるかを見る。返った文は返さない。"""
+    usage = check(desk.gate.open_claude()).usage
+    return {"入れた量": usage.input_tokens, "出た量": usage.output_tokens}
+
+
 JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
     "migrate": _migrate,
     "usage": _usage,
     "switch": _switch,
     "probe": _probe,
+    "claude": _claude,
     "backfill": _backfill,
 }
 
