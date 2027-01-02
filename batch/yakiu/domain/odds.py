@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from math import exp, lgamma, log
 
-from yakiu.domain.estimate import INNINGS
-from yakiu.domain.game import Side, leader
+from yakiu.domain.game import REGULATION, Side, leader
 from yakiu.domain.percent import WHOLE, to_percents
 from yakiu.domain.scoring import Score
 
@@ -116,9 +115,9 @@ def score_odds(home: float, visitor: float, extra_innings: int = EXTRA_INNINGS) 
 def _extra_inning(home: float, visitor: float) -> Iterator[tuple[Score, float]]:
     """延長の1回の得点と、その確率。"""
     # 散らばりも9つに分けると、9回ぶんを足したときに1試合の分布へ戻る
-    spread = SPREAD / INNINGS
-    bottom = _runs(home / INNINGS, spread, _MOST_INNING_RUNS)
-    for lead, share in enumerate(_runs(visitor / INNINGS, spread, _MOST_INNING_RUNS)):
+    spread = SPREAD / REGULATION
+    bottom = _runs(home / REGULATION, spread, _MOST_INNING_RUNS)
+    for lead, share in enumerate(_runs(visitor / REGULATION, spread, _MOST_INNING_RUNS)):
         for runs in range(lead + 1):
             yield Score(runs, lead), share * bottom[runs]
         yield Score(lead + 1, lead), share * (1 - sum(bottom[: lead + 1]))

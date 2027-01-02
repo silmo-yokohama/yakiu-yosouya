@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 
 from tests.records import pitching, play, record
-from yakiu.domain.feats import batting_feats, home_run_word, pitching_feats
+from yakiu.domain.feats import batter_kinds, batting_feats, home_run_word, pitching_feats
 from yakiu.domain.game import Kind, PitchingLine, Side, Status
 
 HR = Kind.HOME_RUN
@@ -32,7 +32,7 @@ def test_打者の記録(kinds: list[Kind], feats: list[str]) -> None:
     # ほかの選手と、相手チームの打席は数えない
     others = (play(Side.HOME, 9, 2, "乙", HR), play(Side.VISITOR, 9, 1, "甲", HR))
     game = record(0, "db", "c", (3, 0), plays=(*plays, *others))
-    assert list(batting_feats(game, Side.HOME, "甲")) == feats
+    assert list(batting_feats(batter_kinds(game, Side.HOME, "甲"))) == feats
 
 
 def _line(  # noqa: PLR0913 試すときの数を、名前つきで渡すため

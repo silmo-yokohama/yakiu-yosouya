@@ -4,7 +4,7 @@
 1球ごとの中身とトリプルプレーは、いまの記録からは分からないので入れない。
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 from yakiu.domain.game import (
     HITS,
@@ -19,6 +19,8 @@ from yakiu.domain.game import (
 from yakiu.domain.moments import OUTS_MADE
 
 GRAND_SLAM = 4
+# 記録の材料の、名前のあとに付ける言葉。AI への頼みごとも、この言葉で記録を見分ける
+FEAT_LABEL = "の記録: "
 # 猛打賞の安打の数
 PRIZE_HITS = 3
 MANY_HOME_RUNS = 2
@@ -36,10 +38,19 @@ def home_run_word(play: PlateAppearance) -> str:
     return f"{first}{'満塁' if play.rbi == GRAND_SLAM else ''}本塁打"
 
 
-def batting_feats(game: GameRecord, side: Side, player_id: str) -> Iterator[str]:
-    """打者1人の記録。"""
-    kinds = [x.kind for x in game.plays if x.side is side and x.batter_id == player_id]
-    if sum(x in HITS for x in kinds) >= PRIZE_HITS:
+def batter_kinds(game: GameRecord, side: Side, player_id: str) -> list[Kind]:
+    """打者1人の、打席の結果の全部。"""
+    return [x.kind for x in game.plays if x.side is side and x.batter_id == player_id]
+
+
+def hit_count(kinds: Sequence[Kind]) -> int:
+    """打席の結果のうち、安打の数。"""
+    return sum(x in HITS for x in kinds)
+
+
+def batting_feats(kinds: Sequence[Kind]) -> Iterator[str]:
+    """打者1人の記録。kinds は、その試合の打席の結果の全部。"""
+    if hit_count(kinds) >= PRIZE_HITS:
         yield "猛打賞"
     if kinds.count(Kind.HOME_RUN) >= MANY_HOME_RUNS:
         yield f"1試合{kinds.count(Kind.HOME_RUN)}本塁打"

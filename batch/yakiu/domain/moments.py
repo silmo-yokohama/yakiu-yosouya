@@ -167,13 +167,13 @@ def moment_texts(game: GameRecord) -> Iterator[str]:
     for x in turns:
         end = "、サヨナラ勝ち" if x is turns[-1] and walked_off(game) else ""
         yield (
-            f"{_half(x.side, x.inning)}に{_name(game, x.side)}が{x.runs}点を取って{x.what}{end}"
+            f"{_half(x.side, x.inning)}に{team_name(game, x.side)}が{x.runs}点を取って{x.what}{end}"
             f"。スコアは {x.home}-{x.visitor}"
         )
     yield from _deciding_text(game, turns, names)
     for scene in loaded_of(game):
         outs = f"{scene.outs}死" if scene.outs else "無死"
-        head = f"{_name(game, scene.side)}は{_half(scene.side, scene.inning)}に{outs}満塁"
+        head = f"{team_name(game, scene.side)}は{_half(scene.side, scene.inning)}に{outs}満塁"
         pitchers = "、".join(names.get(x, "") for x in scene.pitchers)
         yield (
             f"{head}とし、そこから{scene.runs}点"
@@ -187,7 +187,8 @@ def _deciding_text(
 ) -> Iterator[str]:
     """勝ったチームが、最後にリードを奪った打席。打席の記録だけで決まる回に限る。"""
     winner = leader(game.home_runs or 0, game.visitor_runs or 0)
-    last = next((x for x in reversed(turns) if x.what != "同点"), None)
+    # 勝ち負けの付いた試合で最後に形が変わった回は、勝ったチームがリードを奪った回になる
+    last = turns[-1] if turns else None
     if last is None or last.side is not winner:
         return
     plays = _halves(game).get((last.side, last.inning), ())
@@ -197,7 +198,7 @@ def _deciding_text(
     for count, play in enumerate(plays, 1):
         if sum(x.rbi for x in plays[:count]) >= need:
             yield (
-                f"決勝点は{_half(last.side, last.inning)}、{_name(game, last.side)}の"
+                f"決勝点は{_half(last.side, last.inning)}、{team_name(game, last.side)}の"
                 f"{names.get(play.batter_id, '')}の{'サヨナラの' if walked_off(game) else ''}"
                 f"{_WORDS.get(play.kind, '打席')}（打点{play.rbi}点）"
             )
@@ -208,5 +209,6 @@ def _half(side: Side, inning: int) -> str:
     return f"{inning}回{'裏' if side is Side.HOME else '表'}"
 
 
-def _name(game: GameRecord, side: Side) -> str:
+def team_name(game: GameRecord, side: Side) -> str:
+    """そのチームの短い呼び名。"""
     return SHORT_NAMES[game.key.team_of(side)]
