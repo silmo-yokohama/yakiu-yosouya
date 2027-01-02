@@ -271,37 +271,6 @@ const BASE: Omit<Prediction, "publishedAt"> = {
   swing: null,
   includesLastSeason: true,
   materials: MATERIALS,
-  absences: [
-    {
-      side: "visitor",
-      name: "霧笛",
-      position: "投手",
-      removedOn: "2031-04-30",
-      reason: "右ひじの張り。全治2〜3週間の見込み",
-      links: [
-        {
-          name: "見本スポーツ",
-          url: "https://sports.example.com/1",
-          site: "sports.example.com",
-        },
-        {
-          name: "見本新聞",
-          url: "https://news.example.org/2",
-          site: "news.example.org",
-        },
-      ],
-      sources: NPB,
-    },
-    {
-      side: "home",
-      name: "桟橋",
-      position: "外野手",
-      removedOn: "2031-05-01",
-      reason: null,
-      links: [],
-      sources: NPB,
-    },
-  ],
   sabermetrics: {
     title: "WAR で見ると、先発はホーム、打線はビジター",
     asOf: "5月2日の時点",

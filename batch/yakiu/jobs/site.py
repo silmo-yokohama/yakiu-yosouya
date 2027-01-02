@@ -124,8 +124,6 @@ def prediction_of(published_at: datetime, text: str) -> Json:
             *_scored(body["base"], parts, body["facts"], _lineup(body["batters"])),
             *_reference(body["facts"]),
         ],
-        # absent を足す前に残した予想には、この項目がない
-        "absences": list(_absences(body.get("absent", {}))),
         # BASEMENT の指標は、まだ取り込んでいない
         "sabermetrics": None,
         "writing": _camel(_prediction_writing(written["writing"])) if written else None,
@@ -135,21 +133,6 @@ def prediction_of(published_at: datetime, text: str) -> Json:
 def _lineup(batters: Mapping[str, Sequence[Mapping[str, object]]]) -> object:
     # 打者の左右は、取り込んだページに載っていない
     return _camel({side: [{**x, "hand": None} for x in rows] for side, rows in batters.items()})
-
-
-def _absences(absent: Mapping[str, Sequence[Mapping[str, object]]]) -> Iterable[Json]:
-    """抜けた選手と、報道で分かった理由。"""
-    for side, moves in absent.items():
-        for move in moves:
-            yield {
-                "side": side,
-                "name": move["name"],
-                "position": move["position"],
-                "removedOn": move["move_date"],
-                "reason": move["reason"] or None,
-                "links": move["links"],
-                "sources": _NPB,
-            }
 
 
 def _leads(facts: Iterable[Mapping[str, object]], material: Material) -> str:

@@ -1,11 +1,10 @@
 ---
 // 仕様: SCR-game, SCR-charts
-// 試合前に書いた理由。まとめ、有利不利、抜けた選手、理由の中身とグラフ、まとめの順に並べる
+// 試合前に書いた理由。まとめ、有利不利、理由の中身とグラフ、まとめの順に並べる
 import Ad from "../Ad.astro";
 import Prose from "../Prose.astro";
 import TeamTag from "../TeamTag.astro";
 import Track from "../Track.astro";
-import AbsenceView from "./AbsenceView.astro";
 import ChanceBar from "./ChanceBar.astro";
 import FigureView from "./FigureView.astro";
 import MaterialTable from "./MaterialTable.astro";
@@ -54,7 +53,6 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
     </div>
   </div>
 )}
-<AbsenceView game={game} absences={prediction.absences ?? []} />
 <Track />
 {sabermetrics && (
   <section class="band">

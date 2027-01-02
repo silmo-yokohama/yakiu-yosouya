@@ -33,7 +33,6 @@ const prediction = (predicted: Score | null): Prediction => ({
   swing: null,
   includesLastSeason: false,
   materials: [],
-  absences: [],
   sabermetrics: null,
   writing: null,
 });

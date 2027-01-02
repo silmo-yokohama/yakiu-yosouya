@@ -294,37 +294,6 @@
               "sources": ["npb"]
             }
           ],
-          "absences": [
-            {
-              "side": "home",
-              "name": "架空の見本 太郎",
-              "position": "投手",
-              "removedOn": "2031-05-03",
-              "reason": "右ひじの張り",
-              "links": [
-                {
-                  "name": "架空の見本スポーツ",
-                  "url": "https://sports.example.com/1",
-                  "site": "sports.example.com"
-                },
-                {
-                  "name": "架空の見本新聞",
-                  "url": "https://news.example.org/2",
-                  "site": "news.example.org"
-                }
-              ],
-              "sources": ["npb"]
-            },
-            {
-              "side": "visitor",
-              "name": "架空の見本 次郎",
-              "position": "投手",
-              "removedOn": "2031-05-03",
-              "reason": null,
-              "links": [],
-              "sources": ["npb"]
-            }
-          ],
           "sabermetrics": null,
           "writing": {
             "teaser": {
