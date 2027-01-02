@@ -3,11 +3,13 @@
 # 架空の見本。選手、番号、報道は、どれも作り物
 import json
 from datetime import date
+from http.client import IncompleteRead
+from unittest.mock import Mock
 
 import pytest
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
-from yakiu.sources.notes import read_notes
+from yakiu.sources.notes import read_notes, take_notes
 
 DAY = date(2031, 5, 4)
 GAME = "2031-05-03-db-c-04"
@@ -44,6 +46,24 @@ def test_決めた形の理由と反省を読む() -> None:
         (Absence("90000001", "右ひじの張り", links),),
         (Kpt(GAME, ("先発の読み",), (), (Try("救援の疲れを重く見る", TryState.TRYING),)),),
     )
+
+
+def test_その日のファイルを専用のブランチから取る() -> None:
+    asked: list[tuple[str, str]] = []
+
+    def opener(host: str, path: str) -> tuple[int, bytes]:
+        asked.append((host, path))
+        return 200, b"{}"
+
+    assert take_notes(DAY, opener) == b"{}"
+    path = "/silmo-yokohama/yakiu-yosouya/morning-notes/notes/2031-05-04.json"
+    assert asked == [("raw.githubusercontent.com", path)]
+
+
+@pytest.mark.parametrize("error", [TimeoutError("x"), IncompleteRead(b"{")])
+def test_つながらない朝やファイルのない朝は空にして続ける(error: Exception) -> None:
+    assert take_notes(DAY, Mock(side_effect=error)) is None
+    assert take_notes(DAY, lambda _host, _path: (404, b"404: Not Found")) is None
 
 
 def _padded(size: int) -> bytes:
@@ -214,6 +234,7 @@ def test_出典にできない住所は捨てる(url: str) -> None:
     "changed",
     [
         {"gameId": "2031-05-03-t-g-04"},
+        {"keep": [], "problem": [], "try": []},
         {"keep": ["x"] * 6},
         {"problem": ["x"] * 6},
         {"try": [{"text": "x", "state": "試し中"}] * 6},

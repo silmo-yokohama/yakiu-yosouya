@@ -3,13 +3,14 @@
 """離脱の理由と KPT を書く、読む。"""
 
 import json
+from collections.abc import Mapping
 from dataclasses import asdict
 from datetime import date
 
 from yakiu.domain.game import RosterMove
 from yakiu.domain.lineup import still_out
 from yakiu.domain.notes import Absence, Kpt
-from yakiu.store.database import Database, transaction
+from yakiu.store.database import Database, day_of, transaction
 from yakiu.store.notices import moves_between
 
 
@@ -51,11 +52,11 @@ def save_kpt(database: Database, one: Kpt, game_date: date, written_on: date) ->
         )
 
 
-def without_kpt(database: Database) -> frozenset[str]:
-    """採点が済み、KPT がまだない試合の番号。"""
+def without_kpt(database: Database) -> Mapping[str, date]:
+    """採点が済み、KPT がまだない試合の日。試合の番号から引く。"""
     with transaction(database) as cursor:
         cursor.execute(
-            "SELECT r.game_id FROM reviews r LEFT JOIN kpts k ON k.game_id = r.game_id "
-            "WHERE k.game_id IS NULL"
+            "SELECT r.game_id, r.game_date FROM reviews r LEFT JOIN kpts k "
+            "ON k.game_id = r.game_id WHERE k.game_id IS NULL"
         )
-        return frozenset(str(x[0]) for x in cursor.fetchall())
+        return {str(x[0]): day_of(x[1]) for x in cursor.fetchall()}

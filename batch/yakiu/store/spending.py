@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from yakiu.domain.spend import LIMITS, Call, Level, Limits, Spent, level_of
 from yakiu.domain.usage import Place
-from yakiu.store.database import Database, transaction
+from yakiu.store.database import Database, day_of, transaction
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,9 +59,9 @@ def spent_in_month(database: Database, today: date) -> Spent:
     total = first_half = 0
     for used_on, cost in rows:
         # 読めない額を0と数えると、止める線が消える
-        if not isinstance(cost, int) or not isinstance(used_on, date):
-            message = "使った額か日付を読めない"
+        if not isinstance(cost, int):
+            message = "使った額を読めない"
             raise TypeError(message)
         total += cost
-        first_half += cost if used_on < half else 0
+        first_half += cost if day_of(used_on) < half else 0
     return Spent(total, first_half)

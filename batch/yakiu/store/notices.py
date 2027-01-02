@@ -8,7 +8,7 @@ from datetime import date
 
 from yakiu.domain.game import MoveKind, RosterMove, Side, Starter
 from yakiu.domain.notes import Link
-from yakiu.store.database import Database, transaction
+from yakiu.store.database import Database, day_of, transaction
 
 
 def save_starters(database: Database, starters: Iterable[Starter]) -> None:
@@ -71,24 +71,19 @@ def moves_between(database: Database, first: date, before: date) -> tuple[Roster
             (MoveKind.REMOVED.value, before, first, before),
         )
         rows = cursor.fetchall()
-    moves = []
-    for row in rows:
-        if not isinstance(row[0], date):
-            message = "公示の日付が日付ではない"
-            raise TypeError(message)
-        moves.append(
-            RosterMove(
-                move_date=row[0],
-                team=str(row[1]),
-                kind=MoveKind(str(row[2])),
-                player_id=str(row[3]),
-                name=str(row[4]),
-                position=str(row[5]),
-                reason="" if row[6] is None else str(row[6]),
-                links=() if row[7] is None else _links(str(row[7])),
-            )
+    return tuple(
+        RosterMove(
+            move_date=day_of(row[0]),
+            team=str(row[1]),
+            kind=MoveKind(str(row[2])),
+            player_id=str(row[3]),
+            name=str(row[4]),
+            position=str(row[5]),
+            reason="" if row[6] is None else str(row[6]),
+            links=() if row[7] is None else _links(str(row[7])),
         )
-    return tuple(moves)
+        for row in rows
+    )
 
 
 def _links(text: str) -> tuple[Link, ...]:

@@ -65,10 +65,10 @@ def test_反省のない試合だけを返し書き直すと新しくなる() ->
     database = MemoryDatabase()
     for game_id in ("g1", "g2"):
         save_review(database, Review(game_id, DAY, Mark.MISS, None), NOW)
-    assert without_kpt(database) == {"g1", "g2"}
+    assert without_kpt(database) == {"g1": DAY, "g2": DAY}
     save_kpt(database, KPT, DAY, NEXT)
     save_kpt(database, Kpt("g1", (), ("打線の読み",), ()), DAY, THIRD)
-    assert without_kpt(database) == {"g2"}
+    assert without_kpt(database) == {"g2": DAY}
     (body,) = database.raw.execute("SELECT body FROM kpts").fetchone()
     assert json.loads(body) == {"keep": [], "problem": ["打線の読み"], "tries": []}
 
