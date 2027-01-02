@@ -1,5 +1,5 @@
 # 仕様: PRC-pitches, PRC-results
-# 設計: ARC-services
+# 設計: DAT-pages, DAT-reviews
 """1球ごとの記録から、答え合わせの「おまけの一言」の材料を作る。"""
 
 from collections.abc import Iterator, Mapping, Sequence

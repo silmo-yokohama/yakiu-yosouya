@@ -205,7 +205,7 @@ def known_pitches(database: Database, game: GameRecord) -> Mapping[Spot, Sequenc
     if not is_enabled(database, _SOURCE):
         return {}
     week = page_of(database, _SOURCE, week_path(game.key.game_date))
-    number = _number_in(json.loads(week.found), game) if week and week.found else None
+    number = _kept_number(week, game) if week else None
     if not number:
         return {}
     pages = {
@@ -221,12 +221,24 @@ def pitches_from(page: Page) -> tuple[Pitch, ...] | None:
     """残してある1打席ぶん。使えないページなら空。"""
     if page.state is not State.READ or not page.found:
         return None
-    return tuple(Pitch(**x) for x in json.loads(page.found))
+    try:
+        return tuple(Pitch(**x) for x in json.loads(page.found))
+    except (ValueError, TypeError):
+        # 前の形で残したものか、壊れたもの。なくてもよい補いなので、答え合わせを止めない
+        return None
 
 
 def _number_in(week: Mapping[str, Mapping[str, str]], game: GameRecord) -> str | None:
     """残した1週間の日程から引く、試合の番号。"""
     return week.get(game.key.game_date.isoformat(), {}).get(_pair_text(pair_of(game.key)))
+
+
+def _kept_number(week: Page, game: GameRecord) -> str | None:
+    """残してある日程から引く、試合の番号。消したか、読めない形なら空。"""
+    try:
+        return _number_in(json.loads(week.found), game)
+    except (ValueError, AttributeError):
+        return None
 
 
 def _pair_text(pair: Pair) -> str:

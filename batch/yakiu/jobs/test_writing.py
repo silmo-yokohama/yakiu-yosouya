@@ -211,7 +211,9 @@ WRONG_EXTRA = {"extra": {"text": "150kmやぞ", "facts": ["f1"]}}
         # 一言だけが確かめを通らないか、AI が使えないか、時間が足りない
         ((WRONG_EXTRA, WRONG_EXTRA), 1800, None),
         ((TimeoutError("x"),), 1800, None),
-        ((), EXTRA_SECONDS - 1, None),
+        # 頼めば書ける返事を置いておき、頼まないことを見る
+        ((EXTRA, CLEAN), EXTRA_SECONDS - 1, None),
+        ((EXTRA, CLEAN), EXTRA_SECONDS, "138kmやぞ"),
     ],
 )
 def test_おまけの一言が書けなくても答え合わせは残す(
@@ -226,6 +228,19 @@ def test_おまけの一言が書けなくても答え合わせは残す(
     review = json.loads(stored_on(database, DAY)[RESULTS[0].key.game_id].review or "")
     assert review["body"]["text"] == "外れや\n1-6は草"
     assert (review["extra"] and review["extra"]["text"]) == shown
+
+
+def test_おまけの一言の途中で打ち切られても答え合わせは残る(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def cut(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(writing, "extras_of", cut)
+    database = _predicted()
+    with pytest.raises(KeyboardInterrupt):
+        write_reviews(_studio(database, REVIEW, CLEAN), RESULTS[:1], last_try=False)
+    assert reviewed_since(database, DAY) == {RESULTS[0].key.game_id}
 
 
 def test_書けない答え合わせは次の回に回し最後の回なら採点だけを残す() -> None:

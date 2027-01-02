@@ -100,14 +100,19 @@ def test_読んである打席を返しスイッチを切れば返さない() ->
 
 @pytest.mark.parametrize(
     "week",
-    ["", "{}", json.dumps({str(OPENING): {"g-t": "101"}})],
-    ids=["消した", "日なし", "別の試合"],
+    ["", "{", "[]", "{}", json.dumps({str(OPENING): {"g-t": "101"}})],
+    ids=["消した", "壊れた", "違う形", "日なし", "別の試合"],
 )
 def test_日程に試合の番号がなければ打席を返さない(week: str) -> None:
     navi = Navi()
     navi.take()
     save_page(navi.database, Source.SPORTSNAVI, SCHEDULE, TOMORROW, Page(State.READ, week))
     assert known_pitches(navi.database, _game()) == {}
+
+
+@pytest.mark.parametrize("found", ["[{", '[{"ball": "x"}]', "1"])
+def test_読めない形で残った打席は使わない(found: str) -> None:
+    assert pitches_from(Page(State.READ, found)) is None
 
 
 def test_一度読んだページはもう読まない() -> None:
