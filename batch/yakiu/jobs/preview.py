@@ -19,7 +19,7 @@ from yakiu.jobs.backfill import LAST_SEASON, CopiesOnly, Shelf, restore
 from yakiu.jobs.backfill import Season as Collected
 from yakiu.jobs.duels import collect_duels
 from yakiu.jobs.ingest import Outcome
-from yakiu.jobs.notes import receive_notes
+from yakiu.jobs.notes import receive_stories
 from yakiu.jobs.replay import replay
 from yakiu.jobs.routine import request_text
 from yakiu.jobs.site import Comment, Season, game_of, site_text, standings_of
@@ -93,7 +93,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     opening = rows[0].key.game_date
     day = _playable(database, opening, rows[-1].key.game_date, wanted)
     # その日の朝に調べた形のファイルがあれば、因縁を話に使う。取得元のページは読まない
-    receive_notes(database, day, {key.game_id for key, _ in games_on(database, day)}, opener)
+    receive_stories(database, day, {key.game_id for key, _ in games_on(database, day)}, opener)
     whole = replay(database, day, since=opening)
     past = whole.morning.past
     # 先発が分からない試合は、記録を残せなかった試合なので選ばない

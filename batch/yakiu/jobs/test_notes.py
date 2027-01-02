@@ -7,7 +7,7 @@ from datetime import timedelta
 from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.game import MoveKind, RosterMove
 from yakiu.domain.scoring import Mark
-from yakiu.jobs.notes import receive_notes
+from yakiu.jobs.notes import receive_notes, receive_stories
 from yakiu.sources.fetch import Opener, Reply
 from yakiu.store.notes import stories_of, without_kpt
 from yakiu.store.notices import moves_between, save_moves
@@ -62,6 +62,15 @@ def test_書き直したファイルから消えた因縁は残さない() -> No
         receive_notes(database, MORNING, {"g3", "g4"}, _reply(MORNING.isoformat(), told))
     assert stories_of(database, "g3", MORNING) == ()
     assert len(stories_of(database, "g4", MORNING)) == 1
+
+
+def test_再生では因縁だけを受け取る() -> None:
+    database = _database()
+    receive_stories(database, MORNING, {"g3"}, _reply(MORNING.isoformat()))
+    assert stories_of(database, "g3", MORNING)
+    (move,) = moves_between(database, DAY, MORNING)
+    assert not move.reason
+    assert without_kpt(database) == {"g1": DAY}
 
 
 def test_別の日のファイルや置かれていない朝は何も残さず続ける() -> None:

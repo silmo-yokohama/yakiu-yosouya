@@ -36,9 +36,30 @@ def receive_notes(
         return None
     for absence in notes.absences:
         save_absence(database, absence, removed[absence.player_id], morning)
-    for game_id in playing:
-        mine = [x for x in notes.stories if x.game_id == game_id]
-        save_stories(database, game_id, mine, morning)
+    _keep_stories(database, notes, playing, morning)
     for kpt in notes.kpts:
         save_kpt(database, kpt, played[kpt.game_id], morning)
     return notes
+
+
+def receive_stories(
+    database: Database, day: date, playing: Collection[str], opener: Opener = open_page
+) -> None:
+    """再生する day の因縁だけを受け取る。
+
+    理由と反省は受け取らない。その日より後の報道が、材料に混ざるため。ファイルがなければ何もしない。
+    """
+    body = take_notes(day, opener)
+    if body is None:
+        return
+    notes = read_notes(body, day, players=(), games=(), playing=playing)
+    if notes is not None:
+        _keep_stories(database, notes, playing, day)
+
+
+def _keep_stories(
+    database: Database, notes: Notes, playing: Collection[str], found_on: date
+) -> None:
+    for game_id in playing:
+        mine = [x for x in notes.stories if x.game_id == game_id]
+        save_stories(database, game_id, mine, found_on)
