@@ -21,7 +21,7 @@ from yakiu.sources.fetch import NPB_HOST
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.spending import book_for
 from yakiu.store.switches import set_enabled
-from yakiu.store.writings import comments_between, stored_on
+from yakiu.store.writings import stored_on
 from yakiu.writer.ask import Pen
 
 GAMES = 5
@@ -63,6 +63,7 @@ class World:
         set_enabled(self.database, Source.NPB, enabled=enabled)
         self.put: list[str] = []
         self.asked: list[str] = []
+        self.claude = ScriptedClaude()
 
     def _keep(self, name: str, text: str) -> None:
         {SITE_FILE: self.put, ROUTINE_FILE: self.asked}[name].append(text)
@@ -74,7 +75,8 @@ class World:
         left: float = 1800,
         wanted: date | None = None,
     ) -> Shown:
-        pen = Pen(ScriptedClaude(*replies).client, book_for(self.database, Place.STAGING, DAY))
+        self.claude = ScriptedClaude(*replies)
+        pen = Pen(self.claude.client, book_for(self.database, Place.STAGING, DAY))
         now = datetime(2032, 1, 10, tzinfo=UTC)
         return preview(
             Studio(self.database, pen, lambda: left, lambda: now),
@@ -163,9 +165,9 @@ def test_新しい日を書き足すとページの今日と順位表が進む()
 def test_前の日の記録がない開幕の日は一言も書かせずに止まる() -> None:
     world = World()
     with pytest.raises(RuntimeError, match="1試合も"):
-        world.preview(*REPLIES, wanted=DAY)
+        world.preview(CENTRAL, CLEAN, PACIFIC, CLEAN, wanted=DAY)
     assert not world.put
-    assert comments_between(world.database, "central", DAY, DAY + timedelta(days=1)) == ()
+    assert not world.claude.calls
 
 
 def test_記録のない日を選んだら始めない() -> None:
