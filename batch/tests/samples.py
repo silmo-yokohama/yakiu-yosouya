@@ -256,6 +256,22 @@ def awards_html(year: int, *winners: str) -> str:
 <h6>最優秀監督賞</h6><a href="/bis/teams/見本.html"><h6>優秀監督賞</h6></a>{"".join(winners)}"""
 
 
+def player_html(draft: str, *years: tuple[int, str]) -> str:
+    """架空の、投手のページ。投手成績と打撃成績の両方に、同じ年が並ぶ。"""
+    rows = "".join(
+        f"""<tr class="registerStats"><td class="year">{year}</td><td class="team">{club}</td>
+<td><table><tr><th>10</th><td>.1</td></tr></table></td></tr>"""
+        for year, club in years
+    )
+    total = '<tr><th class="year"></th><th class="team">通 算</th><th>10</th></tr>'
+    tables = "".join(
+        f'<table id="{x}">{rows}{total}</table>' for x in ("tablefix_p", "tablefix_b") if years
+    )
+    return f"""<!-- 架空の見本 --><section id="pc_bio"><table>
+<tr><th>ポジション</th><td>投手</td></tr><tr><th>ドラフト</th><td>{draft}</td></tr></table>
+</section><section id="pc_stats">{tables}</section>"""
+
+
 def starters_html(day: date, *units: str) -> str:
     """架空の「予告先発」のページ。"""
     body = "".join(units) or "試合が予定されていません。"

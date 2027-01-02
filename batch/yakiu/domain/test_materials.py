@@ -8,6 +8,7 @@ import pytest
 
 from tests.records import OPENING, pitching, play, record
 from yakiu.domain.awards import Award
+from yakiu.domain.careers import Career, ClubYear
 from yakiu.domain.duels import Ledger, PastGame, PitcherYear
 from yakiu.domain.estimate import Estimate, Material, Part
 from yakiu.domain.forecast import Forecast
@@ -251,6 +252,27 @@ def test_先発とスタメンの表彰歴を話の材料に入れる() -> None:
     assert [x.text for x in facts] == [
         f"DeNAの先発 先発甲の表彰歴: {year}年 最多勝利投手賞",
         f"DeNAの見本打者の表彰歴: {year}年 首位打者賞（初受賞）",
+    ]
+    # 計算と逆にする理由には使わない
+    assert {(x.favors, x.figure) for x in facts} == {(None, None)}
+    assert found.edges == materials_of(plan, (), (), FORECAST, lineups).edges
+
+
+def test_古巣と先発のドラフトを話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    plan = replace(PLAN, starters=tuple(replace(x, player_id="1") for x in PLAN.starters[:1]))
+    careers = {
+        "1": Career("1", "2020年ドラフト2位", (ClubYear(year, "広島東洋"),), OPENING),
+        "2": Career("2", "2021年ドラフト3位", (ClubYear(year, "広島東洋"),), OPENING),
+        "3": Career("3", "", (ClubYear(year, "阪神"),), OPENING),
+    }
+    lineups = {Side.HOME: [Batter(x, f"打者{x}", doubtful=False) for x in ("2", "3", "4")]}
+    found = materials_of(plan, (), (), FORECAST, lineups, earlier=Earlier(careers=careers))
+    facts = [x for x in found.facts if "古巣" in x.text or "ドラフト" in x.text]
+    assert [x.text for x in facts] == [
+        "DeNAの先発 先発甲のドラフト: 2020年ドラフト2位",
+        f"DeNAの先発 先発甲の古巣: 今日の相手の広島。1軍の成績がある年は{year}年",
+        f"DeNAの打者2の古巣: 今日の相手の広島。1軍の成績がある年は{year}年",
     ]
     # 計算と逆にする理由には使わない
     assert {(x.favors, x.figure) for x in facts} == {(None, None)}

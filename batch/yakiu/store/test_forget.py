@@ -14,6 +14,7 @@ from yakiu.domain.usage import Place
 from yakiu.sources.npb_box import read_box
 from yakiu.store.aside import set_aside
 from yakiu.store.awards import save_awards
+from yakiu.store.careers import save_career
 from yakiu.store.database import transaction
 from yakiu.store.duels import save_season
 from yakiu.store.forget import forget_records
@@ -22,6 +23,7 @@ from yakiu.store.notes import save_absence, save_kpt, save_stories
 from yakiu.store.notices import save_moves, save_starters
 from yakiu.store.pages import Page, State, page_of, save_page
 from yakiu.store.test_awards import AWARD
+from yakiu.store.test_careers import CAREER
 from yakiu.store.test_duels import LEDGER
 from yakiu.store.test_notes import KPT, REASON, STORY
 from yakiu.store.test_writings import LINE, NOW, PREDICTION
@@ -60,6 +62,7 @@ def test_写した記録の表が全部空になる() -> None:
     save_absence(database, REASON, DAY, DAY)
     save_season(database, LEDGER)
     save_awards(database, [AWARD])
+    save_career(database, CAREER)
     save_stories(database, "g1", [STORY], DAY)
     # 空の表があると、消し忘れても気づけない
     assert all(_counts(database).values()), _counts(database)

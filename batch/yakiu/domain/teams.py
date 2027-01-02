@@ -38,6 +38,15 @@ SHORT_NAMES: Mapping[str, str] = {
 }
 
 
+def team_of_club(club: str) -> str | None:
+    """選手の経歴に出る球団の書き方（「千葉ロッテ」など）から、記号を引く。
+
+    「横浜」のような前の名前は、いまの球団とみる。いまの12球団にないか、1つに決まらなければ空。
+    """
+    found = [team for name, team in TEAMS.items() if club and club in name]
+    return found[0] if len(found) == 1 else None
+
+
 class League(StrEnum):
     """どちらのリーグか。"""
 
