@@ -13,10 +13,11 @@ interface Props {
   lineup: Pair<readonly Batter[]>;
 }
 const { home, visitor, lineup } = Astro.props;
-const order = lineup.home.map((batter, index) => [
-  batter,
-  lineup.visitor[index],
-]);
+// 片方のチームの記録が足りなくても、もう片方は全員を出す
+const order = Array.from(
+  { length: Math.max(lineup.home.length, lineup.visitor.length) },
+  (_, index) => [lineup.home[index], lineup.visitor[index]],
+);
 ---
 
 <table>
@@ -58,7 +59,7 @@ const order = lineup.home.map((batter, index) => [
   </tbody>
 </table>
 <p class="note">
-  予測のスタメン。右の数字は直近5試合の打率で、赤は3割5分以上。下の段は、今日の相手先発との今季の成績
+  試合前に予測した選手を、いつもの打順で並べています。右の数字は直近5試合の打率で、赤は3割5分以上。下の段は、今日の相手先発との今季の成績
 </p>
 
 <style>

@@ -6,17 +6,15 @@ import Prose from "../Prose.astro";
 import { seerFace } from "../../domain/faces";
 import { answerName, markOf } from "../../domain/games";
 import type { Game, Result } from "../../domain/site";
-import { TEAMS } from "../../domain/teams";
 
 interface Props {
   game: Game;
   result: Result;
 }
 const { game, result } = Astro.props;
-const { writing, lineupHits } = result;
+const { writing } = result;
 const mark = markOf(game);
 const predicted = game.prediction?.score;
-const LINEUP = 9;
 ---
 
 <section class="band night">
@@ -50,13 +48,6 @@ const LINEUP = 9;
       <p>
         今日は文章の用意ができていないので、
         {mark ? "結果と採点" : "結果"}だけを出しています
-      </p>
-    )}
-    {lineupHits && (
-      <p class="note">
-        予測したスタメンは、{TEAMS[game.home].name}が{LINEUP}人中
-        {lineupHits.home}人、{TEAMS[game.visitor].name}が{LINEUP}人中
-        {lineupHits.visitor}人当たり
       </p>
     )}
   </div>
