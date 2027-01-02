@@ -1,0 +1,29 @@
+---
+// 仕様: SCR-game, PRC-lineup
+// 予想スタメン。押さなくても見える所に置き、試合後は本番と合った人数も出す
+import LineupTable from "./LineupTable.astro";
+import { lineupHitsText, lineupOf } from "../../domain/lineup";
+import type { Game, Result } from "../../domain/site";
+
+interface Props {
+  game: Game;
+  /** 終わった試合だけ */
+  result: Result | null;
+}
+const { game, result } = Astro.props;
+const lineup = lineupOf(game.prediction);
+const hits =
+  lineup && result?.lineupHits
+    ? lineupHitsText(game, lineup, result.lineupHits)
+    : null;
+---
+
+{lineup && (
+  <section class="band">
+    <div class="wrap">
+      <h2>予想スタメン</h2>
+      {hits && <p>{hits}</p>}
+      <LineupTable home={game.home} visitor={game.visitor} lineup={lineup} />
+    </div>
+  </section>
+)}

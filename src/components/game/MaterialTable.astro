@@ -3,7 +3,6 @@
 // 材料ごとの有利不利。有利な側へ棒をのばし、行を押すと元の数字と出し方を開く
 import TeamTag from "../TeamTag.astro";
 import CompareTable from "./CompareTable.astro";
-import LineupTable from "./LineupTable.astro";
 import { signed } from "../../domain/format";
 import { materialBoard } from "../../domain/materials";
 import type { Game, Material, Prediction, Side } from "../../domain/site";
@@ -96,13 +95,6 @@ const amount = (material: Material, side: Side) =>
                     visitor={visitor}
                     rows={material.rows}
                     {...(material.lineup && { notes: game.starters })}
-                  />
-                )}
-                {material.lineup && (
-                  <LineupTable
-                    home={home}
-                    visitor={visitor}
-                    lineup={material.lineup}
                   />
                 )}
                 <p class="note">出し方: {material.method}</p>

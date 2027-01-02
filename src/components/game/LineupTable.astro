@@ -3,6 +3,7 @@
 // 予測したスタメンと、今日の相手先発との成績
 import TeamTag from "../TeamTag.astro";
 import { averageText } from "../../domain/format";
+import { lineupRows } from "../../domain/lineup";
 import { isHot } from "../../domain/shapes";
 import type { Batter, Pair } from "../../domain/site";
 import type { TeamCode } from "../../domain/teams";
@@ -13,10 +14,6 @@ interface Props {
   lineup: Pair<readonly Batter[]>;
 }
 const { home, visitor, lineup } = Astro.props;
-const order = lineup.home.map((batter, index) => [
-  batter,
-  lineup.visitor[index],
-]);
 ---
 
 <table>
@@ -31,7 +28,7 @@ const order = lineup.home.map((batter, index) => [
     </tr>
   </thead>
   <tbody>
-    {order.map((pair) => (
+    {lineupRows(lineup).map((pair) => (
       <tr>
         {pair.map((batter) => (
           <td>
@@ -58,7 +55,7 @@ const order = lineup.home.map((batter, index) => [
   </tbody>
 </table>
 <p class="note">
-  予測のスタメン。右の数字は直近5試合の打率で、赤は3割5分以上。下の段は、今日の相手先発との今季の成績
+  試合前に予測した選手を、いつもの打順で並べています。右の数字は直近5試合の打率で、赤は3割5分以上。下の段は、今日の相手先発との今季の成績
 </p>
 
 <style>

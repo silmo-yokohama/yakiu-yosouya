@@ -4,6 +4,7 @@
 import Ad from "../../components/Ad.astro";
 import AnswerView from "../../components/game/AnswerView.astro";
 import Fans from "../../components/game/Fans.astro";
+import LineupView from "../../components/game/LineupView.astro";
 import Reasoning from "../../components/game/Reasoning.astro";
 import ScoreBoard from "../../components/game/ScoreBoard.astro";
 import Layout from "../../components/Layout.astro";
@@ -76,6 +77,7 @@ const note = answered
   </Stage>
   {answered && <AnswerView game={game} result={result} />}
   {answered && <Ad />}
+  <LineupView game={game} result={result} />
   {prediction &&
     (view === "before" ? (
       <Reasoning game={game} prediction={prediction} />
