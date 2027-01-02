@@ -8,7 +8,7 @@ from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.game import MoveKind, RosterMove
 from yakiu.domain.scoring import Mark
 from yakiu.jobs.notes import receive_notes
-from yakiu.sources.fetch import Opener
+from yakiu.sources.fetch import Opener, Reply
 from yakiu.store.notes import without_kpt
 from yakiu.store.notices import moves_between, save_moves
 from yakiu.store.test_writings import NOW
@@ -32,7 +32,7 @@ def _reply(day: str) -> Opener:
     absences = [{"playerId": x, "fact": "右ひじの張り", "links": LINKS} for x in ("1", "2")]
     kpt = [{"gameId": x, "keep": ["先発の読み"], "problem": [], "try": []} for x in ("g1", "g9")]
     body = json.dumps({"date": day, "absences": absences, "kpt": kpt}).encode()
-    return lambda _host, _path: (200, body)
+    return lambda _host, _path: Reply(200, body)
 
 
 def test_頼んだ選手の理由と試合の反省だけを残す() -> None:
@@ -54,7 +54,7 @@ def test_頼んだ選手の理由と試合の反省だけを残す() -> None:
 def test_別の日のファイルや置かれていない朝は何も残さず続ける() -> None:
     database = _database()
     assert receive_notes(database, MORNING, _reply(DAY.isoformat())) is None
-    assert receive_notes(database, MORNING, lambda _host, _path: (404, b"")) is None
+    assert receive_notes(database, MORNING, lambda _host, _path: Reply(404, b"")) is None
     (move,) = moves_between(database, DAY, MORNING)
     assert move.reason == ""
     assert without_kpt(database) == {"g1": DAY}
