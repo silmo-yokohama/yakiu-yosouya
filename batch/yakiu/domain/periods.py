@@ -8,19 +8,26 @@
 
 import re
 
-# 数の後ろの言葉。正規表現のまま並べ、長いものから先に見る。「3-2日本ハム」と「月曜」は日付ではない
-PERIOD_UNITS = ("週間", "週", "か月", "日間", "日(?!本)", "月(?!曜)", "年", "軍")
+# 数の後ろの言葉。長いものから先に見る
+PERIOD_UNITS = ("週間", "週", "か月", "日間", "日", "月", "年", "軍")
 _UNIT = "|".join(PERIOD_UNITS)
 # 「3カ月」「3ヵ月」などは、書き方が違うだけなので「か月」にそろえる
 _MONTHS = re.compile(r"(?<=\d)[カヵヶケ箇](?=月)")
-# 「全治2〜3週間」。スコアにも、言葉のない数にも見えるので、どちらの数にも言葉を付ける
-_SPAN = re.compile(rf"(\d+)\s*[-−–ー〜~]\s*(\d+)({_UNIT})")
+# 「全治2〜3週間」の幅。どちらの数にも言葉を付けないと、言葉のない数かスコアに見える。
+# 横棒はスコアにも使うので、「3-2日ハム」「3-2軍配」と取り違えない言葉の前だけを幅と見る
+_SPAN = re.compile(rf"(\d+)\s*(?:[〜~]\s*(\d+)({_UNIT})|[-−–ー]\s*(\d+)(週間|か月|日間))")
 _PERIOD = re.compile(rf"(?<![\d.])\d+(?:{_UNIT})")
 
 
 def even_periods(text: str) -> str:
     """か月の書き方を1つにそろえ、幅を「2週間、3週間」の形に分ける。全角は、呼ぶ側で半角にしておく。"""
-    return _SPAN.sub(r"\1\3、\2\3", _MONTHS.sub("か", text))
+    return _SPAN.sub(_split, _MONTHS.sub("か", text))
+
+
+def _split(found: re.Match[str]) -> str:
+    first, *rest = (x for x in found.groups() if x is not None)
+    last, unit = rest
+    return f"{first}{unit}、{last}{unit}"
 
 
 def has_only_periods(text: str) -> bool:

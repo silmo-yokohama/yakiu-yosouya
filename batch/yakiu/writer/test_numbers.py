@@ -4,7 +4,7 @@
 
 import pytest
 
-from yakiu.domain.periods import has_only_periods
+from yakiu.domain.periods import PERIOD_UNITS, has_only_periods
 from yakiu.writer.numbers import amounts, unknown_numbers
 
 FACTS = (
@@ -102,9 +102,8 @@ def test_スコアと日付の数を別の話に使い回せない(text: str) ->
         ("全治2-3週間", "2-3で負け"),
         ("全治2ー3週間", "2-3で負け"),
         ("全治2〜3日", "2勝"),
-        ("全治2-3日", "2-3で負け"),
         ("5〜6月に復帰", "5勝"),
-        ("1-2軍を行き来", "1-2で負け"),
+        ("1〜2軍を行き来", "1勝"),
     ],
 )
 def test_離脱の理由にある期間の数を別の話に使わせない(reason: str, wrong: str) -> None:
@@ -113,16 +112,25 @@ def test_離脱の理由にある期間の数を別の話に使わせない(reas
 
 
 @pytest.mark.parametrize("dash", ["-", "−", "–", "ー", "〜", "~"])
-@pytest.mark.parametrize("unit", ["日", "日間", "週", "週間", "か月", "ヵ月", "月", "年", "軍"])
+@pytest.mark.parametrize("unit", [*PERIOD_UNITS, "ヵ月"])
 def test_受け取ってよい幅の数には必ず期間の言葉が付く(dash: str, unit: str) -> None:
     fact = f"2{dash}3{unit}"
-    assert has_only_periods(fact)
-    assert all(x.unit for x in amounts(fact))
-    assert unknown_numbers("2-3", [fact])
+    if dash in "〜~" or unit in {"週間", "か月", "ヵ月", "日間"}:
+        assert has_only_periods(fact)
+        assert all(x.unit for x in amounts(fact))
+        assert unknown_numbers("2-3", [fact])
+    else:
+        # スコアと見分けられないので、受け取らない
+        assert not has_only_periods(fact)
 
 
-def test_球団名の頭の日を日付と見ない() -> None:
-    assert not unknown_numbers("3-2日本ハムの勝ち", ["予想 3-2"])
+@pytest.mark.parametrize(
+    "after", ["日ハム勝ちや", "日曜", "日本ハム", "月曜", "軍配", "週末", "年"]
+)
+def test_スコアの後ろの言葉を日付と見てスコアを見逃さない(after: str) -> None:
+    known = ["前の登板から中4日", "5月3日。予想 3-2", "4月、3月、4軍、3軍、4週、3週、4年、3年"]
+    assert unknown_numbers(f"4-3{after}", known) == ["4-3"]
+    assert not unknown_numbers(f"3-2{after}", known)
 
 
 @pytest.mark.parametrize("month", ["か月", "カ月", "ヵ月", "ヶ月", "ケ月", "箇月"])
