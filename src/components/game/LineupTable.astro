@@ -3,6 +3,7 @@
 // 予測したスタメンと、今日の相手先発との成績
 import TeamTag from "../TeamTag.astro";
 import { averageText } from "../../domain/format";
+import { lineupRows } from "../../domain/lineup";
 import { isHot } from "../../domain/shapes";
 import type { Batter, Pair } from "../../domain/site";
 import type { TeamCode } from "../../domain/teams";
@@ -13,11 +14,6 @@ interface Props {
   lineup: Pair<readonly Batter[]>;
 }
 const { home, visitor, lineup } = Astro.props;
-// 片方のチームの記録が足りなくても、もう片方は全員を出す
-const order = Array.from(
-  { length: Math.max(lineup.home.length, lineup.visitor.length) },
-  (_, index) => [lineup.home[index], lineup.visitor[index]],
-);
 ---
 
 <table>
@@ -32,7 +28,7 @@ const order = Array.from(
     </tr>
   </thead>
   <tbody>
-    {order.map((pair) => (
+    {lineupRows(lineup).map((pair) => (
       <tr>
         {pair.map((batter) => (
           <td>

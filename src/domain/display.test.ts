@@ -1,4 +1,4 @@
-// 仕様: SCR-common, SCR-game, SCR-charts, PRC-estimate, PRC-lineup
+// 仕様: SCR-common, SCR-game, SCR-charts, PRC-estimate
 // 有利不利の表、文の分け方、数字の書き方
 import { expect, test } from "vitest";
 
@@ -10,8 +10,8 @@ import {
   signed,
 } from "./format";
 import { linePoints } from "./line-figure";
-import { lineupHitsText, lineupOf, materialBoard } from "./materials";
-import type { Batter, Material, Prediction } from "./site";
+import { materialBoard } from "./materials";
+import type { Material } from "./site";
 import { paragraphs, pieces } from "./text";
 
 const material = (
@@ -111,42 +111,4 @@ test("どちらかが2桁の点なら、字を小さくする", () => {
   expect(isWideScore({ home: 9, visitor: 9 })).toBe(false);
   expect(isWideScore({ home: 10, visitor: 0 })).toBe(true);
   expect(isWideScore({ home: 0, visitor: 10 })).toBe(true);
-});
-
-const batter: Batter = {
-  name: "見本",
-  hand: null,
-  recentAverage: null,
-  versusStarter: "対戦なし",
-  doubtful: false,
-};
-const predicted = (materials: readonly Material[]) =>
-  ({ materials }) as unknown as Prediction;
-
-test("予想スタメンは、材料のどの行にあっても見つける", () => {
-  const lineup = { home: [batter], visitor: [] };
-  const rows = [material("力", 0, 0), { ...material("先発", 0, 0), lineup }];
-  expect(lineupOf(predicted(rows))).toBe(lineup);
-});
-
-test("予想スタメンがなければ空にする", () => {
-  const empty = {
-    ...material("先発", 0, 0),
-    lineup: { home: [], visitor: [] },
-  };
-  expect(lineupOf(null)).toBeNull();
-  expect(lineupOf(predicted([material("力", 0, 0)]))).toBeNull();
-  expect(lineupOf(predicted([empty]))).toBeNull();
-});
-
-test("本番と合った人数は、予測した人数を元に出し、予測のないチームは外す", () => {
-  const game = { home: "db", visitor: "t" } as const;
-  const hits = { home: 7, visitor: 0 };
-  const nine = Array.from({ length: 9 }, () => batter);
-  expect(
-    lineupHitsText(game, { home: nine, visitor: nine.slice(1) }, hits),
-  ).toBe("本番でも先発したのは、DeNAが9人中7人、阪神が8人中0人");
-  expect(lineupHitsText(game, { home: nine, visitor: [] }, hits)).toBe(
-    "本番でも先発したのは、DeNAが9人中7人",
-  );
 });
