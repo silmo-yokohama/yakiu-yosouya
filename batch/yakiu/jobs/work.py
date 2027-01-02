@@ -167,7 +167,12 @@ def _preview(desk: Desk, event: Event) -> Answer:
     before = spent_in_month(database, used_on).total
     pen = Pen(desk.gate.open_claude(), book_for(database, desk.gate.here, used_on))
     studio = Studio(database, pen, desk.remaining, desk.now)
-    done = preview(studio, desk.copies, put_data, here=desk.gate.here, wanted=wanted)
+    done = preview(
+        *(studio, desk.copies, put_data),
+        here=desk.gate.here,
+        wanted=wanted,
+        more=event.get("more") is True,
+    )
     after = spent_in_month(database, used_on).total
     kinds = {"予想": done.predictions, "答え合わせ": done.reviews, "一言": done.comments}
     why = [f"{purpose}: {x}" for purpose, found in pen.misses for x in sorted(found)]
@@ -185,6 +190,8 @@ def _preview(desk: Desk, event: Event) -> Answer:
             }
             for name, x in kinds.items()
         },
+        # 0になるまで、more を付けて続きを頼む（infra/ci/preview.sh）
+        "残り": sum(len(x.left) for x in kinds.values()),
         "確かめを通らなかった回数": len(pen.misses),
         "額（ドル）": (after - before) / DOLLAR,
         "今月の額（ドル）": after / DOLLAR,

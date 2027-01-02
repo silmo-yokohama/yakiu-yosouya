@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 設計: ARC-services, ARC-guards
 # プログラムを1回動かし、終わるまで待つ。失敗の中身は公開の記録に出さず、種類だけを出す
-# 使い方: infra/ci/invoke.sh <stg|prod> <batch|build> <渡す JSON>
+# 使い方: infra/ci/invoke.sh <stg|prod> <batch|build> <渡す JSON>。WAIT_SECONDS は待つ秒数で、なければ終わるまで
 set -euo pipefail
 
 # shellcheck source=infra/ci/common.sh
@@ -16,7 +16,7 @@ export AWS_CONFIG_FILE="${work}/config"
 # やり直すと、同じ仕事が2回動く
 export AWS_MAX_ATTEMPTS=1
 if ! failed="$(aws lambda invoke --function-name "${name}" --cli-binary-format raw-in-base64-out --payload "$3" \
-  --cli-read-timeout 0 --query FunctionError --output text "${answer}" 2>"${answer}.err")"; then
+  --cli-read-timeout "${WAIT_SECONDS:-0}" --query FunctionError --output text "${answer}" 2>"${answer}.err")"; then
   # 例: TooManyRequestsException（もう1つが動いている）、ResourceNotFoundException（まだない）
   kind="$(error_kind "${answer}.err")"
   echo "${name} を呼べなかった ${kind}"

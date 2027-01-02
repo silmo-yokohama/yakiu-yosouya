@@ -33,6 +33,10 @@ on:
       day:
         description: preview に書かせる日。例は 2026-04-03。空なら、記録のそろった最後の日
         type: string
+      more:
+        description: preview が途中で止まった日の、続きから書く。入れなければ、その日を最初から書き直す
+        type: boolean
+        default: false
       pictures:
         description: pictures のときだけ使う、絵の名前と中身の JSON（infra/ci/put-pictures.sh）。記録に出さないよう、式で差し込まない
 
@@ -50,6 +54,7 @@ jobs:
       PLACE: ${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
       JOB: ${{ inputs.job }}
       DAY: ${{ inputs.day }}
+      MORE: ${{ inputs.more }}
     # 入れ替えの途中で動かさない。ここでは env を使えないので、PLACE と同じ式を書く
     concurrency:
       group: deploy-${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
@@ -74,11 +79,7 @@ jobs:
               infra/ci/invoke.sh "${PLACE}" build '{}'
               exit "${status}"
               ;;
-            preview)
-              [[ "${DAY}" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})?$ ]] || { echo "日の形が違う"; exit 1; }
-              infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"preview\",\"day\":\"${DAY}\"}"
-              infra/ci/invoke.sh "${PLACE}" build '{}'
-              ;;
+            preview) infra/ci/preview.sh "${PLACE}" "${DAY}" "${MORE}" ;;
             pictures) infra/ci/put-pictures.sh "${PLACE}" ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
             *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;

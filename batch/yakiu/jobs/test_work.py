@@ -247,12 +247,12 @@ def test_試しに書かせるのは検証環境だけで置き場がなけれ�
 def test_試した結果は日付と数と額だけを返しわけは中の記録に残す(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    done = Done(written=["g1"], bare={"g2": "見本の理由"})
+    done = Done(written=["g1"], bare={"g2": "見本の理由"}, left=["g3"])
 
     def write(
         studio: Studio, _copies: object, put: Callable[[str, str], None], **options: object
     ) -> Shown:
-        asked.append(options["wanted"])
+        asked.append((options["wanted"], options["more"]))
         put(SITE_FILE, "{}")
         for found in ({"長さ", "色の印"}, {"長さ"}):
             studio.pen.misses.append(("予想", frozenset(found)))
@@ -264,13 +264,14 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     answer = run(office.desk, {"job": "preview"})
     assert office.data == {SITE_FILE: "{}"}
     assert answer["試した日"] == "2031-05-03"
-    counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 0}
+    counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 1}
     assert answer["予想"] == counts
+    assert answer["残り"] == 1
     assert answer["確かめを通らなかった回数"] == 2
     assert answer["今月の額（ドル）"] == 0
     assert "見本の理由" not in str(answer)
     assert "長さ" not in str(answer)
     (note,) = office.notes
     assert json.loads(note) == {"わけ": {"予想: 長さ": 2, "予想: 色の印": 1, "見本の理由": 1}}
-    run(office.desk, {"job": "preview", "day": "2031-05-03"})
-    assert asked == [None, date(2031, 5, 3)]
+    run(office.desk, {"job": "preview", "day": "2031-05-03", "more": True})
+    assert asked == [(None, False), (date(2031, 5, 3), True)]

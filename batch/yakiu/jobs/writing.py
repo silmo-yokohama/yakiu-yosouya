@@ -82,6 +82,12 @@ class Done:
     # 時間が足りず、次の回に回した試合
     left: list[str] = field(default_factory=list)
 
+    def add(self, other: "Done") -> None:
+        self.written += other.written
+        self.bare |= other.bare
+        self.skipped += other.skipped
+        self.left += other.left
+
 
 def _matchup(key: GameKey, place: str) -> Matchup:
     return Matchup(day_text(key.game_date), SHORT_NAMES[key.home], SHORT_NAMES[key.visitor], place)
@@ -241,16 +247,16 @@ def write_comments(
     last_orders: Mapping[League, Sequence[str]],
     day: date,
 ) -> Done:
-    """リーグごとの一言を書いて残す。書けなければ、前の日の分が残る（PRC-standings）。"""
+    """last_orders のリーグの一言を書いて残す。書けなければ前の日の分が残る（PRC-standings）。"""
     done = Done()
-    for league, name in LEAGUE_NAMES.items():
+    for league, last_order in last_orders.items():
         if studio.remaining() < SPARE_SECONDS:
             done.left.append(league.value)
             continue
-        facts = league_facts(games, last_orders[league], league, day)
+        facts = league_facts(games, last_order, league, day)
         recent = comments_between(studio.database, league.value, day - MEMORY, day)
         try:
-            line = comment(studio.pen, CommentBrief(name, facts, recent))
+            line = comment(studio.pen, CommentBrief(LEAGUE_NAMES[league], facts, recent))
         except NoWritingError as error:
             done.bare[league.value] = str(error)
             continue

@@ -3,7 +3,9 @@
 """架空の写しと架空の Claude API で、画面に渡すデータができるまでを見る。"""
 
 import json
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
+from itertools import chain, repeat
 from pathlib import Path
 
 import pytest
@@ -74,16 +76,19 @@ class World:
         copies: Copies | None = None,
         left: float = 1800,
         wanted: date | None = None,
+        more: bool = False,
+        clock: Iterator[float] | None = None,
     ) -> Shown:
         self.claude = ScriptedClaude(*replies)
         pen = Pen(self.claude.client, book_for(self.database, Place.STAGING, DAY))
         now = datetime(2032, 1, 10, tzinfo=UTC)
         return preview(
-            Studio(self.database, pen, lambda: left, lambda: now),
+            Studio(self.database, pen, lambda: next(clock) if clock else left, lambda: now),
             copies or Copies(),
             self._keep,
             here=Place.STAGING,
             wanted=wanted,
+            more=more,
             season=Season(2031, range(5, 6), GAMES, DAY),
             teams={name: CODES[code] for name, code in TEAMS.items()},
         )
@@ -191,6 +196,33 @@ def test_もう一度動かすと同じ日を書き直す() -> None:
     world.preview(*REPLIES)
     assert len(world.preview(*REPLIES).predictions.written) == 1
     assert len(world.put) == 2
+
+
+def test_1回の長さを超えたら残りを次の回に回し続きだけを書く() -> None:
+    world = World()
+    # 予想を書き始めたあとに、この回の分を使い切る
+    clock = chain([1800, 1800, 1700], repeat(1600))
+    first = world.preview(WITH_FIGURES, CLEAN, clock=clock)
+    day = str(DAY + timedelta(days=GAMES - 2))
+    assert len(first.predictions.written) == 1
+    assert [len(x.left) for x in (first.reviews, first.comments)] == [1, 2]
+    second = world.preview(REVIEW, CLEAN, CENTRAL, CLEAN, PACIFIC, CLEAN, more=True)
+    assert [x.left for x in (second.predictions, second.reviews, second.comments)] == [[], [], []]
+    assert [len(x.written) for x in (second.reviews, second.comments)] == [1, 2]
+    (game,) = json.loads(world.put[-1])["site"]["games"]
+    assert (game["date"], game["prediction"]["score"]) == (day, {"home": 4, "visitor": 3})
+    # もう書いた分は、続きを頼んでも呼ばない
+    world.preview(more=True)
+    assert not world.claude.calls
+
+
+def test_答え合わせを始めたあとに回の長さを超えても文を残す() -> None:
+    world = World()
+    # 答え合わせを始めると決めた直後に、この回の分を使い切る
+    clock = chain([1800] * 4, repeat(1600))
+    done = world.preview(WITH_FIGURES, CLEAN, REVIEW, CLEAN, clock=clock)
+    assert [len(x.written) for x in (done.predictions, done.reviews)] == [1, 1]
+    assert len(done.comments.left) == 2
 
 
 def test_文を書けなくても計算と材料を渡す() -> None:
