@@ -148,7 +148,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
             switches=switches,
         ),
     )
-    put(ROUTINE_FILE, request_text(database, latest + timedelta(days=1), shown, switches))
+    put(ROUTINE_FILE, request_text(database, latest + timedelta(days=1), shown, rows, switches))
     return Shown(day, predictions, reviews, comments, tuple(restored))
 
 

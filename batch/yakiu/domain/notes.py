@@ -1,6 +1,6 @@
 # 仕様: PRC-notes
 # 設計: ARC-notes
-"""朝の予定タスクが書く、離脱の理由と KPT の形。"""
+"""朝の予定タスクが書く、離脱の理由、試合の因縁、KPT の形。"""
 
 from dataclasses import dataclass
 from enum import StrEnum
@@ -22,6 +22,15 @@ class Absence:
     """抜けた選手1人の、離脱の理由。"""
 
     player_id: str
+    fact: str
+    links: tuple[Link, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Story:
+    """その日の1試合の因縁。古巣との対決、タイトル、過去の戦歴など。"""
+
+    game_id: str
     fact: str
     links: tuple[Link, ...]
 
@@ -52,8 +61,9 @@ class Kpt:
 
 @dataclass(frozen=True, slots=True)
 class Notes:
-    """1日ぶんの調べ物と反省。dropped は、捨てた選手と試合の数。"""
+    """1日ぶんの調べ物と反省。dropped は、捨てた理由、因縁、反省の数。"""
 
     absences: tuple[Absence, ...] = ()
+    stories: tuple[Story, ...] = ()
     kpts: tuple[Kpt, ...] = ()
     dropped: int = 0
