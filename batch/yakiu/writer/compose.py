@@ -27,9 +27,17 @@ from yakiu.domain.writing import (
 from yakiu.writer.ask import Pen
 from yakiu.writer.check import Checked, Passages, Task, write
 from yakiu.writer.numbers import amounts
-from yakiu.writer.prompts import COMMENT_ROLE, PREDICTION_ROLE, RESULT_ROLE, listed, request_text
+from yakiu.writer.prompts import (
+    COMMENT_ROLE,
+    EXTRA_ROLE,
+    PREDICTION_ROLE,
+    RESULT_ROLE,
+    listed,
+    request_text,
+)
 from yakiu.writer.style import (
     COMMENT_LIMIT,
+    EXTRA_LIMIT,
     FAN_LIMIT,
     PREDICTION_LIMIT,
     RESULT_LIMIT,
@@ -118,6 +126,11 @@ class CommentDraft:
 
 
 @dataclass(frozen=True, slots=True)
+class ExtraDraft:
+    extra: Cited
+
+
+@dataclass(frozen=True, slots=True)
 class Matchup:
     """どの試合か。day は「4月3日」の形。"""
 
@@ -171,6 +184,16 @@ class ResultBrief:
     openings: tuple[str, ...] = ()
     # 同じ日の、ほかの試合の答え合わせの文。同じ言い回しを続けないために見せる
     told: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ExtraBrief:
+    """おまけの一言を書かせるのに渡すもの。facts は、1球ごとの記録から作ったものだけ。"""
+
+    matchup: Matchup
+    facts: tuple[Fact, ...]
+    # すぐ上に出る言い訳。同じ話の繰り返しを避けるために見せる
+    body: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -419,6 +442,30 @@ def _result_passages(draft: ResultDraft) -> tuple[Passage, ...]:
         _passage("fan_home", draft.fan_home, limit=FAN_LIMIT),
         _passage("fan_visitor", draft.fan_visitor, limit=FAN_LIMIT),
     )
+
+
+def extra(pen: Pen, brief: ExtraBrief) -> Line:
+    """答え合わせの下に付ける、おまけの一言を書かせる。
+
+    答え合わせとは別に頼む。1球ごとの記録がほかの文に混ざると、止めても消せず、
+    この一言が確かめを通らないと、答え合わせまで外れるため。
+    """
+    checked = write(
+        pen,
+        Task(
+            purpose="おまけの一言",
+            role=EXTRA_ROLE,
+            text=request_text(
+                [("試合", brief.matchup.text), ("すぐ上に出る言い訳", brief.body)], brief.facts
+            ),
+            shape=ExtraDraft,
+            facts=brief.facts,
+            known=lambda _: (brief.matchup.text,),
+            passages=lambda draft: (_passage("extra", draft.extra, limit=EXTRA_LIMIT),),
+            problems=lambda _, __: (),
+        ),
+    )
+    return _line(checked.passages["extra"], brief.facts)
 
 
 def comment(pen: Pen, brief: CommentBrief) -> Line:

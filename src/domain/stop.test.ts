@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { sampleSite } from "../data/sample";
 import { stoppedSources, withoutStopped } from "./stop";
-import type { Source, WrittenSite } from "./site";
+import type { Site, Source, WrittenSite } from "./site";
 
 /** データの中に残っている、その取得元の印の数 */
 function remaining(data: unknown, source: Source): number {
@@ -20,7 +20,7 @@ test("止めていなければ、何も消さない", () => {
   expect(withoutStopped(site, [])).toEqual({ ...site, stopped: [] });
 });
 
-test.each<Source>(["npb", "basement"])(
+test.each<Source>(["npb", "basement", "sportsnavi"])(
   "%s を止めると、その数字を使ったものが1つも残らない",
   (source) => {
     expect(remaining(site, source)).toBeGreaterThan(0);
@@ -49,10 +49,18 @@ test("BASEMENT だけを止めても、結果と順位表は残る", () => {
   );
 });
 
-test("スポーツナビを止めても、ほかは何も変わらず、止めた知らせも出ない", () => {
-  expect(withoutStopped(site, ["sportsnavi"])).toEqual(
-    withoutStopped(site, []),
-  );
+test("スポーツナビを止めると、おまけの一言だけが消え、止めた知らせは出ない", () => {
+  const extras = (found: Site) =>
+    found.games.filter((game) => game.result?.writing?.extra).length;
+  const whole = withoutStopped(site, []);
+  const stopped = withoutStopped(site, ["sportsnavi"]);
+  expect(extras(whole)).toBeGreaterThan(0);
+  expect(extras(stopped)).toBe(0);
+  const rest = (found: Site) =>
+    JSON.stringify(found, (key, value: unknown) =>
+      key === "extra" ? undefined : value,
+    );
+  expect(rest(stopped)).toBe(rest(whole));
   expect(withoutStopped(site, ["npb", "sportsnavi"]).stopped).toEqual(["npb"]);
 });
 
@@ -97,4 +105,16 @@ test("抜けた選手の項目を足す前に書き出したデータも読め�
     (game) => game.prediction?.absences ?? [],
   );
   expect(found).toEqual([]);
+});
+
+test("おまけの一言を足す前に書き出したデータも読める", () => {
+  const text = JSON.stringify(site, (key, value: unknown) =>
+    key === "extra" ? undefined : value,
+  );
+  const old = JSON.parse(text) as WrittenSite;
+  const found = withoutStopped(old, []).games.flatMap((game) =>
+    game.result?.writing ? [game.result.writing.extra] : [],
+  );
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.every((extra) => extra === null)).toBe(true);
 });

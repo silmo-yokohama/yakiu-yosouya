@@ -5,9 +5,6 @@ from collections.abc import Mapping
 import pytest
 
 from yakiu.domain.duels import (
-    BAD,
-    GOOD,
-    UNSURE,
     Decided,
     PitcherYear,
     WinLoss,
@@ -15,7 +12,6 @@ from yakiu.domain.duels import (
     duel_text,
     full_name,
     pitcher_years,
-    verdict,
 )
 from yakiu.domain.scoring import Score
 
@@ -70,8 +66,7 @@ def _one(season: int, duels: Mapping[str, WinLoss] | None, name: str = "見本 �
 def test_年の範囲と通した勝敗と年ごとの勝敗を書く() -> None:
     text = _text(_one(2031, {"b": (2, 0), "c": (1, 1)}), _one(2032, {"b": (0, 1)}))
     assert text == (
-        "2031年から2032年までで2勝1敗（救援の試合も含む）。2031年は2勝0敗、2032年は0勝1敗。"
-        + UNSURE
+        "2031年から2032年までで2勝1敗で勝ち越し（救援の試合も含む）。2031年は2勝0敗、2032年は0勝1敗"
     )
 
 
@@ -104,24 +99,10 @@ def test_昨季の試しでは短い名前をその年の一覧から直す() ->
 
 
 @pytest.mark.parametrize(
-    ("years", "others", "found"),
-    [
-        ([(3, 0), (4, 0)], (10, 10), GOOD),
-        ([(0, 3), (0, 4)], (10, 10), BAD),
-        # ほかの相手に負けてばかりなら5連勝は珍しいが、数が足りない
-        ([(5, 0)], (0, 20), UNSURE),
-        ([(6, 0)], (0, 20), GOOD),
-        ([(6, 0)], (10, 10), GOOD),
-        # ほかの相手との勝ち負けがなければ、五分とみなす
-        ([(6, 0)], (0, 0), GOOD),
-        # よく勝つ投手なら、珍しい偏りではない
-        ([(3, 0), (4, 0)], (40, 10), UNSURE),
-        # 年で傾向が違う
-        ([(9, 0), (0, 1)], (10, 10), UNSURE),
-        ([(0, 9), (1, 0)], (10, 10), UNSURE),
-    ],
+    ("duel", "found"),
+    [((2, 1), "勝ち越し"), ((1, 2), "負け越し"), ((1, 1), "五分")],
 )
-def test_数が足りて珍しい偏りで年の傾向がそろうときだけ言い切る(
-    years: list[WinLoss], others: WinLoss, found: str
-) -> None:
-    assert verdict(years, others) == found
+def test_勝ち越しか負け越しかをプログラムが書く(duel: WinLoss, found: str) -> None:
+    text = _text(_one(2031, {"b": duel, "c": (9, 9)}))
+    assert text
+    assert f"{duel[0]}勝{duel[1]}敗で{found}（" in text

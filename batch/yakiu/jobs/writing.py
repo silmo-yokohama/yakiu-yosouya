@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
 from yakiu.domain.dh import fielders_of
+from yakiu.domain.extras import extras_of
 from yakiu.domain.forecast import Book, forecast
 from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side
 from yakiu.domain.league import league_facts
@@ -19,6 +20,7 @@ from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
 from yakiu.domain.scoring import grade, score_of
 from yakiu.domain.teams import LEAGUE_NAMES, LEAGUE_OF, SHORT_NAMES, League
+from yakiu.jobs.pitches import known_pitches
 from yakiu.jobs.replay import Morning
 from yakiu.store.database import Database
 from yakiu.store.writings import (
@@ -39,11 +41,13 @@ from yakiu.store.writings import (
 from yakiu.writer.ask import NoWritingError, Pen, StoppedWritingError
 from yakiu.writer.compose import (
     CommentBrief,
+    ExtraBrief,
     Matchup,
     PredictionBrief,
     ResultBrief,
     Today,
     comment,
+    extra,
     predict,
     review,
 )
@@ -51,6 +55,8 @@ from yakiu.writer.compose import (
 # 1試合の途中で Lambda に打ち切られないように、始める前に残しておく秒数。
 # ふつうは2分ほどとみた仮の長さ。返事の遅れと書き直しが全部重なると足りない。費用の検証で測って直す
 SPARE_SECONDS = 600
+# おまけの一言を始める前に残しておく秒数。続きの仕事の時間を使い切らないため。仮の長さ
+EXTRA_SECONDS = 300
 # 同じ理屈や書き出し、同じ一言を避ける期間（一言は PRC-standings）
 MEMORY = timedelta(days=7)
 
@@ -245,8 +251,25 @@ def write_reviews(
             done.bare[game_id] = str(error)
         else:
             done.written.append(game_id)
-        save_review(studio.database, Review(game_id, day, mark, writing), studio.now())
+        one = Review(game_id, day, mark, writing)
+        save_review(studio.database, one, studio.now())
+        # 一言の途中で打ち切られても、書けた答え合わせが残るように、先に残してから頼む
+        _add_extra(studio, game, one)
     return done
+
+
+def _add_extra(studio: Studio, game: GameRecord, one: Review) -> None:
+    """残した答え合わせに、おまけの一言を足す。材料か時間がないか、書けなければ何もしない。"""
+    facts = extras_of(game, known_pitches(studio.database, game)) if one.writing else ()
+    if not one.writing or not facts or studio.remaining() < EXTRA_SECONDS:
+        return
+    brief = ExtraBrief(_matchup(game.key, game.place), facts, one.writing.body.text)
+    try:
+        line = extra(studio.pen, brief)
+    except NoWritingError:
+        return
+    whole = replace(one, writing=replace(one.writing, extra=line))
+    save_review(studio.database, whole, studio.now())
 
 
 def write_comments(

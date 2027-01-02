@@ -17,6 +17,8 @@ import type {
   Switches,
   WrittenGame,
   WrittenPrediction,
+  WrittenResult,
+  WrittenResultWriting,
   WrittenSite,
 } from "./site";
 
@@ -67,13 +69,14 @@ export function withoutStopped(
     };
   };
 
-  const resultWriting = (w: ResultWriting): ResultWriting => ({
+  const resultWriting = (w: WrittenResultWriting): ResultWriting => ({
     headline: keep(w.headline),
     points: w.points.filter(ok),
     body: keep(w.body),
+    extra: keep(w.extra ?? null),
     fans: { home: keep(w.fans.home), visitor: keep(w.fans.visitor) },
   });
-  const result = (r: Result): Result => ({
+  const result = (r: WrittenResult): Result => ({
     ...r,
     writing: r.writing && resultWriting(r.writing),
   });

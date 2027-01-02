@@ -5,24 +5,11 @@
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from math import comb
 
 from yakiu.domain.scoring import Score
 
-# 下の数は、どれも仮の値。決まりは PRC-materials
-# 勝ち負けのついた試合がこれより少なければ、前の年までの相性を話にしない
+# 勝ち負けのついた試合がこれより少なければ、前の年までの相性を話にしない（PRC-materials。仮の値）
 DUEL_DECISIONS = 2
-# 得意、苦手と言い切ってよい、勝ち負けのついた試合の数
-SURE_DECISIONS = 6
-# ほかの相手と同じ力でも、この割合より珍しい偏りのときだけ言い切る。
-# 投手と相手の組は何百もあり、緩めると、たまたまの偏りをいくつも「得意」にしてしまう
-SURE_CHANCE = 0.02
-# ほかの相手への勝率を、五分に近づける試合の数。勝ち負けが少ない投手の勝率は、振れが大きいため
-EVEN_GAMES = 10
-
-GOOD = "得意と言ってよい"
-BAD = "苦手と言ってよい"
-UNSURE = "得意とも苦手とも言い切れない"
 
 type WinLoss = tuple[int, int]
 
@@ -126,17 +113,12 @@ def duel_text(
         return None
     own = [x for x in before if _tight(x.name) == _tight(whole)]
     by_year: dict[int, WinLoss] = {}
-    others = (0, 0)
     for year in own:
         if year.duels is None:
             # 1年でも分からない年があれば、通した勝ち負けは言えない
             return None
-        for faced, (wins, losses) in year.duels.items():
-            if faced == opponent:
-                old = by_year.get(year.season, (0, 0))
-                by_year[year.season] = _total((old, (wins, losses)))
-            else:
-                others = _total((others, (wins, losses)))
+        if found := year.duels.get(opponent):
+            by_year[year.season] = _total((by_year.get(year.season, (0, 0)), found))
     won, lost = _total(by_year.values())
     if won + lost < DUEL_DECISIONS:
         return None
@@ -144,28 +126,11 @@ def duel_text(
     first, last = min(seasons), max(seasons)
     span = f"{first}年" if first == last else f"{first}年から{last}年まで"
     each = "、".join(f"{x}年は{w}勝{y}敗" for x, (w, y) in sorted(by_year.items()))
-    return (
-        f"{span}で{won}勝{lost}敗（救援の試合も含む）。{each}。{verdict(by_year.values(), others)}"
-    )
+    return f"{span}で{won}勝{lost}敗で{_standing(won, lost)}（救援の試合も含む）。{each}"
 
 
-def verdict(years: Collection[WinLoss], others: WinLoss) -> str:
-    """得意、苦手と言い切ってよいか。others は、ほかの相手への勝ちと負け。"""
-    won, lost = _total(years)
-    games = won + lost
-    if games < SURE_DECISIONS:
-        return UNSURE
-    usual = (others[0] + EVEN_GAMES / 2) / (sum(others) + EVEN_GAMES)
-    # 年で傾向が違えば、通した数が偏っていても言い切らない
-    if all(w >= y for w, y in years) and _at_least(won, games, usual) < SURE_CHANCE:
-        return GOOD
-    if all(w <= y for w, y in years) and _at_least(lost, games, 1 - usual) < SURE_CHANCE:
-        return BAD
-    return UNSURE
-
-
-def _at_least(count: int, games: int, rate: float) -> float:
-    """1試合あたり rate で起きることが、games 試合のうち count 回以上起きる確率。"""
-    return sum(
-        comb(games, x) * rate**x * (1 - rate) ** (games - x) for x in range(count, games + 1)
-    )
+def _standing(won: int, lost: int) -> str:
+    """「キラー」「苦手」と呼んでよいほうを、AI に数えさせずに伝える。"""
+    if won == lost:
+        return "五分"
+    return "勝ち越し" if won > lost else "負け越し"

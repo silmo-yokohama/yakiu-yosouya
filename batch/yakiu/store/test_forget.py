@@ -1,6 +1,6 @@
 # 仕様: PRC-stop
 # 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences
-# 設計: DAT-kpts, DAT-pages, DAT-duels
+# 設計: DAT-kpts, DAT-pages, DAT-aside, DAT-duels
 from dataclasses import replace
 from datetime import timedelta
 
@@ -13,6 +13,7 @@ from yakiu.domain.scoring import Mark
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.sources.npb_box import read_box
+from yakiu.store.aside import set_aside
 from yakiu.store.database import transaction
 from yakiu.store.duels import save_years
 from yakiu.store.forget import forget_records
@@ -51,6 +52,8 @@ def test_写した記録の表が全部空になる() -> None:
         save_kpt(database, replace(KPT, game_id=game_id), DAY, DAY)
         day = DAY + timedelta(days=number)
         save_moves(database, [RosterMove(day, "db", MoveKind.REGISTERED, "1", "見本 太郎", "投手")])
+    save_comment(database, "central", DAY - timedelta(days=1), LINE)
+    set_aside(database, Place.STAGING, DAY - timedelta(days=1))
     save_comment(database, "central", DAY, LINE)
     save_absence(database, REASON, DAY, DAY)
     save_years(database, [PitcherYear(2031, "db", "見本 太郎", {})])

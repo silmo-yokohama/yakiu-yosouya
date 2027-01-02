@@ -1,5 +1,6 @@
 # 仕様: PRC-pitches, PRC-stop
 # 設計: DAT-pages
+import json
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -11,7 +12,7 @@ from tests.samples import MemoryDatabase, navi_at_bat_html, navi_week_html
 from yakiu.domain.game import GameRecord, InningRuns, Kind, PlateAppearance, Side
 from yakiu.domain.pitches import Pitch
 from yakiu.domain.source import Source
-from yakiu.jobs.pitches import PAGES_A_DAY, Taken, pitches_from, take_pitches
+from yakiu.jobs.pitches import PAGES_A_DAY, Taken, known_pitches, pitches_from, take_pitches
 from yakiu.sources.fetch import FetchError, PageLimitError
 from yakiu.sources.sportsnavi import NOT_FOUND_PAGE, week_path
 from yakiu.store.pages import Page, State, page_of, save_page, states_on
@@ -81,6 +82,37 @@ def test_決勝点の打席を先に読み三者三振の回は順に読む() ->
     page = page_of(navi.database, Source.SPORTSNAVI, DECIDING)
     assert page
     assert pitches_from(page) == (Pitch("ストレート", 150),) * 2
+
+
+def test_読んである打席を返しスイッチを切れば返さない() -> None:
+    navi = Navi()
+    game = _game()
+    assert known_pitches(navi.database, game) == {}
+    navi.take()
+    found = known_pitches(navi.database, game)
+    assert [(x.play.inning, x.order, len(y)) for x, y in found.items()] == [
+        (7, 1, 2),
+        *((3, i, 3) for i in (1, 2, 3)),
+    ]
+    set_enabled(navi.database, Source.SPORTSNAVI, enabled=False)
+    assert known_pitches(navi.database, game) == {}
+
+
+@pytest.mark.parametrize(
+    "week",
+    ["", "{", "[]", "{}", json.dumps({str(OPENING): {"g-t": "101"}})],
+    ids=["消した", "壊れた", "違う形", "日なし", "別の試合"],
+)
+def test_日程に試合の番号がなければ打席を返さない(week: str) -> None:
+    navi = Navi()
+    navi.take()
+    save_page(navi.database, Source.SPORTSNAVI, SCHEDULE, TOMORROW, Page(State.READ, week))
+    assert known_pitches(navi.database, _game()) == {}
+
+
+@pytest.mark.parametrize("found", ["[{", '[{"ball": "x"}]', "1"])
+def test_読めない形で残った打席は使わない(found: str) -> None:
+    assert pitches_from(Page(State.READ, found)) is None
 
 
 def test_一度読んだページはもう読まない() -> None:

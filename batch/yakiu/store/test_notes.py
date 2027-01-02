@@ -7,11 +7,10 @@ from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.game import MoveKind, RosterMove
 from yakiu.domain.notes import Absence, Kpt, Link, Try, TryState
 from yakiu.domain.scoring import Mark
-from yakiu.domain.usage import Place
 from yakiu.store.notes import save_absence, save_kpt, unexplained, without_kpt
 from yakiu.store.notices import save_moves
 from yakiu.store.test_writings import NOW
-from yakiu.store.writings import Review, clear_day, save_review
+from yakiu.store.writings import Review, save_review
 
 NEXT = DAY + timedelta(days=1)
 THIRD = DAY + timedelta(days=2)
@@ -71,11 +70,3 @@ def test_反省のない試合だけを返し書き直すと新しくなる() ->
     assert without_kpt(database) == {"g2": DAY}
     (body,) = database.raw.execute("SELECT body FROM kpts").fetchone()
     assert json.loads(body) == {"keep": [], "problem": ["打線の読み"], "tries": []}
-
-
-def test_再生で消すのはその日の反省だけ() -> None:
-    database = MemoryDatabase()
-    save_kpt(database, KPT, DAY, NEXT)
-    save_kpt(database, Kpt("g2", (), (), ()), NEXT, THIRD)
-    clear_day(database, Place.STAGING, DAY)
-    assert database.raw.execute("SELECT game_id FROM kpts").fetchall() == [("g2",)]

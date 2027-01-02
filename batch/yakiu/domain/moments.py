@@ -159,10 +159,15 @@ def _change(before: int, after: int, *, started: bool) -> str:
     return "勝ち越し" if started else "先制"
 
 
+def player_names(game: GameRecord) -> Mapping[str, str]:
+    """選手の番号から引く名前。"""
+    names = {x.player_id: x.name for x in game.batting}
+    return names | {x.player_id: x.name for x in game.pitching}
+
+
 def moment_texts(game: GameRecord) -> Iterator[str]:
     """場面を、AI に渡す文にする。"""
-    names = {x.player_id: x.name for x in game.batting}
-    names |= {x.player_id: x.name for x in game.pitching}
+    names = player_names(game)
     turns = turns_of(game)
     for x in turns:
         end = "、サヨナラ勝ち" if x is turns[-1] and walked_off(game) else ""
