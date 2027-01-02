@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 from anthropic import Anthropic, WorkloadIdentityCredentials
 from botocore.exceptions import BotoCoreError, ClientError
 
+from yakiu.domain.spend import MAIN_MODEL
+
 if TYPE_CHECKING:
     import httpx2
     from anthropic.types import Message
@@ -21,7 +23,6 @@ AUDIENCE = "https://api.anthropic.com"
 # 受け取ってすぐ合札に替えるので、短くする
 TOKEN_SECONDS = 300
 TIMEOUT_SECONDS = 60
-CHECK_MODEL = "claude-opus-5-6"
 # 考える分も入る。足りないと、返事が空のまま終わる
 CHECK_MAX_TOKENS = 1024
 
@@ -88,7 +89,7 @@ def connect(sts: "STSClient", ids: ClaudeIds, http: "httpx2.Client | None" = Non
 def check(client: Anthropic) -> "Message":
     """短い文を1回だけ書かせて、つながるかを見る。"""
     message = client.messages.create(
-        model=CHECK_MODEL,
+        model=MAIN_MODEL,
         max_tokens=CHECK_MAX_TOKENS,
         output_config={"effort": "low"},
         messages=[{"role": "user", "content": "「つながった」とだけ返してください。"}],
