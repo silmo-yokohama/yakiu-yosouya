@@ -41,8 +41,8 @@ def _real(text: str) -> str:
 class Copies:
     """集めてある写し。最後の試合の分はまだない。"""
 
-    def __init__(self, missing: int = GAMES) -> None:
-        days = [DAY + timedelta(days=x) for x in range(GAMES)]
+    def __init__(self, missing: int = GAMES, *, same_day: bool = False) -> None:
+        days = [DAY + timedelta(days=min(x, 1) if same_day else x) for x in range(GAMES)]
         rows = [row(day, n, (1, 0)) for n, day in enumerate(days, 1)]
         self.files = {"/games/2031/schedule_05_detail.html": _real(schedule_html(*rows))} | {
             f"/scores/2031/{day:%m%d}/db-c-{n:02}/box.html": _real(home_win(day, n))
@@ -63,18 +63,27 @@ class World:
         set_enabled(self.database, Source.NPB, enabled=enabled)
         self.put: list[str] = []
         self.asked: list[str] = []
+        self.claude = ScriptedClaude()
 
     def _keep(self, name: str, text: str) -> None:
         {SITE_FILE: self.put, ROUTINE_FILE: self.asked}[name].append(text)
 
-    def preview(self, *replies: object, copies: Copies | None = None, left: float = 1800) -> Shown:
-        pen = Pen(ScriptedClaude(*replies).client, book_for(self.database, Place.STAGING, DAY))
+    def preview(
+        self,
+        *replies: object,
+        copies: Copies | None = None,
+        left: float = 1800,
+        wanted: date | None = None,
+    ) -> Shown:
+        self.claude = ScriptedClaude(*replies)
+        pen = Pen(self.claude.client, book_for(self.database, Place.STAGING, DAY))
         now = datetime(2032, 1, 10, tzinfo=UTC)
         return preview(
             Studio(self.database, pen, lambda: left, lambda: now),
             copies or Copies(),
             self._keep,
             here=Place.STAGING,
+            wanted=wanted,
             season=Season(2031, range(5, 6), GAMES, DAY),
             teams={name: CODES[code] for name, code in TEAMS.items()},
         )
@@ -113,6 +122,59 @@ def test_記録のそろった最後の日を書いて画面のデータにす�
     assert game["result"]["updatedAt"] == "2031-05-06T22:00"
     assert game["startsAt"] == "14:00"
     assert json.loads(text) == json.loads(SAMPLE.read_text(encoding="utf-8"))
+
+
+def test_選んだ日の試合を全部出す() -> None:
+    world = World()
+    done = world.preview(copies=Copies(missing=0, same_day=True))
+    assert done.day == DAY + timedelta(days=1)
+    # 前の日の1試合のほかは、全部この日
+    assert len(json.loads(world.put[0])["site"]["games"]) == GAMES - 1
+
+
+def test_日を選んで書かせると前に書いた日と一緒に出す() -> None:
+    world = World()
+    earlier, last = (DAY + timedelta(days=x) for x in (GAMES - 3, GAMES - 2))
+    world.preview(*REPLIES)
+    assert world.preview(wanted=earlier).day == earlier
+    site = json.loads(world.put[-1])["site"]
+    games = {x["date"]: x for x in site["games"]}
+    assert sorted(games) == [str(earlier), str(last)]
+    assert games[str(earlier)]["result"]["updatedAt"] == "2031-05-05T22:00"
+    # 先に書いた新しい日は、文も順位表も、そのまま残る
+    first = json.loads(world.put[0])["site"]
+    assert games[str(last)] == first["games"][0]
+    assert (site["today"], site["standings"]) == (first["today"], first["standings"])
+    # 反省は、まだ書いていない日の分も頼む（PRC-notes）
+    asked = json.loads(world.asked[-1])
+    assert (asked["date"], asked["games"]) == ("2031-05-07", site["games"][1:])
+
+
+def test_新しい日を書き足すとページの今日と順位表が進む() -> None:
+    world = World()
+    for day, played in ((1, 2), (3, 4)):
+        world.preview(wanted=DAY + timedelta(days=day))
+        site = json.loads(world.put[-1])["site"]
+        assert site["today"] == site["standings"]["through"] == str(DAY + timedelta(days=day))
+        (row,) = (x for y in site["standings"]["leagues"] for x in y["rows"] if x["team"] == "db")
+        assert row["wins"] == played
+    # 間の日は書いていないので出さない
+    assert len(site["games"]) == 2
+
+
+def test_前の日の記録がない開幕の日は一言も書かせずに止まる() -> None:
+    world = World()
+    with pytest.raises(RuntimeError, match="1試合も"):
+        world.preview(CENTRAL, CLEAN, PACIFIC, CLEAN, wanted=DAY)
+    assert not world.put
+    assert not world.claude.calls
+
+
+def test_記録のない日を選んだら始めない() -> None:
+    world = World()
+    with pytest.raises(RuntimeError, match="使える試合"):
+        world.preview(wanted=DAY + timedelta(days=GAMES))
+    assert not world.put
 
 
 def test_次の朝に反省を書いてもらう試合を頼む() -> None:
