@@ -44,7 +44,7 @@ HOT_AT_BATS = 10
 FACED_AT_BATS = 5
 # その相手に1回投げただけでは、相性とは言わない
 VERSUS_OUTINGS = 2
-# ここまでの登板では、得意とも苦手とも言い切らない
+# ここまでの登板では、得意とも苦手とも言い切らない（PRC-writing）
 VERSUS_THIN = 3
 JINX_GAMES = 5
 SHOWN_BATTERS = 3
