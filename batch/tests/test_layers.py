@@ -112,6 +112,14 @@ def test_相対の取り込みは直下とテストのファイルでも使わ�
     assert found == []
 
 
+@pytest.mark.parametrize(
+    "source",
+    ["from .writer.claude import connect", "from . import claude", "from ..store import connect"],
+)
+def test_相対の取り込みはどの書き方でも見つける(source: str) -> None:
+    assert "(相対)" in _imports(source)
+
+
 def test_層の外にはファイルを置かない() -> None:
     assert [p.name for p in (ROOT / "yakiu").glob("*.py") if p.name != "__init__.py"] == []
 
