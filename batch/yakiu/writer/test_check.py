@@ -1,5 +1,5 @@
 # 仕様: PRC-writing, PRC-stop
-# 設計: ARC-guards
+# 設計: ARC-guards, ARC-notes
 import pytest
 
 from yakiu.domain.source import Source

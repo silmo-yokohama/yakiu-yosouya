@@ -1,5 +1,5 @@
 # 仕様: PRC-writing, PRC-pick, OVW-promises
-# 設計: ARC-guards
+# 設計: ARC-guards, ARC-notes
 """文の長さと口調のうち、機械で見分けられる決まりを確かめる。残りは、確かめ役の AI が見る。"""
 
 import re

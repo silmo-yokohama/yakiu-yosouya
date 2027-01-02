@@ -1,5 +1,5 @@
 # 仕様: PRC-morning, PRC-results, PRC-writing
-# 設計: ARC-guards
+# 設計: ARC-guards, ARC-notes
 """書かせた文を、プログラムと別の AI で確かめ、合うまで書き直させる。"""
 
 from collections.abc import Callable, Collection, Mapping, Sequence
