@@ -6,7 +6,7 @@ AI に計算させないため、文に出す数字は全部ここで出す。�
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 from yakiu.domain.awards import Award, awards_text
@@ -120,7 +120,15 @@ class _Finding:
     material: Material | None = None
 
 
-NO_PAST = Ledger()
+@dataclass(frozen=True, slots=True)
+class Earlier:
+    """前の年までの記録。話だけに使い、計算には入れない。その試合の年の分は使わない。"""
+
+    ledger: Ledger = field(default_factory=Ledger)
+    awards: tuple[Award, ...] = ()
+
+
+NOTHING_EARLIER = Earlier()
 
 
 def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録のため
@@ -130,10 +138,9 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
     forecast: Forecast,
     lineups: Mapping[Side, Sequence[Batter]],
     *,
-    ledger: Ledger = NO_PAST,
-    awards: Sequence[Award] = (),
+    earlier: Earlier = NOTHING_EARLIER,
 ) -> Materials:
-    """past と moves には、前の日までの分だけを渡す。ledger と awards は、前の年までを使う。"""
+    """past と moves には、前の日までの分だけを渡す。"""
     # 「直近」は公式戦に限らず、終わった順に数える。「今季」の成績は公式戦だけにする
     every = _ordered(past)
     games = [x for x in every if x.competition in COUNTED]
@@ -145,17 +152,17 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
             replace(x, material=Material.STARTER)
             for x in (
                 *_starter_facts(plan, starter, games, every),
-                *_duel_facts(plan, starter, ledger),
-                *_starter_awards(plan, starter, awards),
+                *_duel_facts(plan, starter, earlier.ledger),
+                *_starter_awards(plan, starter, earlier.awards),
                 *_faced_facts(starter, batters, games),
             )
         )
     for side in Side:
         found += _hot_facts(plan.key.team_of(side), lineups.get(side, ()), every)
-        found += _batter_awards(plan, side, lineups.get(side, ()), awards)
+        found += _batter_awards(plan, side, lineups.get(side, ()), earlier.awards)
     for material, one in (
         (Material.MATCHUP, _meeting(plan, games)),
-        (Material.MATCHUP, _old_meeting(plan, ledger)),
+        (Material.MATCHUP, _old_meeting(plan, earlier.ledger)),
         (Material.FORM, _form(plan, every)),
         (Material.BULLPEN, _bullpen(plan, every)),
         (Material.JINX, _weekday(plan, games)),

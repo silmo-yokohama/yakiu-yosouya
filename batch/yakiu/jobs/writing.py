@@ -137,9 +137,7 @@ def _prepare(
         return None
     lineups = _lineups(plan, morning)
     materials = materials_of(
-        *(plan, morning.past, morning.moves, found, lineups),
-        ledger=morning.ledger,
-        awards=morning.awards,
+        plan, morning.past, morning.moves, found, lineups, earlier=morning.earlier
     )
     prediction = Prediction(
         game_id=plan.key.game_id,

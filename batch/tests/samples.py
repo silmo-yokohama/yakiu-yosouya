@@ -253,7 +253,7 @@ def award_html(player: str, title: str, *details: str) -> str:
 def awards_html(year: int, *winners: str) -> str:
     """架空の「表彰選手」のページ。"""
     return f"""<!-- 架空の見本 --><h3><span>{year}年度 表彰選手（見本リーグ）</span></h3>
-<h6>最優秀監督賞</h6>{"".join(winners)}"""
+<h6>最優秀監督賞</h6><a href="/bis/teams/見本.html"><h6>優秀監督賞</h6></a>{"".join(winners)}"""
 
 
 def starters_html(day: date, *units: str) -> str:

@@ -3,13 +3,12 @@
 """過去の日を指定して、その朝に分かっていた記録だけをそろえる。取得元のページは読まない。"""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
-from yakiu.domain.awards import Award
 from yakiu.domain.checks import problems
-from yakiu.domain.duels import Ledger
 from yakiu.domain.game import DayPlan, GameRecord, RosterMove
+from yakiu.domain.materials import NOTHING_EARLIER, Earlier
 from yakiu.store.awards import load_awards
 from yakiu.store.database import Database
 from yakiu.store.duels import load_ledger
@@ -27,10 +26,8 @@ class Morning:
     past: tuple[GameRecord, ...]
     # 前の日までの公示
     moves: tuple[RosterMove, ...]
-    # 前の年までの試合の結果。この日の年より前の分だけを、話に使う
-    ledger: Ledger = field(default_factory=Ledger)
-    # 選手の表彰歴。同じく、この日の年より前の分だけを使う
-    awards: tuple[Award, ...] = ()
+    # 前の年までの記録。この日の年より前の分だけを、話に使う
+    earlier: Earlier = NOTHING_EARLIER
 
 
 def morning_of(database: Database, day: date, *, since: date) -> Morning:
@@ -44,8 +41,7 @@ def morning_of(database: Database, day: date, *, since: date) -> Morning:
         ),
         past=finished_between(database, since, day),
         moves=moves_between(database, since, day),
-        ledger=load_ledger(database),
-        awards=load_awards(database),
+        earlier=Earlier(load_ledger(database), load_awards(database)),
     )
 
 

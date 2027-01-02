@@ -11,9 +11,11 @@ import pytest
 
 from tests.records import OPENING, WITHOUT_DH, batting, nine, record
 from tests.samples import MemoryDatabase, ScriptedClaude
+from yakiu.domain.awards import Award
 from yakiu.domain.duels import Ledger, PastGame
 from yakiu.domain.forecast import book_of
 from yakiu.domain.game import DayPlan, GameRecord, MoveKind, RosterMove, Side, Starter
+from yakiu.domain.materials import Earlier
 from yakiu.domain.scoring import Score
 from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR, MAIN_MODEL, Call, Tokens
@@ -113,13 +115,15 @@ def test_予想を書いて残しもう一度動かすと飛ばす() -> None:
     assert not write_predictions(_studio(database), MORNING, BOOK).written
 
 
-def test_前の年までの対戦成績を予想の材料に渡す() -> None:
+def test_前の年までの対戦成績と表彰を予想の材料に渡す() -> None:
     claude = ScriptedClaude(PREDICTION, CLEAN)
     pen = Pen(claude.client, book_for(database := MemoryDatabase(), Place.STAGING, DAY))
     old = DAY - timedelta(days=300)
     ledger = Ledger((PastGame("g", old, "db", "c", "見本", 2, 1),))
-    write_predictions(replace(_studio(database), pen=pen), replace(MORNING, ledger=ledger), BOOK)
+    earlier = Earlier(ledger, (Award(DAY.year - 1, "先発甲", "最多勝利投手賞"),))
+    write_predictions(replace(_studio(database), pen=pen), replace(MORNING, earlier=earlier), BOOK)
     assert "前の年までの広島との対戦成績" in str(claude.calls[0])
+    assert "先発甲の表彰歴" in str(claude.calls[0])
 
 
 def test_2試合目には同じ日に使った理屈と振った数を渡す() -> None:

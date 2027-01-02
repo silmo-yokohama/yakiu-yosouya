@@ -8,9 +8,9 @@ from dataclasses import replace
 from yakiu.domain.duels import Ledger, PastGame, season_of
 from yakiu.domain.game import ScheduledGame
 from yakiu.domain.teams import TEAMS
+from yakiu.jobs.aside import collect_years
 from yakiu.jobs.backfill import LAST_SEASON, Season, regular_games
 from yakiu.jobs.ingest import Tools
-from yakiu.sources.fetch import PageLimitError
 from yakiu.sources.npb_pitchers import pitchers_path, read_pitchers
 from yakiu.sources.page import PageError
 from yakiu.store.database import Database
@@ -35,14 +35,9 @@ def collect_duels(
     tools = Tools(database, page, lambda _path, _html: None, teams)
     done = {x.season for x in load_ledger(database).years}
     left = [x for x in years if x.year not in done]
-    for season in tuple(left):
-        try:
-            found = _one_year(tools, season)
-        except PageLimitError:
-            break
-        save_season(database, found)
-        left.remove(season)
-    return len(left)
+    return collect_years(
+        left, lambda season: _one_year(tools, season), lambda found: save_season(database, found)
+    )
 
 
 def _one_year(tools: Tools, season: Season) -> Ledger:

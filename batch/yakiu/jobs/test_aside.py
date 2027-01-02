@@ -2,9 +2,9 @@
 # 設計: ARC-services
 import pytest
 
-from yakiu.jobs.aside import take_aside
+from yakiu.jobs.aside import collect_years, take_aside
 from yakiu.jobs.backfill import SeasonError
-from yakiu.sources.fetch import FetchError
+from yakiu.sources.fetch import FetchError, PageLimitError
 from yakiu.sources.page import PageError
 
 
@@ -31,3 +31,17 @@ def test_取得を断られたときは受け止めずに上げる() -> None:
     with pytest.raises(FetchError):
         take_aside(lambda: _failing(FetchError("断られた")), told.append)
     assert told == []
+
+
+@pytest.mark.parametrize(("limit", "left"), [(0, 3), (2, 1), (3, 0)])
+def test_今日の枚数に届くまで1年ずつ残し残りの数を返す(limit: int, left: int) -> None:
+    saved: list[int] = []
+
+    def read(year: int) -> int:
+        if len(saved) == limit:
+            raise PageLimitError
+        return year
+
+    years = [2031, 2030, 2029]
+    assert collect_years(years, read, saved.append) == left
+    assert saved == years[:limit]

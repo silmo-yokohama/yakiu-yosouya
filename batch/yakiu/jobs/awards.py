@@ -4,9 +4,10 @@
 
 from collections.abc import Callable, Sequence
 
+from yakiu.domain.awards import Award
+from yakiu.jobs.aside import collect_years
 from yakiu.jobs.backfill import LAST_SEASON
 from yakiu.jobs.ingest import Tools
-from yakiu.sources.fetch import PageLimitError
 from yakiu.sources.npb_awards import LEAGUES, awards_path, read_awards
 from yakiu.store.awards import load_awards, save_awards
 from yakiu.store.database import Database
@@ -24,15 +25,14 @@ def collect_awards(
     tools = Tools(database, page, lambda _path, _html: None)
     done = {x.season for x in load_awards(database)}
     left = [x for x in years if x not in done]
-    for year in tuple(left):
-        try:
-            found = [
-                award
-                for league in LEAGUES
-                for award in read_awards(tools.page(awards_path(year, league)), year)
-            ]
-        except PageLimitError:
-            break
-        save_awards(database, found)
-        left.remove(year)
-    return len(left)
+    return collect_years(
+        left, lambda year: _one_year(tools, year), lambda found: save_awards(database, found)
+    )
+
+
+def _one_year(tools: Tools, year: int) -> list[Award]:
+    return [
+        award
+        for league in LEAGUES
+        for award in read_awards(tools.page(awards_path(year, league)), year)
+    ]

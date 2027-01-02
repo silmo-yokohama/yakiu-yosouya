@@ -16,6 +16,7 @@ from yakiu.domain.game import MoveKind, RosterMove
 from yakiu.domain.notes import Absence, Link
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
+from yakiu.jobs.awards import AWARD_YEARS
 from yakiu.jobs.backfill import Season
 from yakiu.jobs.duels import YEARS
 from yakiu.jobs.ingest import StoppedError
@@ -23,6 +24,7 @@ from yakiu.jobs.preview import NOTICE, Shown, preview
 from yakiu.jobs.test_writing import CLEAN, PREDICTION
 from yakiu.jobs.writing import Studio
 from yakiu.sources.fetch import NPB_HOST
+from yakiu.sources.npb_awards import awards_path
 from yakiu.sources.npb_schedule import schedule_path
 from yakiu.sources.sportsnavi import week_path
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
@@ -177,9 +179,15 @@ def test_選んだ日の試合を全部出す() -> None:
     assert len(json.loads(world.put[0])["site"]["games"]) == GAMES - 1
 
 
-def test_前の年のページの形が違っても予想は書く() -> None:
+@pytest.mark.parametrize(
+    "first",
+    [
+        schedule_path(date(YEARS[0].year, YEARS[0].months[0], 1)),
+        awards_path(AWARD_YEARS[0], "cl"),
+    ],
+)
+def test_前の年や表彰のページの形が違っても予想は書く(first: str) -> None:
     copies = Copies()
-    first = schedule_path(date(YEARS[0].year, YEARS[0].months[0], 1))
     copies.files[first] = "<p>形の違うページ</p>"
     done = World().preview(*REPLIES, copies=copies)
     assert first in copies.asked
