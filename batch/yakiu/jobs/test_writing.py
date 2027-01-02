@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble, PRC-writing
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """架空の試合と架空の Claude API で、1日ぶんを書いて残すまでの流れを見る。"""
 
@@ -175,6 +175,21 @@ def test_答え合わせを書いて残しもう一度動かすと飛ばす() ->
     # 予想を残していない試合は採点しない
     assert done.skipped == [RESULTS[1].key.game_id]
     assert not write_reviews(_studio(database), RESULTS[:1], last_try=False).written
+
+
+def test_同じ日の次の答え合わせにはもう書いた文を見せる() -> None:
+    database = _predicted()
+    both = replace(MORNING, plans=tuple(_plan(x) for x in RESULTS), past=(*PAST, *_others()))
+    again = _studio(database, {**PREDICTION, "theory": "別の理屈"}, CLEAN)
+    write_predictions(again, both, book_of(both.past, LEAGUE_OF))
+    claude = ScriptedClaude(REVIEW, CLEAN, REVIEW, CLEAN)
+    studio = _studio(database)
+    studio = replace(studio, pen=replace(studio.pen, client=claude.client))
+    assert len(write_reviews(studio, RESULTS, last_try=False).written) == 2
+    first, second = (str(claude.calls[x]["messages"]) for x in (0, 2))
+    assert "今日もう書いた答え合わせ" not in first
+    # 書き出しの1行だけでなく、文の終わりまで見せる
+    assert "1-6は草" in second.split("今日もう書いた答え合わせ")[1]
 
 
 def test_書けない答え合わせは次の回に回し最後の回なら採点だけを残す() -> None:
