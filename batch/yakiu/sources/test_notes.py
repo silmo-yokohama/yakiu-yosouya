@@ -137,7 +137,15 @@ def test_形の違う理由だけを捨てる(changed: dict[str, object]) -> Non
 
 
 @pytest.mark.parametrize(
-    "fact", ["5月2日に右肩痛、全治2〜3週間", "全治３ヵ月", "2軍で調整", "2031年春から復帰を目指す"]
+    "fact",
+    [
+        "5月2日に右肩痛、全治2〜3週間",
+        "全治３ヵ月",
+        "2軍で調整",
+        "2031年春から復帰を目指す",
+        "全治2-3日",
+        "5〜6月に復帰",
+    ],
 )
 def test_日付と期間と軍の数は理由に入れてよい(fact: str) -> None:
     (absence,) = _read(_file([{**ABSENCE, "fact": fact}])).absences

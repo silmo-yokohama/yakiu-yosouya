@@ -14,6 +14,7 @@ from datetime import date
 from itertools import combinations
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
+from yakiu.domain.periods import has_only_periods
 
 # 大きさ、長さ、数の線は、ARC-notes の表のとおり
 MAX_BYTES = 200_000
@@ -35,11 +36,6 @@ _BLANK = re.compile(
 )
 # 番号の付いた入口や、名前とパスワードの付いた住所は受け取らない
 _URL = re.compile(r"https://((?:[a-z0-9-]+\.)+[a-z]{2,})(?:/[\w\-./~%?=&+,:;@!$*#]*)?", re.ASCII)
-
-# 離脱の理由に入れてよい数。日付、期間、軍だけ。成績やスコアは、プログラムの数と見分けられなくなる
-_FACT_NUMBER = re.compile(
-    r"(?<![\d.])\d+(?:\s*[-−–ー〜~]\s*\d+)?(?:年|[かカヵヶケ箇]?月|週間?|日間?|軍)"
-)
 
 
 class _ShapeError(ValueError):
@@ -93,7 +89,8 @@ def _absence(row: object, players: Collection[str]) -> Absence:
 
 def _fact(value: object) -> str:
     fact = _text(value, FACT_LETTERS)
-    if re.search(r"\d", _FACT_NUMBER.sub("", unicodedata.normalize("NFKC", fact))):
+    # 成績やスコアは、プログラムの数と見分けられなくなる
+    if not has_only_periods(unicodedata.normalize("NFKC", fact)):
         message = "日付、期間、軍のほかの数がある"
         raise _ShapeError(message)
     return fact

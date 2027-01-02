@@ -8,6 +8,8 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
+from yakiu.domain.periods import PERIOD_UNITS, even_periods
+
 # 数字の後ろに付く言葉。長いものから先に見る
 _UNITS = (
     # 投球回の端数。「3分の2」の2を、ほかの数の裏付けに使わせない
@@ -15,9 +17,9 @@ _UNITS = (
     *("奪三振", "本塁打", "ポイント", "連勝", "連敗", "打数", "安打", "打点", "失点", "得点"),
     *("試合", "球団", "打席", "盗塁", "失策", "四球", "ゲーム", "ラン"),
     # けがの期間と所属。離脱の理由に入る数を、ほかの数の裏付けに使わせない
-    *("週間", "週", "か月", "軍"),
+    *PERIOD_UNITS,
     *("勝", "敗", "分", "点", "位", "回", "番", "人", "者", "つ", "本", "球", "割"),
-    *("日", "月", "年", "歳", "桁", "%"),
+    *("歳", "桁", "%"),
 )
 # 後ろの言葉が違っても、同じ話と見てよいもの。ほかは、数が合っていても言葉が違えば別の話と見る
 _SAME = {
@@ -29,10 +31,6 @@ _AMOUNT = re.compile(rf"([+±−-]?)(\d+(?:\.\d+)?|\.\d+)({'|'.join(_UNITS)})?")
 _COMMA = re.compile(r"(?<=\d),(?=\d{3})")
 # スコア。ホームの得点を先に書く決まりなので、並びまで比べる
 _SCORE = re.compile(r"(\d+)\s*[-−–ー対]\s*(\d+)")
-# 「全治2〜3週間」。スコアにも、言葉のない数にも見えるので、どちらの数にも期間の言葉を付ける
-_SPAN = re.compile(r"(\d+)\s*[-−–ー〜~]\s*(\d+)(週間?|か月|日間|年)")
-# 「3カ月」「3ヵ月」などは、書き方が違うだけなので「か月」にそろえる
-_MONTHS = re.compile(r"(?<=\d)[カヵヶケ箇](?=月)")
 _WARI = re.compile(r"(?<!\d)(\d)割(?:(\d)分)?(?:(\d)厘)?")
 # 「2点台」は、2以上3未満のどの数でもよい
 _RANGE = re.compile(r"(\d+)点台")
@@ -61,8 +59,7 @@ class Amount:
 
 def _plain(text: str) -> str:
     """全角の数字と記号を半角にそろえ、期間の幅を2つの数に分ける。"""
-    plain = _COMMA.sub("", unicodedata.normalize("NFKC", text))
-    return _SPAN.sub(r"\1\3、\2\3", _MONTHS.sub("か", plain))
+    return _COMMA.sub("", even_periods(unicodedata.normalize("NFKC", text)))
 
 
 def amounts(text: str) -> tuple[Amount, ...]:
