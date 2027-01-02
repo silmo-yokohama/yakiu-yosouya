@@ -16,7 +16,7 @@ const { game, absences } = Astro.props;
   <section class="band">
     <div class="wrap">
       <h2>抜けた選手</h2>
-      <ul>
+      <ul class="tagged-list">
         {absences.map((one) => (
           <li>
             <TeamTag team={game[one.side]} />
@@ -45,22 +45,8 @@ const { game, absences } = Astro.props;
 )}
 
 <style>
-  ul {
-    list-style: none;
-  }
-  li {
-    --tag-size: 13px;
-    padding: 12px 0;
-    line-height: 1.55;
-  }
-  li + li {
-    border-top: 2px solid var(--ink-line);
-  }
   b {
     margin-left: 4px;
-  }
-  p {
-    font-size: 15px;
   }
   .links {
     display: flex;

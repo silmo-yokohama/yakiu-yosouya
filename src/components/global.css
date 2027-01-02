@@ -136,6 +136,21 @@ summary::-webkit-details-marker {
   background: var(--board);
   color: #fff;
 }
+/* チームの札で始まる行の並び */
+.tagged-list {
+  list-style: none;
+}
+.tagged-list li {
+  --tag-size: 13px;
+  padding: 12px 0;
+  line-height: 1.55;
+}
+.tagged-list li + li {
+  border-top: 2px solid var(--ink-line);
+}
+.tagged-list p {
+  font-size: 15px;
+}
 .note {
   margin-top: 10px;
   font-size: 13.5px;

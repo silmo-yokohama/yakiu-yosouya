@@ -31,7 +31,7 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
   <section class="band">
     <div class="wrap">
       <h2>そう読んだ理由</h2>
-      <ul>
+      <ul class="tagged-list">
         {writing.reasons.map(({ favors, title, note }) => (
           <li>
             {favors ? (
@@ -54,7 +54,7 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
     </div>
   </div>
 )}
-<AbsenceView game={game} absences={prediction.absences ?? []} />
+<AbsenceView game={game} absences={prediction.absences} />
 <Track />
 {sabermetrics && (
   <section class="band">
@@ -120,24 +120,10 @@ const oddsDark = (writing?.sections.length ?? 0) % 2 === 0;
 {!folded && <Ad />}
 
 <style>
-  ul {
-    list-style: none;
-  }
-  li {
-    --tag-size: 13px;
-    padding: 12px 0;
-    line-height: 1.55;
-  }
-  li + li {
-    border-top: 2px solid var(--ink-line);
-  }
   li b {
     display: block;
     margin-top: 5px;
     font: 900 18px/1.5 var(--display);
-  }
-  li p {
-    font-size: 15px;
   }
   .even {
     display: inline-block;

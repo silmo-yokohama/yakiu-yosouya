@@ -197,8 +197,8 @@ export interface Prediction {
   readonly swing: Line | null;
   readonly includesLastSeason: boolean;
   readonly materials: readonly Material[];
-  /** この項目を足す前に書き出したデータにはない */
-  readonly absences?: readonly Absence[];
+  /** 直近に抜けた選手 */
+  readonly absences: readonly Absence[];
   readonly sabermetrics: Sabermetrics | null;
   readonly writing: PredictionWriting | null;
 }
@@ -364,3 +364,13 @@ export interface Site {
   readonly preseason: Preseason | null;
   readonly stopped: readonly Source[];
 }
+
+/** 書き出したデータの形。あとから足した項目は、前に書き出したものにはない */
+export interface WrittenSite extends Omit<Site, "stopped" | "games"> {
+  readonly games: readonly WrittenGame[];
+}
+export interface WrittenGame extends Omit<Game, "prediction"> {
+  readonly prediction: WrittenPrediction | null;
+}
+export type WrittenPrediction = Omit<Prediction, "absences"> &
+  Partial<Pick<Prediction, "absences">>;
