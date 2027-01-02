@@ -154,6 +154,15 @@ def test_読めない言葉の試合は残さず写しから読み直せる() ->
     assert world.asked == asked
 
 
+def test_途中で止まってもそれまでに残せなかった試合がoutcomeに残る() -> None:
+    world = World(2)
+    world.site[box(1)] = world.site[box(1)].replace("右中２①", "右中？①")
+    del world.site[box(2)]
+    with pytest.raises(FetchError):
+        world.collect()
+    assert list(world.outcome.rejected) == [f"{day(1)}-kmm-ymn-01"]
+
+
 def test_残せない理由が変わったらもう一度知らせる() -> None:
     world = World(1)
     good = world.site[box(1)]

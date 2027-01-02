@@ -25,15 +25,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: aws-apply
+    outputs:
+      attempt: ${{ steps.approved.outputs.attempt }}
     steps:
-      - run: echo 承認された
+      - id: approved
+        run: echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
 
-  # 承認の環境を付けると借りられる役割が変わるので、承認の job とは分ける
+  # 承認の環境を付けると借りられる役割が変わるので、承認の job とは分ける。
+  # この job だけを再実行すると前の回の承認が残っているので、今の回の承認だけを通す
   run:
     needs: approve
     if: >-
       !cancelled()
-      && contains(fromJSON('["success", "skipped"]'), needs.approve.result)
+      && (needs.approve.result == 'skipped'
+        || (needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt))
       && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
