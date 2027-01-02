@@ -535,21 +535,22 @@ describe("infra.yml の承認の仕掛け", () => {
 
 // 設計: ARC-services
 describe("合言葉のメール", () => {
-  /** changed は、合言葉を最後に変えた時刻 */
+  /** changed は、合言葉を最後に変えた時刻。AWS のまねは、頼み方が違えば断る。暗号のまま読む、宛先を取り違える、に気づくため */
   function mail(changed: Date, confirmed = "1", refused = false) {
     command(
       "aws",
       `case "$*" in
-  *site-password*) echo '{"Parameter":{"Value":"架空の合言葉","LastModifiedDate":"${changed.toISOString()}"}}' ;;
-  *site-url*) echo '{"Parameter":{"Value":"https://sample.example/"}}' ;;
-  *get-function-configuration*) echo topic ;;
-  *get-topic-attributes*) echo ${confirmed} ;;
-  *publish*)
+  *--with-decryption*/yakiu/stg/site-password*) echo '{"Parameter":{"Value":"架空の合言葉","LastModifiedDate":"${changed.toISOString()}"}}' ;;
+  */yakiu/stg/site-url*) echo '{"Parameter":{"Value":"https://sample.example/"}}' ;;
+  *get-function-configuration*yakiu-stg-batch*Variables.ALERT_TOPIC*) echo topic ;;
+  *get-topic-attributes*'--topic-arn topic '*) echo ${confirmed} ;;
+  *publish*'--topic-arn topic '*)
     if ${refused}; then
       echo '(AccessDeniedException) 架空の合言葉 https://sample.example/' >&2
       exit 1
     fi
     for word in "$@"; do case "$word" in file://*) cp "\${word#file://}" "${folder}/sent" ;; esac; done ;;
+  *) exit 1 ;;
 esac`,
     );
     const result = run("mail-site.sh", []);
