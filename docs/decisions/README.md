@@ -25,8 +25,9 @@
 
 ### development
 
-| 番号                                          | 題                                                                 | 状態             | 今の形                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
-| [0006](development/0006-staging-and-roles.md) | 検証環境を持ち、Actions に貸す役割を3つに分ける                    | 一部変更（0013） | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                                        |
-| [0007](development/0007-python-and-astro.md)  | Python と Astro を1つのリポジトリに置き、検査を1つにまとめる       | 決定             | [層の分け方](../design/architecture.md#arc-layers-層の分け方)、[自動の検査](../development/quality.md#自動の検査)    |
-| [0013](development/0013-fewer-approvals.md)   | AWS の承認は、全部消すときと、新しいサービスを始めるときだけにする | 決定             | [守りの作り](../design/architecture.md#arc-guards-守りの作り)、[構成を変える](../operations/runbook.md#構成を変える) |
+| 番号                                                   | 題                                                                 | 状態             | 今の形                                                                                                               |
+| ------------------------------------------------------ | ------------------------------------------------------------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
+| [0006](development/0006-staging-and-roles.md)          | 検証環境を持ち、Actions に貸す役割を3つに分ける                    | 一部変更（0013） | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                                        |
+| [0007](development/0007-python-and-astro.md)           | Python と Astro を1つのリポジトリに置き、検査を1つにまとめる       | 決定             | [層の分け方](../design/architecture.md#arc-layers-層の分け方)、[自動の検査](../development/quality.md#自動の検査)    |
+| [0013](development/0013-fewer-approvals.md)            | AWS の承認は、全部消すときと、新しいサービスを始めるときだけにする | 決定             | [守りの作り](../design/architecture.md#arc-guards-守りの作り)、[構成を変える](../operations/runbook.md#構成を変える) |
+| [0014](development/0014-one-approval-before-launch.md) | 公開の前の OK は、計画の1回と公開の前の1回にまとめる               | 決定             | [公開までの OK](../roadmap.md#公開までの-ok)                                                                         |
