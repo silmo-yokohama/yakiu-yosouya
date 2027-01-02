@@ -532,3 +532,111 @@ describe("infra.yml の承認の仕掛け", () => {
     );
   });
 });
+
+// 設計: ARC-services
+describe("合言葉のメール", () => {
+  /** changed は、合言葉を最後に変えた時刻 */
+  function mail(changed: Date, confirmed = "1", refused = false) {
+    command(
+      "aws",
+      `case "$*" in
+  *site-password*) echo '{"Parameter":{"Value":"架空の合言葉","LastModifiedDate":"${changed.toISOString()}"}}' ;;
+  *site-url*) echo '{"Parameter":{"Value":"https://sample.example/"}}' ;;
+  *get-function-configuration*) echo topic ;;
+  *get-topic-attributes*) echo ${confirmed} ;;
+  *publish*)
+    if ${refused}; then
+      echo '(AccessDeniedException) 架空の合言葉 https://sample.example/' >&2
+      exit 1
+    fi
+    for word in "$@"; do case "$word" in file://*) cp "\${word#file://}" "${folder}/sent" ;; esac; done ;;
+esac`,
+    );
+    const result = run("mail-site.sh", []);
+    const sent = join(folder, "sent");
+    return {
+      ...result,
+      sent: existsSync(sent) ? readFileSync(sent, "utf8") : undefined,
+    };
+  }
+  /** 隠す印の行は、GitHub が記録に出さない */
+  const shown = (text: string) =>
+    text
+      .split("\n")
+      .filter((line) => !line.startsWith("::add-mask::"))
+      .join("\n");
+
+  it("変わってすぐの回は、押すだけで開く住所を送り、記録には出さない", () => {
+    const { status, stdout, stderr, sent } = mail(new Date());
+    expect(status).toBe(0);
+    expect(sent).toContain("https://fan:架空の合言葉@sample.example/");
+    expect(shown(stdout) + stderr).not.toMatch(/架空の合言葉|sample\.example/);
+  });
+
+  it("1時間より前に変わったきりなら送らない", () => {
+    const { status, sent } = mail(new Date(Date.now() - 2 * 3600 * 1000));
+    expect(status).toBe(0);
+    expect(sent).toBeUndefined();
+  });
+
+  it("宛先が確かめられていなければ、送らずに失敗にする", () => {
+    const { status, sent } = mail(new Date(), "0");
+    expect(status).toBe(1);
+    expect(sent).toBeUndefined();
+  });
+
+  it("AWS に断られたら、種類だけを出して失敗にする", () => {
+    const { status, stdout, stderr } = mail(new Date(), "1", true);
+    expect(status).toBe(1);
+    expect(stderr).toContain("(AccessDeniedException)");
+    expect(shown(stdout) + stderr).not.toMatch(/架空の合言葉|sample\.example/);
+  });
+});
+
+// 設計: ARC-guards
+describe("サイトの入口の確かめ", () => {
+  /** answers は、正しい合言葉で聞くたびに返る番号。尽きたら最後のものを返し続ける */
+  function check(answers: string[]) {
+    command(
+      "aws",
+      `case "$*" in
+  *site-password*) echo right ;;
+  *site-url*) echo https://sample.example/ ;;
+  *SITE_BUCKET*) echo bucket ;;
+  *) echo 0 ;;
+esac`,
+    );
+    command("sleep", `echo >> "${folder}/waits"`);
+    command(
+      "curl",
+      `case "$*" in
+  *amazonaws.com*) printf 403 ;;
+  *"-K -"*)
+    if grep -q right; then
+      answers=(${answers.join(" ")})
+      echo >> "${folder}/asked"
+      n=$(wc -l < "${folder}/asked")
+      printf '%s' "\${answers[n - 1]:-\${answers[-1]}}"
+    else
+      printf 401
+    fi ;;
+  *) printf 401 ;;
+esac`,
+    );
+    const { status } = run("check-site.sh", ["stg"], { AWS_REGION: "here" });
+    const waits = join(folder, "waits");
+    return {
+      status,
+      waits: existsSync(waits) ? readFileSync(waits, "utf8").length : 0,
+    };
+  }
+
+  it.each([
+    ["行き渡るまで待つ", ["401", "401", "200"], 0, 2],
+    ["行き渡らなければ失敗にする", ["401"], 1, 18],
+    ["まだ何も置いていなくても通す", ["404"], 0, 0],
+    ["ほかの失敗は待たない", ["000"], 1, 0],
+  ])("%s", (_, answers, status, waits) => {
+    expect(check(answers)).toEqual({ status, waits });
+  });
+});
