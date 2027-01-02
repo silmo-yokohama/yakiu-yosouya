@@ -252,18 +252,10 @@ def _starter_facts(
 ) -> Iterator[_Finding]:
     """games は今季の公式戦。直近の先発と中何日かは、every の全部の試合から数える。"""
     who = f"{_name(plan.key.team_of(starter.side))}の先発 {starter.name}"
-    rows = [line for _, line in _outings(starter, games)]
-    if not starter.player_id or not rows:
+    if not starter.player_id:
         yield _Finding(f"{who}: 今季の登板なし")
         return
-    wins, losses = (sum(x.decision is y for x in rows) for y in (Decision.WIN, Decision.LOSS))
-    era = _era(rows)
-    yield _Finding(
-        f"{who}: 今季{len(rows)}試合に登板、{wins}勝{losses}敗、"
-        f"{innings_text(sum(x.outs for x in rows))}"
-        + (f"、防御率{era}" if era else "")
-        + f"、{sum(x.strikeouts for x in rows)}奪三振"
-    )
+    yield _Finding(f"{who}: {_season_text([line for _, line in _outings(starter, games)])}")
     outings = _outings(starter, every)
     recent = [(game, line) for game, line in outings if line.line_no == 1][-STARTER_GAMES:]
     if recent:
@@ -276,8 +268,22 @@ def _starter_facts(
             f"{who}の直近{len(recent)}試合の先発: {each}"
             + (f"。合わせて防御率{era}" if era else "")
         )
-    rest = (plan.key.game_date - outings[-1][0].key.game_date).days - 1
-    yield _Finding(f"{who}: 前の登板から中{rest}日")
+    if outings:
+        rest = (plan.key.game_date - outings[-1][0].key.game_date).days - 1
+        yield _Finding(f"{who}: 前の登板から中{rest}日")
+
+
+def _season_text(rows: Sequence[PitchingLine]) -> str:
+    """今季の成績。"""
+    if not rows:
+        return "今季の登板なし"
+    wins, losses = (sum(x.decision is y for x in rows) for y in (Decision.WIN, Decision.LOSS))
+    era = _era(rows)
+    return (
+        f"今季{len(rows)}試合に登板、{wins}勝{losses}敗、{innings_text(sum(x.outs for x in rows))}"
+        + (f"、防御率{era}" if era else "")
+        + f"、{sum(x.strikeouts for x in rows)}奪三振"
+    )
 
 
 def _batting(

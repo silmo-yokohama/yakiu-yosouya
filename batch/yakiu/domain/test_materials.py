@@ -175,6 +175,13 @@ def test_直近の材料にはクライマックスシリーズも数え今季�
     assert "中6日" in text
 
 
+def test_クライマックスシリーズだけで投げた先発も直近と中何日かを書く() -> None:
+    text = _texts(_materials(record(63, "db", "t", (1, 0), competition=Competition.CLIMAX)))
+    assert "先発甲: 今季の登板なし" in text
+    assert "先発甲の直近1試合の先発: 6月3日は6回で0失点" in text
+    assert "先発甲: 前の登板から中6日" in text
+
+
 @pytest.mark.parametrize(("at_bats", "shown"), [(4, False), (5, True)])
 def test_先発との成績は合わせて5打数から見る(at_bats: int, *, shown: bool) -> None:
     plays = tuple(
