@@ -1,4 +1,4 @@
-# 仕様: PRC-replay, PRC-estimate, PRC-dh
+# 仕様: PRC-replay, PRC-estimate, PRC-lineup, PRC-dh
 # 設計: DAT-games, DAT-moves
 from datetime import timedelta
 

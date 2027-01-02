@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """架空の試合と架空の Claude API で、1日ぶんを書いて残すまでの流れを見る。"""
 

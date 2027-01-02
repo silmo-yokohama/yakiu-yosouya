@@ -1,4 +1,4 @@
-# 仕様: PRC-dh
+# 仕様: PRC-dh, PRC-lineup
 from datetime import date
 
 import pytest

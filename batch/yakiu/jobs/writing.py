@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """1日ぶんの予想、答え合わせ、順位表の一言を、材料から書かせて残す。"""
 

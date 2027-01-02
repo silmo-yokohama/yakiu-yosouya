@@ -1,4 +1,4 @@
-# 仕様: PRC-dh
+# 仕様: PRC-dh, PRC-lineup
 """指名打者のなかった昨季のセ・リーグの試合を、指名打者のある得点に直す。"""
 
 from collections import Counter
@@ -36,9 +36,14 @@ def _outs(kinds: Counter[Kind]) -> int:
     return sum(kinds[kind] for kind in OUTS)
 
 
+def has_dh(league: League, year: int) -> bool:
+    """その年の、そのリーグの球場の試合に、指名打者があるか。"""
+    return league is not League.CENTRAL or year >= DH_FROM
+
+
 def is_without_dh(key: GameKey, leagues: Mapping[str, League]) -> bool:
     """指名打者のない試合か。2026年までの、セ・リーグの球団がホームの試合。"""
-    return key.game_date.year < DH_FROM and leagues[key.home] is League.CENTRAL
+    return not has_dh(leagues[key.home], key.game_date.year)
 
 
 def fielders_of(key: GameKey, leagues: Mapping[str, League]) -> int:
