@@ -120,7 +120,7 @@ def _differs(row: ScheduledGame, score: FinalScore) -> bool:
     )
 
 
-def regular_games(tools: Tools, season: Season) -> tuple[ScheduledGame, ...]:
+def _regular_games(tools: Tools, season: Season) -> tuple[ScheduledGame, ...]:
     """公式戦のうち、成立した試合。中止とノーゲームは記録がないので、ページを取らない。"""
     played: list[ScheduledGame] = []
     for month in season.months:
@@ -155,7 +155,7 @@ def collect(
     """
     # 写しは library が残すので、ここでは二重に残さない
     tools = Tools(database, library.page, lambda _path, _html: None, teams)
-    rows = regular_games(tools, season)
+    rows = _regular_games(tools, season)
     done = final_scores(database, season.year)
     for row in rows:
         if row.key.game_id in done:
@@ -178,7 +178,7 @@ def collect(
     )
 
 
-class CopiesOnly:
+class _CopiesOnly:
     """写しだけを読む。取得元には行かない。"""
 
     def __init__(self, shelf: Shelf) -> None:
@@ -204,8 +204,8 @@ def restore(
 
     最後の日は、その日の試合が全部そろっていないことがあるので、入れない。
     """
-    tools = Tools(database, CopiesOnly(shelf).page, lambda _path, _html: None, teams)
-    rows = regular_games(tools, season)
+    tools = Tools(database, _CopiesOnly(shelf).page, lambda _path, _html: None, teams)
+    rows = _regular_games(tools, season)
     done = final_scores(database, season.year)
     save_schedule(database, [x for x in rows if x.key.game_id not in done])
     for row in rows:
