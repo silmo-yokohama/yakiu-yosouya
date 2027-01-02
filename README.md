@@ -27,7 +27,7 @@ Node.js 24 と [uv](https://docs.astral.sh/uv/) 0.14 が要る。
 
 ## 作り方と判断の理由
 
-記録集めと計算は Python、画面は Astro で作り、AWS のサーバーなしの構成で1日4回動かす。数字はプログラムが出し、AI は文章だけを書く。NPB や球団の公式サイトではない。
+記録集めと計算は Python、画面は Astro で作り、AWS のサーバーなしの構成で1日4回動かす。試合の数字はプログラムが出し、AI は文章だけを書く。NPB や球団の公式サイトではない。
 
 - [なぜこの構成か](docs/decisions/app/0001-aws-serverless.md)
 - [なぜこの4つの材料で点数を付けるか](docs/decisions/app/0002-four-factors.md)

@@ -26,6 +26,7 @@
 | [0016](app/0016-sportsnavi-supplement.md) | スポーツナビの1球ごとの記録を、文章の話題にだけ補う    | 決定                         | [1球ごとの記録](../specs/flows/materials.md#prc-pitches-1球ごとの記録)                          |
 | [0017](app/0017-drop-nulldata.md)         | ヌルデータ置き場を使わない                             | 決定                         | [判断材料と取得元](../specs/flows/materials.md#prc-materials-判断材料と取得元)                  |
 | [0018](app/0018-player-careers.md)        | 選手の賞、ドラフト、いた球団も、文章の話に使う         | 決定                         | [判断材料と取得元](../specs/flows/materials.md#prc-materials-判断材料と取得元)                  |
+| [0019](app/0019-story-numbers.md)         | 報道で調べた因縁の数も、予想の文に載せる               | 決定                         | [朝の調べ物の JSON の形](../design/architecture.md#arc-notes-朝の調べ物の-json-の形)            |
 
 ### development
 

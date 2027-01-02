@@ -16,7 +16,7 @@ from http.client import HTTPException
 from itertools import combinations
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Story, Try, TryState
-from yakiu.domain.periods import has_only_periods
+from yakiu.domain.periods import KANJI_NUMBERS, has_only_periods
 from yakiu.sources.fetch import OK, Opener
 
 # 予定タスクが書くブランチ。公開のリポジトリなので、鍵なしで読める
@@ -125,6 +125,10 @@ def _story(row: object, playing: Collection[str]) -> Story:
     one = _table(row, {"gameId", "fact", "links"})
     # 年や勝敗の数が要るので、離脱の理由と違い、数は限らない
     fact = _text(one["fact"], STORY_LETTERS)
+    # 予想の文にそのまま使うと、数字の確かめに通らず、文が丸ごと外れる
+    if KANJI_NUMBERS.search(fact):
+        message = "因縁の数が漢数字"
+        raise _ShapeError(message)
     return Story(_known(one["gameId"], playing), fact, _links(one["links"]))
 
 

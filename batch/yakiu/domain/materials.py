@@ -52,6 +52,8 @@ FACED_AT_BATS = 5
 VERSUS_OUTINGS = 2
 # ここまでの登板では、得意とも苦手とも言い切らない（PRC-writing）
 VERSUS_THIN = 3
+# 朝に調べた因縁の材料の書き出し。AI に見分けさせるので、指示文でも使う
+STORY_LABEL = "因縁: "
 JINX_GAMES = 5
 SHOWN_BATTERS = 3
 # 公示を材料に載せる日数
@@ -193,7 +195,7 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
 def story_facts(stories: Iterable[Story]) -> Iterator[Fact]:
     """朝に調べた因縁。取得元の数字ではないので、スイッチで止める印は付けない。"""
     for x in stories:
-        yield Fact("", f"因縁: {x.fact}", frozenset(), links=x.links)
+        yield Fact("", f"{STORY_LABEL}{x.fact}", frozenset(), links=x.links)
 
 
 def _ordered(past: Iterable[GameRecord]) -> list[GameRecord]:

@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from yakiu.domain.periods import PERIOD_UNITS, SCORE_DASHES, even_periods
+from yakiu.domain.periods import KANJI_NUMBERS, PERIOD_UNITS, SCORE_DASHES, even_periods
 
 # 数字の後ろに付く言葉。長いものから先に見る
 _UNITS = (
@@ -41,11 +41,6 @@ _SCORE = re.compile(rf"(\d+)\s*[{SCORE_DASHES}対]\s*(\d+)")
 _WARI = re.compile(r"(?<!\d)(\d)割(?:(\d)分)?(?:(\d)厘)?")
 # 「2点台」は、2以上3未満のどの数でもよい
 _RANGE = re.compile(r"(\d+)点台")
-# 漢数字の数は、材料と突き合わせられない。「一番」「三振」「もう一回」などの言葉は数えない
-_KANJI = re.compile(
-    r"[一二三四五六七八九十百]+(?=連勝|連敗|勝|敗|点|割|安打|打数|打点|失点|得点|本塁打|試合|奪三振|ポイント|位|打席|盗塁|アウト|死(?!球|に))"
-    r"|(?:[二三四五六七八九十百]|一[一二三四五六七八九十百])[一二三四五六七八九十百]*(?=回|本|人)"
-)
 # 材料になくても書いてよい数。数えた記録ではなく、言い回しに使うもの
 _ALWAYS = {"人": 1, "つ": 1, "試合": 1, "番": 9, "桁": 2, "ラン": 3}
 # これからの話（締めと、外れるときの話）でだけ、材料になくても書いてよい数
@@ -113,7 +108,7 @@ def unknown_numbers(text: str, known: Iterable[str], *, guess: bool = False) -> 
     scores = {score for one in sources for score in _scores(one)}
     have = [amount for one in sources for amount in amounts(_SCORE.sub(" ", one))]
     shares = [share for one in sources for share in _shares(one)]
-    found = [x.group() for x in _KANJI.finditer(plain)]
+    found = [x.group() for x in KANJI_NUMBERS.finditer(plain)]
     found += [f"{home}-{visitor}" for home, visitor in sorted(_scores(plain) - scores)]
     found += [
         written

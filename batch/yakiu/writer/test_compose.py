@@ -10,6 +10,7 @@ import pytest
 from tests.samples import HOME, VISITOR, ScriptedClaude
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import Side
+from yakiu.domain.notes import Link
 from yakiu.domain.odds import Chance
 from yakiu.domain.scoring import Mark, Score
 from yakiu.domain.source import Source
@@ -175,6 +176,37 @@ def test_数字のほかの決まりは2回続けて合わなくても書き直�
     pen = Pen(ScriptedClaude(_draft(**wrong), _draft(**wrong), _draft(), CLEAN).client, Book())
     predict(pen, BRIEF)
     assert pen.misses == [("予想", frozenset({miss}))] * 2
+
+
+TOLD = replace(
+    BRIEF,
+    facts=(
+        *FACTS,
+        Fact(
+            "f4",
+            "因縁: 先発は2028年まで相手の選手",
+            frozenset(),
+            links=(Link("架空新聞", "https://example.com/a", "example.com"),),
+        ),
+    ),
+)
+
+
+def test_因縁の中の数は根拠に挙げた文でだけ書ける() -> None:
+    told = _draft(say=_cited("2028年まで向こうにおったんやで", "f4"))
+    written = predict(Pen(ScriptedClaude(told, CLEAN).client, Book()), TOLD)
+    assert "2028年" in written.writing.say.text
+    bare = _draft(say=_cited("2028年まで向こうにおったんやで", "f1"))
+    pen = Pen(ScriptedClaude(bare, _draft(), CLEAN).client, Book())
+    predict(pen, TOLD)
+    assert pen.misses == [("予想", frozenset({Miss.NUMBER}))]
+
+
+def test_因縁を理由のまとめの根拠にしたら書き直させる() -> None:
+    reason = {"favors": "home", "title": "古巣", "note": "燃えるやろ", "facts": ["f1", "f4"]}
+    pen = Pen(ScriptedClaude(_draft(reasons=[reason]), _draft(), CLEAN).client, Book())
+    predict(pen, TOLD)
+    assert pen.misses == [("予想", frozenset({Miss.EVIDENCE}))]
 
 
 def test_当てられない口調の直しは数字の合わない回に数えない() -> None:
