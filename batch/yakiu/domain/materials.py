@@ -545,12 +545,14 @@ def _move_facts(plan: DayPlan, moves: Iterable[RosterMove]) -> Iterator[_Finding
 
 def absent_of(plan: DayPlan, moves: Iterable[RosterMove]) -> Mapping[Side, tuple[RosterMove, ...]]:
     """直近1週間に抜けて、まだ戻っていない選手。画面に、理由と出典を並べる。"""
-    # 公示は日付の順に並ぶので、選手ごとに最後の1件が残る
-    last = {x.player_id: x for x in moves if _is_recent(plan, x)}
-    return {
-        side: tuple(x for x in last.values() if x.team == team and x.kind is MoveKind.REMOVED)
-        for side, team in _sides(plan)
-    }
+    gone = still_out(x for x in moves if _is_recent(plan, x))
+    return {side: tuple(x for x in gone if x.team == team) for side, team in _sides(plan)}
+
+
+def still_out(moves: Iterable[RosterMove]) -> tuple[RosterMove, ...]:
+    """抜けたままの選手の、最後の抹消。moves は日付の順に渡す。"""
+    last = {x.player_id: x for x in moves}
+    return tuple(x for x in last.values() if x.kind is MoveKind.REMOVED)
 
 
 def _is_recent(plan: DayPlan, move: RosterMove) -> bool:

@@ -6,7 +6,8 @@ import json
 from dataclasses import asdict
 from datetime import date
 
-from yakiu.domain.game import MoveKind, RosterMove
+from yakiu.domain.game import RosterMove
+from yakiu.domain.materials import still_out
 from yakiu.domain.notes import Absence, Kpt
 from yakiu.store.database import Database, transaction
 from yakiu.store.notices import moves_between
@@ -25,8 +26,6 @@ def save_absence(database: Database, one: Absence, removed_on: date, found_on: d
 
 def unexplained(database: Database, first: date, before: date) -> tuple[RosterMove, ...]:
     """first から before の前の日までに抜けたままで、理由がまだ分からない選手。新しい順。"""
-    # 公示は日付の順に並ぶので、選手ごとに最後の1件が残る
-    last = {x.player_id: x for x in moves_between(database, first, before)}
     with transaction(database) as cursor:
         cursor.execute(
             "SELECT player_id, removed_on FROM absence_reasons WHERE removed_on >= %s", (first,)
@@ -34,8 +33,8 @@ def unexplained(database: Database, first: date, before: date) -> tuple[RosterMo
         known = {(str(x[0]), str(x[1])) for x in cursor.fetchall()}
     gone = [
         x
-        for x in last.values()
-        if x.kind is MoveKind.REMOVED and (x.player_id, x.move_date.isoformat()) not in known
+        for x in still_out(moves_between(database, first, before))
+        if (x.player_id, x.move_date.isoformat()) not in known
     ]
     return tuple(sorted(gone, key=lambda x: x.move_date, reverse=True))
 

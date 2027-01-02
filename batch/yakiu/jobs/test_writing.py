@@ -2,13 +2,14 @@
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """架空の試合と架空の Claude API で、1日ぶんを書いて残すまでの流れを見る。"""
 
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from tests.records import OPENING, batting, nine, record
 from tests.samples import MemoryDatabase, ScriptedClaude
 from yakiu.domain.forecast import book_of
-from yakiu.domain.game import DayPlan, GameRecord, Side, Starter
+from yakiu.domain.game import DayPlan, GameRecord, MoveKind, RosterMove, Side, Starter
 from yakiu.domain.scoring import Score
 from yakiu.domain.spend import DOLLAR, MAIN_MODEL, Call, Tokens
 from yakiu.domain.teams import LEAGUE_OF, League
@@ -22,7 +23,14 @@ from yakiu.jobs.writing import (
     write_reviews,
 )
 from yakiu.store.spending import book_for
-from yakiu.store.writings import Told, comments_between, predicted_on, reading_of, reviewed_since
+from yakiu.store.writings import (
+    Told,
+    comments_between,
+    predicted_on,
+    reading_of,
+    reviewed_since,
+    stored_on,
+)
 from yakiu.writer.ask import Pen
 
 CLEAN: dict[str, object] = {"mismatches": [], "uncited": [], "fixes": []}
@@ -123,6 +131,21 @@ def test_AIが使えない試合は材料と計算だけを残す() -> None:
     assert found
     assert found.score is None
     assert len(found.lineups[Side.HOME]) == 9
+
+
+def test_朝の公示で抜けた選手を予想と一緒に残す() -> None:
+    database = MemoryDatabase()
+    day = DAY - timedelta(days=2)
+    moves = tuple(
+        RosterMove(day, team, MoveKind.REMOVED, name, name, "投手", reason)
+        for team, name, reason in (("db", "抜けた甲", "右ひじの張り"), ("c", "抜けた乙", ""))
+    )
+    write_predictions(_studio(database, TimeoutError("x")), replace(MORNING, moves=moves), BOOK)
+    kept = json.loads(stored_on(database, DAY)[RESULTS[0].key.game_id].prediction)["absent"]
+    assert {side: [(x["name"], x["reason"]) for x in rows] for side, rows in kept.items()} == {
+        "home": [("抜けた甲", "右ひじの張り")],
+        "visitor": [("抜けた乙", "")],
+    }
 
 
 def test_予告先発が出ていない試合と時間の足りない試合は残さない() -> None:
