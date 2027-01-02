@@ -1,5 +1,5 @@
-# 仕様: PRC-backfill, PRC-budget, PRC-stop
-# 設計: ARC-services, ARC-guards
+# 仕様: PRC-backfill, PRC-budget, PRC-stop, SCR-fans
+# 設計: ARC-services, ARC-pages, ARC-guards
 # プログラムを手で1回動かす。main から動かすと本番、release/ で始まるブランチから動かすと検証環境
 name: Jobs
 
@@ -13,6 +13,7 @@ on:
           backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
           claude は Claude API を1回だけ呼べるかを見る。
           preview は昨季の1日分の試合を AI に書かせ、ページに足す（検証環境だけ。AI の額がかかる）。
+          pictures は、下の欄で渡したキャラクターの絵を置く。
           npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるのは、SilMo さんの OK をもらってから
         type: choice
         options:
@@ -24,6 +25,7 @@ on:
             backfill,
             claude,
             preview,
+            pictures,
             npb-on,
             npb-off,
           ]
@@ -31,6 +33,8 @@ on:
       day:
         description: preview に書かせる日。例は 2026-04-03。空なら、記録のそろった最後の日
         type: string
+      pictures:
+        description: pictures のときだけ使う、絵の名前と中身の JSON（infra/ci/put-pictures.sh）。記録に出さないよう、式で差し込まない
 
 permissions: {}
 
@@ -75,6 +79,7 @@ jobs:
               infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"preview\",\"day\":\"${DAY}\"}"
               infra/ci/invoke.sh "${PLACE}" build '{}'
               ;;
+            pictures) infra/ci/put-pictures.sh "${PLACE}" ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
             *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;
           esac

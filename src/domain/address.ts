@@ -10,5 +10,8 @@ export const ADDRESS = {
   reasons: (id: string) => `/games/${id}/reasons.json`,
   results: (year: number) => `/results/${year}/`,
   preseason: (year: number) => `/preseason/${year}/`,
+  /** 組み立てで書き出す、自分で描いた絵 */
   picture: (name: string) => `/pictures/${name}.svg`,
+  /** S3 に手で置く、素材の絵 */
+  placedPicture: (name: string) => `/pictures/${name}.webp`,
 } as const;
