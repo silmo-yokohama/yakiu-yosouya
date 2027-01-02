@@ -33,6 +33,9 @@ from yakiu.store.games import finished_between
 from yakiu.store.switches import switches_of
 from yakiu.store.writings import clear_day, comments_between, stored_on
 
+# 1回の中で、新しく書き始めてよい秒数。
+# 長く待つうちに返事を受け取れないことがあるので、短く切り、続きを頼んでもらう
+TURN_SECONDS = 240
 NOTICE = "昨季の試合で、試しに書かせた予想です。まだ公開していません"
 # 毎日の更新の時刻。その日に動いていれば、この時刻に出た
 _MORNING = time(11, tzinfo=ZoneInfo("Asia/Tokyo"))
@@ -58,12 +61,14 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     *,
     here: Place,
     wanted: date | None = None,
+    more: bool = False,
     season: Collected = LAST_SEASON,
     teams: Mapping[str, str] = TEAMS,
 ) -> Shown:
     """朝の予想から夜の答え合わせまでを書き、前に書いた日と一緒に画面に渡す。
 
     wanted は書かせる日。なければ、記録のそろった最後の日。
+    more は、前の回が書き残した分だけを書く。偽なら、その日を最初から書き直す。
     """
     database = studio.database
     rows = restore(database, shelf, Outcome(), season, teams=teams)
@@ -81,7 +86,10 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     if studio.remaining() < SPARE_SECONDS:
         message = "記録を作り直すだけで時間を使った。もう一度動かすと、続きから始まる"
         raise TimeoutError(message)
-    clear_day(database, here, day)
+    whole_time = studio
+    studio = _one_turn(studio)
+    if not more:
+        clear_day(database, here, day)
     predictions = write_predictions(
         _at(studio, day, _MORNING),
         replace(whole.morning, plans=plans),
@@ -92,9 +100,16 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         message = "1試合も予想を残せなかった"
         raise RuntimeError(message)
     night = _at(studio, day, _NIGHT)
-    reviews = write_reviews(night, tuple(results.values()), last_try=True)
+    reviews = write_reviews(
+        _at(whole_time, day, _NIGHT),
+        tuple(results.values()),
+        last_try=True,
+        turn=night.remaining,
+    )
     games = (*past, *whole.results)
-    comments = write_comments(night, games, _ORDERS, day)
+    told = _comments(database, day)
+    orders = {x: y for x, y in _ORDERS.items() if x not in told}
+    comments = write_comments(night, games, orders, day)
     days = sorted({x.key.game_date for x in rows})
     written = {x: y for x in days if (y := stored_on(database, x))}
     latest = max(written)
@@ -129,6 +144,12 @@ def _playable(database: Database, opening: date, last: date, wanted: date | None
         message = "予想に使える試合がない"
         raise RuntimeError(message)
     return wanted or max(days)
+
+
+def _one_turn(studio: Studio) -> Studio:
+    """この回の分を使い切ったら、打ち切りの前と同じように、新しく書き始めさせない。"""
+    unused = max(studio.remaining() - SPARE_SECONDS - TURN_SECONDS, 0)
+    return replace(studio, remaining=lambda: studio.remaining() - unused)
 
 
 def _at(studio: Studio, day: date, clock: time) -> Studio:

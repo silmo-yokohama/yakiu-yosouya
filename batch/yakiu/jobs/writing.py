@@ -178,10 +178,17 @@ def _notes(games: int, told: Sequence[Told]) -> str:
     )
 
 
-def write_reviews(studio: Studio, results: Sequence[GameRecord], *, last_try: bool) -> Done:
+def write_reviews(
+    studio: Studio,
+    results: Sequence[GameRecord],
+    *,
+    last_try: bool,
+    turn: Callable[[], float] | None = None,
+) -> Done:
     """終わった試合の採点と答え合わせを書いて残す。
 
     文を書けない試合は次の回に回し、last_try の回でも書けなければ採点だけを残す（PRC-results）。
+    turn は、続きをすぐ頼める回の残り秒数。足りなければ、last_try でも採点だけにせず、次の回に回す。
     """
     done = Done()
     if not results:
@@ -199,13 +206,14 @@ def write_reviews(studio: Studio, results: Sequence[GameRecord], *, last_try: bo
             done.skipped.append(game_id)
             continue
         day = game.key.game_date
-        if studio.remaining() < SPARE_SECONDS:
-            if last_try:
-                # 採点に AI は要らない。次の回がないので、採点だけでも出す
-                done.bare[game_id] = "時間が足りない"
-                save_review(studio.database, Review(game_id, day, mark, None), studio.now())
-            else:
-                done.left.append(game_id)
+        short = studio.remaining() < SPARE_SECONDS
+        if (short and not last_try) or (turn and turn() < SPARE_SECONDS):
+            done.left.append(game_id)
+            continue
+        if short:
+            # 採点に AI は要らない。次の回がないので、採点だけでも出す
+            done.bare[game_id] = "時間が足りない"
+            save_review(studio.database, Review(game_id, day, mark, None), studio.now())
             continue
         brief = ResultBrief(
             _matchup(game.key, game.place),
@@ -241,16 +249,16 @@ def write_comments(
     last_orders: Mapping[League, Sequence[str]],
     day: date,
 ) -> Done:
-    """リーグごとの一言を書いて残す。書けなければ、前の日の分が残る（PRC-standings）。"""
+    """last_orders のリーグの一言を書いて残す。書けなければ前の日の分が残る（PRC-standings）。"""
     done = Done()
-    for league, name in LEAGUE_NAMES.items():
+    for league, last_order in last_orders.items():
         if studio.remaining() < SPARE_SECONDS:
             done.left.append(league.value)
             continue
-        facts = league_facts(games, last_orders[league], league, day)
+        facts = league_facts(games, last_order, league, day)
         recent = comments_between(studio.database, league.value, day - MEMORY, day)
         try:
-            line = comment(studio.pen, CommentBrief(name, facts, recent))
+            line = comment(studio.pen, CommentBrief(LEAGUE_NAMES[league], facts, recent))
         except NoWritingError as error:
             done.bare[league.value] = str(error)
             continue

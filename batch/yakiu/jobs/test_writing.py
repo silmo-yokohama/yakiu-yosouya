@@ -161,6 +161,20 @@ def test_最後の回で時間が足りなければ採点だけを残す() -> No
     assert reviewed_since(database, DAY)
 
 
+def test_回の途中で時間が来たら残りの試合を採点だけにせず次へ回す() -> None:
+    database = MemoryDatabase()
+    both = replace(MORNING, plans=tuple(_plan(x) for x in RESULTS), past=(*PAST, *_others()))
+    second_one = {**PREDICTION, "theory": "別の理屈", "timid": False}
+    studio = _studio(database, PREDICTION, CLEAN, second_one, CLEAN)
+    write_predictions(studio, both, book_of(both.past, LEAGUE_OF))
+    first, second = (x.key.game_id for x in RESULTS)
+    clock = iter([SPARE_SECONDS, SPARE_SECONDS - 1])
+    studio = _studio(database, REVIEW, CLEAN)
+    done = write_reviews(studio, RESULTS, last_try=True, turn=lambda: next(clock))
+    assert (done.written, done.left, done.bare) == ([first], [second], {})
+    assert reviewed_since(database, DAY) == {first}
+
+
 def test_額の線に届いた日は待たずに採点だけを残す() -> None:
     database = _predicted()
     studio = _studio(database)
@@ -181,3 +195,13 @@ def test_一言はリーグごとに残し書けないリーグは前の日の�
     later = DAY + timedelta(days=1)
     assert comments_between(database, "central", DAY, later) == ("DeNA、5勝0敗は草",)
     assert not comments_between(database, "pacific", DAY, later)
+
+
+def test_一言は渡したリーグの分だけを書く() -> None:
+    database = MemoryDatabase()
+    order = [team for team, where in LEAGUE_OF.items() if where is League.CENTRAL]
+    line = {"comment": {"text": "DeNA、5勝0敗は草", "facts": ["f1"]}}
+    done = write_comments(_studio(database, line, CLEAN), PAST, {League.CENTRAL: order}, DAY)
+    assert (done.written, done.bare, done.left) == (["central"], {}, [])
+    done = write_comments(_studio(database), PAST, {}, DAY)
+    assert (done.written, done.bare, done.left) == ([], {}, [])
