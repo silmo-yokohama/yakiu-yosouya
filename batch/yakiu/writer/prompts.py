@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from yakiu.domain.estimate import Material
 from yakiu.domain.feats import FEAT_LABEL
 from yakiu.domain.game import Side
-from yakiu.domain.materials import PART_NAMES, VERSUS_THIN
+from yakiu.domain.materials import PART_NAMES, STORY_LABEL, VERSUS_THIN
 from yakiu.domain.odds import BIG_MARGIN
 from yakiu.domain.pick import MANY_RUNS, REVERSE_BELOW, REVERSE_MATERIALS
 from yakiu.domain.writing import Fact
@@ -86,7 +86,11 @@ PREDICTION_ROLE = f"""{_VOICE}{_STORY}
 救援の余力（bullpen）、ジンクス（jinx）のうち、\
 {REVERSE_MATERIALS}つ以上が勝つと予想したチームに有利なときに限る。\
 使った材料を used に、全部入れる。逆にしないなら used は空
-- 先発の、相手チームとの成績は、計算に入っていない。計算の根拠として書かない
+- 先発の、相手チームとの成績と、「{STORY_LABEL.strip()}」の材料は、\
+計算に入っていない。計算の根拠として書かない
+- 「{STORY_LABEL.strip()}」は、報道で調べた昔の話。\
+中の数は、いつまでの数かも含めて、書いてあるとおりに使う。\
+足したり、引いたり、言い換えて別の数にしたりしない
 - 引き分けの予想も、勝つ確率の差が{REVERSE_BELOW}ポイント未満の試合だけ
 - 一番出やすいスコアばかり選ぶと、毎回1点差になる。根拠がそろった試合では、0点、{MANY_RUNS}点以上、\
 {BIG_MARGIN}点差以上に振る。\
@@ -105,7 +109,7 @@ PREDICTION_ROLE = f"""{_VOICE}{_STORY}
 - reasons: 理由のまとめ。2つから4つ。favors は有利なほうで、\
 根拠の材料の「有利」と合わせる。\
 互角なら even。\
-title は10字くらい、note は40字くらい
+title は10字くらい、note は40字くらい。「{STORY_LABEL.strip()}」の材料は使わない
 - sections: 理屈の中身。2つから4つ。見出し、段落、図。\
 話の中心は、なぜそう予想したか。1つ目は、いちばん効いた根拠を、今日の選手の話として見せる。\
 勝つ確率と得点の見込みは1つの見出しにまとめる。\
@@ -193,7 +197,9 @@ CHECKER_ROLE = f"""\
 成績があっても、登板が{VERSUS_THIN}試合までなのに言い切っている。冗談の形でも数える
 - 前の年までの勝ち負けを、年の範囲か勝敗を書かずに話している
 - 勝敗の数だけを根拠に、投手の得意や苦手を決めつけている
-- 先発の、相手チームとの成績を、計算の根拠として書いている
+- 先発の、相手チームとの成績か、「{STORY_LABEL.strip()}」の材料を、計算の根拠として書いている
+- 「{STORY_LABEL.strip()}」の材料の数を、別の数や別の時期に変えている
+- reasons の文が、「{STORY_LABEL.strip()}」の材料の話を書いている
 - 有利なほうが、材料と逆
 - 試合後の文で、当たったという印（○）が、材料から当たったと言えない。外れの印（×）も同じ
 - 勝敗が「決まった」と、材料にないのに書いている

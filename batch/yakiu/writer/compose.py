@@ -160,7 +160,7 @@ class Today:
 
 @dataclass(frozen=True, slots=True)
 class PredictionBrief:
-    """予想を書かせるのに渡すもの。数字は全部、プログラムが出したもの。
+    """予想を書かせるのに渡すもの。調べた因縁の中の数のほかは、数字は全部、プログラムが出したもの。
 
     得点の見込みと出やすいスコアは、文の根拠にも使うので、facts に入れる。
     """
@@ -313,6 +313,9 @@ def _evidence_problems(draft: PredictionDraft, brief: PredictionBrief) -> Iterat
             yield Problem(Miss.EVIDENCE, f"reasons{i}: 根拠の材料がない")
         elif sides and _side(reason.favors) not in sides:
             yield Problem(Miss.EVIDENCE, f"reasons{i}: 有利なほうが、根拠の材料と合わない")
+        # 理由は「試合前の読み」として答え合わせに渡る。調べた話だと分からなくなるので、使わせない
+        if any(facts[x].links for x in reason.facts if x in facts):
+            yield Problem(Miss.EVIDENCE, f"reasons{i}: 因縁は、理由のまとめの根拠に使えない")
     for i, section in enumerate(draft.sections):
         if section.figure and (section.figure not in facts or not facts[section.figure].figure):
             yield Problem(Miss.EVIDENCE, f"sections{i}: 材料「{section.figure}」に図はない")

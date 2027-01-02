@@ -57,10 +57,12 @@ def save_stories(
         )
 
 
-def stories_of(database: Database, game_id: str) -> tuple[Story, ...]:
-    """1試合の因縁。なければ空。"""
+def stories_of(database: Database, game_id: str, by: date) -> tuple[Story, ...]:
+    """by の朝までに調べた、1試合の因縁。なければ空。"""
     with transaction(database) as cursor:
-        cursor.execute("SELECT body FROM stories WHERE game_id = %s", (game_id,))
+        cursor.execute(
+            "SELECT body FROM stories WHERE game_id = %s AND found_on <= %s", (game_id, by)
+        )
         rows = cursor.fetchall()
     return tuple(
         Story(game_id, x["fact"], tuple(Link(**y) for y in x["links"]))

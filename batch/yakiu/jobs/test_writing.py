@@ -16,6 +16,7 @@ from yakiu.domain.duels import Ledger, PastGame
 from yakiu.domain.forecast import book_of
 from yakiu.domain.game import DayPlan, GameRecord, MoveKind, RosterMove, Side, Starter
 from yakiu.domain.materials import Earlier
+from yakiu.domain.notes import Link, Story
 from yakiu.domain.scoring import Score
 from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR, MAIN_MODEL, Call, Tokens
@@ -319,3 +320,23 @@ def test_一言は渡したリーグの分だけを書く() -> None:
     assert (done.written, done.bare, done.left) == (["central"], {}, [])
     done = write_comments(_studio(database), PAST, {}, DAY)
     assert (done.written, done.bare, done.left) == ([], {}, [])
+
+
+def test_調べた因縁は予想のその試合だけに渡す() -> None:
+    database = MemoryDatabase()
+    game_id = RESULTS[0].key.game_id
+    link = Link("架空新聞", "https://example.com/a", "example.com")
+    stories = (Story(game_id, "先発甲は古巣との対決", (link,)), Story("別", "よその話", (link,)))
+    claude = ScriptedClaude(PREDICTION, CLEAN, REVIEW, CLEAN)
+    studio = _studio(database)
+    studio = replace(studio, pen=replace(studio.pen, client=claude.client))
+    write_predictions(studio, replace(MORNING, stories=stories), BOOK)
+    write_reviews(studio, RESULTS[:1], last_try=False)
+    sent, later = (str(claude.calls[x]["messages"]) for x in (0, 2))
+    assert "因縁: 先発甲は古巣との対決" in sent
+    assert "よその話" not in sent
+    assert "因縁" not in later
+    facts = json.loads(stored_on(database, DAY)[game_id].prediction)["facts"]
+    assert [x["links"] for x in facts if x["links"]] == [
+        [{"name": "架空新聞", "url": "https://example.com/a", "site": "example.com"}]
+    ]

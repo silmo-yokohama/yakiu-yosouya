@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import Side
+from yakiu.domain.notes import Link
 from yakiu.domain.pick import Pick
 from yakiu.domain.source import Source
 
@@ -95,6 +96,8 @@ class Fact:
     figure: Figure | None = None
     # 材料ごとの有利不利（SCR-game）の、どの行に出すか。どこにも出さなければ空
     material: Material | None = None
+    # 報道で調べた因縁の出典。プログラムの数字から作った材料では空
+    links: tuple[Link, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

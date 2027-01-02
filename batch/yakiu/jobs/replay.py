@@ -1,5 +1,5 @@
 # 仕様: PRC-replay
-# 設計: DAT-games, DAT-starters, DAT-moves
+# 設計: DAT-games, DAT-starters, DAT-moves, DAT-stories
 """過去の日を指定して、その朝に分かっていた記録だけをそろえる。取得元のページは読まない。"""
 
 from collections.abc import Mapping, Sequence
@@ -9,11 +9,13 @@ from datetime import date, timedelta
 from yakiu.domain.checks import problems
 from yakiu.domain.game import DayPlan, GameRecord, RosterMove, last_year
 from yakiu.domain.materials import NOTHING_EARLIER, Earlier
+from yakiu.domain.notes import Story
 from yakiu.store.awards import load_awards
 from yakiu.store.careers import load_careers
 from yakiu.store.database import Database
 from yakiu.store.duels import load_ledger
 from yakiu.store.games import finished_between, games_on, outings_in
+from yakiu.store.notes import stories_of
 from yakiu.store.notices import moves_between, starters_on
 
 
@@ -29,16 +31,19 @@ class Morning:
     moves: tuple[RosterMove, ...]
     # 前の年までの記録。この日の年より前の分だけを、話に使う
     earlier: Earlier = NOTHING_EARLIER
+    # その日の朝までに調べた因縁
+    stories: tuple[Story, ...] = ()
 
 
 def morning_of(database: Database, day: date, *, since: date) -> Morning:
     """since から day の前の日までの記録で、day の朝をそろえる。毎朝の回でも、同じものを使う。"""
     starters = starters_on(database, day)
+    games = tuple(games_on(database, day))
     return Morning(
         day=day,
         plans=tuple(
             DayPlan(key, place, tuple(x for x in starters if x.game_id == key.game_id))
-            for key, place in games_on(database, day)
+            for key, place in games
         ),
         past=finished_between(database, since, day),
         moves=moves_between(database, since, day),
@@ -48,6 +53,7 @@ def morning_of(database: Database, day: date, *, since: date) -> Morning:
             outings_in(database, last_year(day), day),
             load_careers(database),
         ),
+        stories=tuple(x for key, _ in games for x in stories_of(database, key.game_id, day)),
     )
 
 
