@@ -2,6 +2,7 @@
 // 仕様: SCR-game, PRC-notes
 // 直近に抜けた選手と、報道で分かった理由、その出典
 import TeamTag from "../TeamTag.astro";
+import SourceLinks from "./SourceLinks.astro";
 import { monthDay } from "../../domain/dates";
 import type { Absence, Game } from "../../domain/site";
 
@@ -27,16 +28,7 @@ const { game, absences } = Astro.props;
               {monthDay(one.removedOn)}に抹消。
               {one.reason ?? "理由は確認できず"}
             </p>
-            {one.links.length > 0 && (
-              <p class="links">
-                出典:
-                {one.links.map(({ name, url, site }) => (
-                  <a href={url} rel="noopener nofollow">
-                    {name}（{site}）
-                  </a>
-                ))}
-              </p>
-            )}
+            <SourceLinks links={one.links} />
           </li>
         ))}
       </ul>
@@ -47,16 +39,5 @@ const { game, absences } = Astro.props;
 <style>
   b {
     margin-left: 4px;
-  }
-  .links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 10px;
-    align-items: center;
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-  a {
-    padding: 6px 0;
   }
 </style>

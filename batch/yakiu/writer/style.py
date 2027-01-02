@@ -1,5 +1,5 @@
 # 仕様: PRC-writing, PRC-pick, OVW-promises
-# 設計: ARC-guards
+# 設計: ARC-guards, ARC-notes
 """文の長さと口調のうち、機械で見分けられる決まりを確かめる。残りは、確かめ役の AI が見る。"""
 
 import re
@@ -67,6 +67,8 @@ class Passage:
     text: str
     # 根拠にした材料の番号
     cited: tuple[str, ...] = ()
+    # 根拠を1つも挙げていない文で、確かめ役が見つけた材料。取得元には数えない
+    missed: tuple[str, ...] = ()
     limit: int | None = None
     # これからの話をする文
     guess: bool = False

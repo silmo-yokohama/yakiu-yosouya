@@ -1,5 +1,5 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick
-# 設計: ARC-guards
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick, SCR-game
+# 設計: ARC-guards, ARC-notes
 """予想、答え合わせ、順位表の一言を書かせ、確かめの済んだものだけを返す。"""
 
 import re
@@ -9,6 +9,7 @@ from typing import Literal
 
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import Side
+from yakiu.domain.materials import STORY_LABEL
 from yakiu.domain.odds import Chance
 from yakiu.domain.pick import Basis, Pick, differs, is_reversed, pick_problems, swings_of
 from yakiu.domain.scoring import Mark, Score
@@ -21,6 +22,7 @@ from yakiu.domain.writing import (
     Reason,
     ResultWriting,
     Section,
+    Told,
     WrittenPrediction,
     sources_of,
 )
@@ -345,6 +347,16 @@ def _line(passage: Passage, facts: Sequence[Fact]) -> Line:
     return Line(passage.text, sources_of(facts, passage.cited))
 
 
+def _told(facts: Sequence[Fact], shown: Sequence[Passage]) -> tuple[Told, ...]:
+    """画面に出る文が話した因縁。根拠の挙げ忘れも数える。"""
+    used = {x for passage in shown for x in (*passage.cited, *passage.missed)}
+    return tuple(
+        Told(x.text.removeprefix(STORY_LABEL), x.links)
+        for x in facts
+        if x.links and x.fact_id in used
+    )
+
+
 def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> WrittenPrediction:
     draft, found, facts = checked.draft, checked.passages, brief.facts
     figures = {x.fact_id: x for x in facts if x.figure}
@@ -368,9 +380,11 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
         shown = figure.sources if figure else frozenset()
         return Section(title.text, body.text, figure.figure if figure else None, sources | shown)
 
+    why = _line(reason, facts) if reason and pick.reason else None
+    shown = [x for x in found.values() if x is not reason or why]
     return WrittenPrediction(
         pick=pick,
-        why=_line(reason, facts) if reason and pick.reason else None,
+        why=why,
         writing=PredictionWriting(
             theory=draft.theory.strip(),
             teaser=line("teaser"),
@@ -384,6 +398,7 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
             fan_home=line("fan_home"),
             fan_visitor=line("fan_visitor"),
             timid=draft.timid,
+            stories=_told(facts, shown),
         ),
     )
 

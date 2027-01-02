@@ -1,4 +1,4 @@
-// 仕様: PRC-stop
+// 仕様: PRC-stop, SCR-game
 // 設計: ARC-guards
 import { expect, test } from "vitest";
 
@@ -105,6 +105,25 @@ test("抜けた選手の項目を足す前に書き出したデータも読め�
     (game) => game.prediction?.absences ?? [],
   );
   expect(found).toEqual([]);
+});
+
+test("NPB を止めて文が消えても、報道から調べた因縁は残す", () => {
+  const stories = (data: Pick<Site, "games">) =>
+    data.games.flatMap((game) => game.prediction?.writing?.stories ?? []);
+  expect(stories(site).length).toBeGreaterThan(0);
+  expect(stories(withoutStopped(site, ["npb"]))).toEqual(stories(site));
+});
+
+test("使った因縁の項目を足す前に書き出したデータも読める", () => {
+  const text = JSON.stringify(site, (key, value: unknown) =>
+    key === "stories" ? undefined : value,
+  );
+  const old = JSON.parse(text) as WrittenSite;
+  const found = withoutStopped(old, []).games.flatMap((game) =>
+    game.prediction?.writing ? [game.prediction.writing.stories] : [],
+  );
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.flat()).toEqual([]);
 });
 
 test("おまけの一言を足す前に書き出したデータも読める", () => {

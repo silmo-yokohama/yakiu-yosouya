@@ -1,5 +1,5 @@
 # 仕様: PRC-morning, PRC-results, PRC-writing
-# 設計: ARC-guards
+# 設計: ARC-guards, ARC-notes
 """書かせた文を、プログラムと別の AI で確かめ、合うまで書き直させる。"""
 
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -178,16 +178,19 @@ def add_cites(
 ) -> tuple[Passage, ...]:
     """根拠の挙げ忘れを足す。足りないと、取得元を止めても文が残るため。
 
-    1つも挙げていない文は、全部の取得元が付くので、そのままにする。
+    1つも挙げていない文は、全部の取得元が付くので、根拠には足さず、分けて持つ。
     確かめ役がない番号を返すことがあるので、ある番号だけを足す。
     """
-    more = [(x.place, y) for x in uncited for y in x.facts if y in fact_ids]
-    return tuple(
-        replace(x, cited=(*x.cited, *(y for place, y in more if place == x.place)))
-        if x.cited
-        else x
-        for x in passages
-    )
+    found: list[Passage] = []
+    for passage in passages:
+        more = tuple(
+            y for x in uncited if x.place == passage.place for y in x.facts if y in fact_ids
+        )
+        if passage.cited:
+            found.append(replace(passage, cited=(*passage.cited, *more)))
+        else:
+            found.append(replace(passage, missed=(*passage.missed, *more)))
+    return tuple(found)
 
 
 def apply_fixes(

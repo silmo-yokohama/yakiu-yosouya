@@ -1,5 +1,5 @@
 # 仕様: PRC-writing, PRC-stop
-# 設計: ARC-guards
+# 設計: ARC-guards, ARC-notes
 import pytest
 
 from yakiu.domain.source import Source
@@ -24,6 +24,7 @@ def test_根拠を挙げていない文には足さない() -> None:
     # 足すと、全部の取得元ではなく、足した分だけの取得元になり、止めても文が残る
     (found,) = add_cites([Passage("x", "a")], [Uncited("x", ("f2",))], {"f2"})
     assert not found.cited
+    assert found.missed == ("f2",)
 
 
 @pytest.mark.parametrize("before", ["", "や", "ない"])
