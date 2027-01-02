@@ -3,6 +3,7 @@
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from datetime import date
 from typing import Protocol
 
 type Value = object
@@ -30,3 +31,11 @@ def transaction(database: Database) -> Iterator[Cursor]:
         database.rollback()
         raise
     database.commit()
+
+
+def day_of(value: object) -> date:
+    """日付の列の値。ほかの型が来たら、直さずに止める。"""
+    if not isinstance(value, date):
+        message = "データベースの、日付のはずの項目が日付ではない"
+        raise TypeError(message)
+    return value
