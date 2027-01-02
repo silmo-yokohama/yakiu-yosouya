@@ -17,7 +17,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { takeData } from "./data.mjs";
+import { takeData, takeRoutine } from "./data.mjs";
 import { publish } from "./publish.mjs";
 
 const CODE = process.env.LAMBDA_TASK_ROOT ?? process.cwd();
@@ -52,6 +52,7 @@ async function buildPages() {
   await build({ root: WORK, cacheDir, vite: { cacheDir }, logLevel: "warn" });
   if (!existsSync(join(OUT, "index.html")))
     throw new Error("トップのページができていない");
+  await takeRoutine(readData, OUT);
 }
 
 function siteBucket() {

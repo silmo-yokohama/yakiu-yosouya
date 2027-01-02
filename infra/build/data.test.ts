@@ -1,11 +1,11 @@
-// 仕様: PRC-trouble
-// 設計: ARC-services, ARC-pages
+// 仕様: PRC-trouble, PRC-notes
+// 設計: ARC-services, ARC-pages, ARC-notes
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, expect, test } from "vitest";
 
-import { takeData } from "./data.mjs";
+import { takeData, takeRoutine } from "./data.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "yakiu-data-"));
 afterAll(() => {
@@ -52,4 +52,19 @@ test("データがまだないときと、置き場が決まっていないと�
 
 test("権限がないときは、見本で隠さずに止まる", async () => {
   await expect(takeData(fail("AccessDenied"), folder)).rejects.toThrow("見本");
+});
+
+test("予定タスクが読むファイルを、ページと一緒に置く", async () => {
+  const out = join(folder, "dist");
+  await takeRoutine(shelf({ "routine.json": '{"date":1}' }), out);
+  expect(readFileSync(join(out, "routine/request.json"), "utf8")).toBe(
+    '{"date":1}',
+  );
+});
+
+test("予定タスクに頼むことがなければ、ファイルを置かない", async () => {
+  const out = join(folder, "empty");
+  await takeRoutine(shelf({ "routine.json": "" }), out);
+  await takeRoutine(fail("NoSuchKey"), out);
+  expect(existsSync(out)).toBe(false);
 });

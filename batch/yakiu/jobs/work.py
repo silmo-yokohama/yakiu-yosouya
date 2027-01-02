@@ -17,7 +17,7 @@ from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.preview import preview
 from yakiu.jobs.writing import Studio
 from yakiu.sources.npb_schedule import schedule_path
-from yakiu.store.copies import SITE_FILE, SWITCHES_FILE
+from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.forget import forget_records
 from yakiu.store.migrate import migrate
@@ -83,6 +83,9 @@ def _switch(desk: Desk, event: Event) -> Answer:
         # 書き出し済みのデータにも、次の組み立てから当たるようにする
         now = {x.value: is_enabled(database, x) for x in Source}
         desk.put_data(SWITCHES_FILE, json.dumps(now))
+        if not enabled:
+            # 予定タスクに渡す分は組み立てを通らず外せないので、次の回が置き直すまで空にする
+            desk.put_data(ROUTINE_FILE, "")
     if source is Source.NPB and not enabled and desk.gate.here is Place.STAGING:
         _forget_copied(desk, database)
     return {source.value: is_enabled(database, source)}
@@ -162,7 +165,7 @@ def _preview(desk: Desk, _: Event) -> Answer:
     before = spent_in_month(database, used_on).total
     pen = Pen(desk.gate.open_claude(), book_for(database, desk.gate.here, used_on))
     studio = Studio(database, pen, desk.remaining, desk.now)
-    done = preview(studio, desk.copies, lambda text: put_data(SITE_FILE, text), here=desk.gate.here)
+    done = preview(studio, desk.copies, put_data, here=desk.gate.here)
     after = spent_in_month(database, used_on).total
     kinds = {"予想": done.predictions, "答え合わせ": done.reviews, "一言": done.comments}
     why = [f"{purpose}: {x}" for purpose, found in pen.misses for x in sorted(found)]
