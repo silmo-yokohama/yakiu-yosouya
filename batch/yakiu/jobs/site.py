@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import GameRecord, ScheduledGame, Side
-from yakiu.domain.materials import PART_NAMES
+from yakiu.domain.materials import PART_NAMES, is_counted
 from yakiu.domain.scoring import Score, lineup_hits, score_of
 from yakiu.domain.source import Source
 from yakiu.domain.standings import results_of, savings_line, standings
@@ -163,8 +163,7 @@ def _scored(
     """点数に入れた材料。最初の行に、リーグの平均得点を含める。"""
     for material, words in _IN_SCORE.items():
         first, part = material is Material.TEAM, parts[material]
-        # 計算していない欠場を0点の行で出すと、休む選手がいないと確かめたように見える
-        if material is Material.ABSENCE and not part["home"] and not part["visitor"]:
+        if not is_counted(material, part["home"], part["visitor"]):
             continue
         start = base if first else 0
         yield _material(

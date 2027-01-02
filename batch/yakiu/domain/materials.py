@@ -60,6 +60,11 @@ PART_NAMES = {
 }
 
 
+def is_counted(material: Material, home: float, visitor: float) -> bool:
+    """休む選手の分をまだ計算していなければ偽。「互角」や0点の行を出すと、確かめたように見える。"""
+    return material is not Material.ABSENCE or bool(home or visitor)
+
+
 @dataclass(frozen=True, slots=True)
 class Materials:
     """1試合ぶんの材料。"""
@@ -228,8 +233,7 @@ def _forecast_facts(plan: DayPlan, forecast: Forecast) -> Iterator[_Finding]:
     top = "、".join(f"{x.home}-{x.visitor} が{share:.1f}%" for x, share in forecast.odds.top())
     yield _Finding(f"出やすいスコア（{home}の得点が先）: {top}")
     for part in found.parts:
-        # 休む選手の分をまだ計算していないとき。「互角」と書くと、確かめたことになる
-        if part.material is Material.ABSENCE and not part.home and not part.visitor:
+        if not is_counted(part.material, part.home, part.visitor):
             continue
         gap = part.home - part.visitor
         name = PART_NAMES[part.material]

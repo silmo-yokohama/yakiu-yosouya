@@ -1,4 +1,4 @@
-# 仕様: PRC-replay, PRC-stop, PRC-budget
+# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-stop, PRC-budget
 # 設計: ARC-services, ARC-pages
 """昨季の数試合を書かせ、検証環境のページで見られるようにする。公開はしない。"""
 

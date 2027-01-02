@@ -1,4 +1,4 @@
-# 仕様: PRC-replay, PRC-stop
+# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-stop
 # 設計: ARC-pages, DAT-predictions, DAT-reviews, DAT-comments
 """架空の写しと架空の Claude API で、画面に渡すデータができるまでを見る。"""
 
