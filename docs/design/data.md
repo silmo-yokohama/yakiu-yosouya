@@ -191,7 +191,7 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 - `body` は並びの JSON。1つが `fact` と `links` で、`links` の形は [DAT-absences](#dat-absences-離脱の理由) と同じ
 - **書き直すとき:** 1試合1件で、受け取るたびに入れ替わる。入れ替えと消す決まりは [ARC-notes](architecture.md#arc-notes-朝の調べ物の-json-の形) のとおり。公開した予想の文は、あとから変わらない
 - 調べられなかった試合は件がない
-- 予想の材料には、`found_on` がその日までのものだけを渡す。昨季の再生に、あとから調べたものを混ぜないため
+- 予想の材料には、`found_on` がその日までのものだけを渡す。昨季の再生で渡してよいものは、[PRC-replay](../specs/flows/replay.md#prc-replay-過去の日を動かし直す) で決める
 
 ## DAT-kpts 反省
 
