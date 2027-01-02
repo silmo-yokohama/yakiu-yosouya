@@ -34,6 +34,8 @@ const final = finalOf(game);
 const answered = final !== null;
 const kicker = boardKicker(game);
 const score = final?.score ?? prediction?.score ?? null;
+// 2桁の点は、同じ大きさではスマホの幅に収まらない
+const wide = score !== null && Math.max(score.home, score.visitor) > 9;
 ---
 
 <div class="board">
@@ -54,7 +56,7 @@ const score = final?.score ?? prediction?.score ?? null;
         {score ? (
           <>
             <h1
-              class="score"
+              class:list={["score", { wide }]}
               aria-label={`${TEAMS[home].name}${score.home}対${TEAMS[visitor].name}${score.visitor}`}
             >
               <TeamTag team={home} />
@@ -133,10 +135,23 @@ const score = final?.score ?? prediction?.score ?? null;
     line-height: 1;
   }
   .score b {
+    flex: none;
     font: 700 92px/1 var(--number);
+    white-space: nowrap;
   }
   .score i {
     font: 700 50px/1 var(--number);
+  }
+  @media (max-width: 480px) {
+    .score.wide {
+      gap: 8px;
+    }
+    .score.wide b {
+      font-size: 62px;
+    }
+    .score.wide i {
+      font-size: 36px;
+    }
   }
   .words {
     font-size: 26px;
@@ -189,6 +204,15 @@ const score = final?.score ?? prediction?.score ?? null;
     }
     .score i {
       font-size: 36px;
+    }
+    .score.wide {
+      gap: 5px;
+    }
+    .score.wide b {
+      font-size: 46px;
+    }
+    .score.wide i {
+      font-size: 28px;
     }
   }
 </style>

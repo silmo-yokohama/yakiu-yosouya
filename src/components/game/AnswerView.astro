@@ -46,7 +46,10 @@ const LINEUP = 9;
     )}
     {writing?.body && <Prose text={writing.body.text} />}
     {!writing && (
-      <p>今日は文章の用意ができていないので、結果と採点だけを出しています</p>
+      <p>
+        今日は文章の用意ができていないので、
+        {game.prediction?.score ? "結果と採点" : "結果"}だけを出しています
+      </p>
     )}
     {lineupHits && (
       <p class="note">
