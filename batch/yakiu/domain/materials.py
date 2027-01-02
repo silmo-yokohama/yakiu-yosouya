@@ -9,6 +9,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
+from yakiu.domain.duels import PitcherYear, duel_text
 from yakiu.domain.estimate import Material
 from yakiu.domain.forecast import Forecast
 from yakiu.domain.game import (
@@ -118,14 +119,16 @@ class _Finding:
     material: Material | None = None
 
 
-def materials_of(
+def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録のため
     plan: DayPlan,
     past: Sequence[GameRecord],
     moves: Iterable[RosterMove],
     forecast: Forecast,
     lineups: Mapping[Side, Sequence[Batter]],
+    *,
+    duels: Sequence[PitcherYear] = (),
 ) -> Materials:
-    """past と moves には、前の日までの分だけを渡す。"""
+    """past と moves には、前の日までの分だけを渡す。duels は、この試合の年より前だけを使う。"""
     # 「直近」は公式戦に限らず、終わった順に数える。「今季」の成績は公式戦だけにする
     every = _ordered(past)
     games = [x for x in every if x.competition in COUNTED]
@@ -137,6 +140,7 @@ def materials_of(
             replace(x, material=Material.STARTER)
             for x in (
                 *_starter_facts(plan, starter, games, every),
+                *_duel_facts(plan, starter, duels),
                 *_faced_facts(starter, batters, games),
             )
         )
@@ -318,6 +322,20 @@ def versus_head(plan: DayPlan, starter: Starter) -> str:
     """先発と相手チームの相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
     own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
     return f"{starter_head(own, starter.name)}の今季の{_name(opponent)}戦"
+
+
+def duel_head(plan: DayPlan, starter: Starter) -> str:
+    """前の年までの相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
+    own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
+    return f"{starter_head(own, starter.name)}の前の年までの{_name(opponent)}戦"
+
+
+def _duel_facts(
+    plan: DayPlan, starter: Starter, duels: Sequence[PitcherYear]
+) -> Iterator[_Finding]:
+    own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
+    if text := duel_text(duels, plan.key.game_date.year, own, starter.name, opponent):
+        yield _Finding(f"{duel_head(plan, starter)}: {text}")
 
 
 def _innings(rows: Iterable[PitchingLine]) -> str:

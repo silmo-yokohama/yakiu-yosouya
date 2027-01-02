@@ -6,11 +6,13 @@ from datetime import timedelta
 import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
+from yakiu.domain.duels import PitcherYear
 from yakiu.domain.game import MoveKind, RosterMove, Side, Starter
 from yakiu.domain.scoring import Mark
 from yakiu.domain.usage import Place
 from yakiu.sources.npb_box import read_box
 from yakiu.store.database import transaction
+from yakiu.store.duels import save_years
 from yakiu.store.forget import forget_records
 from yakiu.store.games import last_day, save_game
 from yakiu.store.notes import save_absence, save_kpt
@@ -48,6 +50,7 @@ def test_写した記録の表が全部空になる() -> None:
         save_moves(database, [RosterMove(day, "db", MoveKind.REGISTERED, "1", "見本 太郎", "投手")])
     save_comment(database, "central", DAY, LINE)
     save_absence(database, REASON, DAY, DAY)
+    save_years(database, [PitcherYear(2031, "db", "見本 太郎", {})])
     # 空の表があると、消し忘れても気づけない
     assert all(_counts(database).values()), _counts(database)
     forget_records(database, Place.STAGING)

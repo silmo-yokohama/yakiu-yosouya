@@ -7,6 +7,7 @@ from datetime import timedelta
 import pytest
 
 from tests.records import OPENING, play, record
+from yakiu.domain.duels import PitcherYear
 from yakiu.domain.estimate import Estimate, Material, Part
 from yakiu.domain.forecast import Forecast
 from yakiu.domain.game import (
@@ -161,6 +162,16 @@ def test_ビジターの先発も書きほかの相手に投げていなけれ�
         if "広島の先発 先発乙の今季のDeNA戦: 2試合に登板" in x.text
     )
     assert "ほかの相手" not in fact.text
+
+
+def test_前の年までの相手との勝敗を先発の材料に入れる() -> None:
+    years = [PitcherYear(OPENING.year - 1, "db", "先発甲", {"c": (2, 1)})]
+    found = materials_of(PLAN, (), (), FORECAST, {}, duels=years)
+    (fact,) = (x for x in found.facts if "前の年まで" in x.text)
+    assert fact.text.startswith("DeNAの先発 先発甲の前の年までの広島戦: ")
+    assert "2勝1敗" in fact.text
+    # 計算と逆にする理由には使わない
+    assert (fact.favors, fact.material) == (None, Material.STARTER)
 
 
 def test_今日の相手にいたころの登板は相手との成績に数えない() -> None:

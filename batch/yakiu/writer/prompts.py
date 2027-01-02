@@ -8,6 +8,7 @@
 
 from collections.abc import Sequence
 
+from yakiu.domain.duels import BAD, GOOD
 from yakiu.domain.feats import FEAT_LABEL
 from yakiu.domain.game import Side
 from yakiu.domain.materials import VERSUS_THIN
@@ -70,6 +71,9 @@ PREDICTION_ROLE = f"""{_VOICE}
 使った材料を used に、全部入れる。逆にしないなら used は空
 - 先発の、相手チームとの成績は、計算に入っていない。計算の根拠として書かない。\
 登板が{VERSUS_THIN}試合までなら、得意や苦手と言い切らず、登板の数を添える
+- 先発の、前の年までの相手チームとの勝ち負けには、年の範囲と勝敗を必ず添える。\
+「{GOOD}」「{BAD}」と材料にあるときだけ、得意、苦手、「キラー」と言い切ってよい。\
+年で傾向が違えば、そのとおりに書く
 - 引き分けの予想も、勝つ確率の差が{REVERSE_BELOW}ポイント未満の試合だけ
 - 一番出やすいスコアばかり選ぶと、毎回1点差になる。根拠がそろった試合では、0点、{MANY_RUNS}点以上、\
 {BIG_MARGIN}点差以上に振る。\
@@ -152,6 +156,8 @@ CHECKER_ROLE = f"""\
 - 投手の、相手チームとの相性（「キラー」「苦手」など）を、\
 その相手との成績が材料にないのに書いている。\
 成績があっても、登板が{VERSUS_THIN}試合までなのに言い切っている。冗談の形でも数える
+- 前の年までの勝ち負けを、年の範囲か勝敗を書かずに話している。\
+材料に「{GOOD}」「{BAD}」とないのに、前の年までを理由に得意や苦手と言い切っている
 - 先発の、相手チームとの成績を、計算の根拠として書いている
 - 有利なほうが、材料と逆
 - 試合後の文で、当たったという印（○）が、材料から当たったと言えない。外れの印（×）も同じ
