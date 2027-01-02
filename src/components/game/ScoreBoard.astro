@@ -4,7 +4,7 @@
 import TeamTag from "../TeamTag.astro";
 import ChanceBar from "./ChanceBar.astro";
 import { clock } from "../../domain/dates";
-import { scoreText } from "../../domain/format";
+import { isWideScore, scoreText } from "../../domain/format";
 import {
   boardKicker,
   finalOf,
@@ -34,6 +34,7 @@ const final = finalOf(game);
 const answered = final !== null;
 const kicker = boardKicker(game);
 const score = final?.score ?? prediction?.score ?? null;
+const wide = score !== null && isWideScore(score);
 ---
 
 <div class="board">
@@ -54,7 +55,7 @@ const score = final?.score ?? prediction?.score ?? null;
         {score ? (
           <>
             <h1
-              class="score"
+              class:list={["score", { wide }]}
               aria-label={`${TEAMS[home].name}${score.home}対${TEAMS[visitor].name}${score.visitor}`}
             >
               <TeamTag team={home} />
@@ -129,14 +130,28 @@ const score = final?.score ?? prediction?.score ?? null;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: min(12px, 2.5vw);
     line-height: 1;
   }
   .score b {
-    font: 700 92px/1 var(--number);
+    flex: none;
+    /* 長い球団名どうしでも、札が点に重ならない大きさ */
+    font: 700 min(92px, 22vw) / 1 var(--number);
+    white-space: nowrap;
   }
   .score i {
     font: 700 50px/1 var(--number);
+  }
+  @media (max-width: 480px) {
+    .score.wide {
+      gap: 8px;
+    }
+    .score.wide b {
+      font-size: min(62px, 14vw);
+    }
+    .score.wide i {
+      font-size: 36px;
+    }
   }
   .words {
     font-size: 26px;
@@ -189,6 +204,15 @@ const score = final?.score ?? prediction?.score ?? null;
     }
     .score i {
       font-size: 36px;
+    }
+    .score.wide {
+      gap: 5px;
+    }
+    .score.wide b {
+      font-size: 46px;
+    }
+    .score.wide i {
+      font-size: 28px;
     }
   }
 </style>

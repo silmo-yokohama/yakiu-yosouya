@@ -29,3 +29,10 @@ export function share(value: number, max: number): number {
 export function scoreText({ home, visitor }: Score): string {
   return `${home}-${visitor}`;
 }
+
+const ONE_DIGIT_MAX = 9;
+
+/** どちらかが2桁の点か。同じ字の大きさでは、スマホの幅に収まらない */
+export function isWideScore({ home, visitor }: Score): boolean {
+  return Math.max(home, visitor) > ONE_DIGIT_MAX;
+}

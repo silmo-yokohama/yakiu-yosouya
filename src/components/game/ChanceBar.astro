@@ -39,6 +39,12 @@ const paint = (team: TeamCode, percent: number) => ({
   }
   span {
     flex-basis: 0;
+    white-space: nowrap;
+  }
+  /* 確率が小さくても、数字の幅は残す */
+  span:first-child,
+  span:last-child {
+    min-width: max-content;
   }
   span:first-child {
     padding-left: 9px;
