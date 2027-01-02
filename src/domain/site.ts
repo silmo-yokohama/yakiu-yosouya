@@ -74,7 +74,7 @@ export interface BarRow {
   readonly highlight: boolean;
 }
 
-/** 図の種類。AI はここから選び、数字だけを渡す（SCR-charts） */
+/** 図の種類。数字はプログラムが入れ、AI はどの材料の図を使うかを選ぶ（SCR-charts） */
 export type Figure =
   | {
       readonly kind: "bars";

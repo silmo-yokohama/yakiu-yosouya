@@ -1,6 +1,7 @@
 # 仕様: docs/development/quality.md#テスト
 """架空の見本。球団も選手も試合も作り物で、取得元のページの写しではない。"""
 
+import json
 import sqlite3
 from collections import Counter
 from collections.abc import Sequence
@@ -8,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 import httpx2
+from anthropic import Anthropic
 
 from yakiu.store.database import Cursor, Value
 from yakiu.store.migrate import migrate
@@ -268,6 +270,29 @@ def claude_reply(*content: dict[str, object], stop: str = "end_turn") -> httpx2.
             "usage": {"input_tokens": 20, "output_tokens": 5},
         },
     )
+
+
+class ScriptedClaude:
+    """決めた順に返す、架空の Claude API。足りなくなったら失敗する。"""
+
+    def __init__(self, *replies: object) -> None:
+        # 辞書は、決めた形の返事として、文に直して返す
+        self._replies = list(replies)
+        self.calls: list[dict[str, object]] = []
+
+    def _take(self, sent: httpx2.Request) -> httpx2.Response:
+        self.calls.append(json.loads(sent.content))
+        reply = self._replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        if isinstance(reply, httpx2.Response):
+            return reply
+        return claude_reply({"type": "text", "text": json.dumps(reply, ensure_ascii=False)})
+
+    @property
+    def client(self) -> Anthropic:
+        http = httpx2.Client(transport=httpx2.MockTransport(self._take))
+        return Anthropic(api_key="sample", http_client=http, max_retries=0)
 
 
 class _SqliteCursor:

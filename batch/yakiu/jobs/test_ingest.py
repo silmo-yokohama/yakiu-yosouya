@@ -22,11 +22,12 @@ from tests.samples import (
     starters_html,
 )
 from yakiu.domain.game import Status
+from yakiu.domain.source import Source
 from yakiu.jobs.ingest import Outcome, StoppedError, Tools, take_morning, take_results
 from yakiu.sources.page import PageError
 from yakiu.store.games import finished_between, games_on, unsettled
 from yakiu.store.notices import moves_between, starters_on
-from yakiu.store.switches import Source, set_enabled
+from yakiu.store.switches import set_enabled
 
 TOKYO = timezone(timedelta(hours=9))
 NEXT = DAY + timedelta(days=1)

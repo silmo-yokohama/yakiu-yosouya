@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from anthropic import Anthropic, WorkloadIdentityCredentials
+from botocore.exceptions import BotoCoreError, ClientError
+
+from yakiu.domain.spend import MAIN_MODEL
 
 if TYPE_CHECKING:
     import httpx2
@@ -20,7 +23,6 @@ AUDIENCE = "https://api.anthropic.com"
 # 受け取ってすぐ合札に替えるので、短くする
 TOKEN_SECONDS = 300
 TIMEOUT_SECONDS = 60
-CHECK_MODEL = "claude-opus-5-6"
 # 考える分も入る。足りないと、返事が空のまま終わる
 CHECK_MAX_TOKENS = 1024
 
@@ -33,6 +35,10 @@ class ClaudeIds:
     rule: str
     account: str
     workspace: str
+
+
+class NoIdentityError(RuntimeError):
+    """身分証をもらえず、Claude API を呼んでいない。"""
 
 
 class NoReplyError(RuntimeError):
@@ -55,9 +61,13 @@ def connect(sts: "STSClient", ids: ClaudeIds, http: "httpx2.Client | None" = Non
 
     def identity() -> str:
         # 同じ身分証は1回しか使えないので、呼ばれるたびに新しくもらう
-        return sts.get_web_identity_token(
-            Audience=[AUDIENCE], SigningAlgorithm="RS256", DurationSeconds=TOKEN_SECONDS
-        )["WebIdentityToken"]
+        try:
+            return sts.get_web_identity_token(
+                Audience=[AUDIENCE], SigningAlgorithm="RS256", DurationSeconds=TOKEN_SECONDS
+            )["WebIdentityToken"]
+        except (ClientError, BotoCoreError) as error:
+            message = "AWS から身分証をもらえない"
+            raise NoIdentityError(message) from error
 
     return Anthropic(
         credentials=WorkloadIdentityCredentials(
@@ -79,7 +89,7 @@ def connect(sts: "STSClient", ids: ClaudeIds, http: "httpx2.Client | None" = Non
 def check(client: Anthropic) -> "Message":
     """短い文を1回だけ書かせて、つながるかを見る。"""
     message = client.messages.create(
-        model=CHECK_MODEL,
+        model=MAIN_MODEL,
         max_tokens=CHECK_MAX_TOKENS,
         output_config={"effort": "low"},
         messages=[{"role": "user", "content": "「つながった」とだけ返してください。"}],

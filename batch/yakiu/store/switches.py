@@ -2,14 +2,8 @@
 # 設計: DAT-switches, ARC-guards
 """取得元ごとの、止めるスイッチ。"""
 
-from enum import StrEnum
-
+from yakiu.domain.source import Source
 from yakiu.store.database import Database, transaction
-
-
-class Source(StrEnum):
-    NPB = "npb"
-    BASEMENT = "basement"
 
 
 def is_enabled(database: Database, source: Source) -> bool:

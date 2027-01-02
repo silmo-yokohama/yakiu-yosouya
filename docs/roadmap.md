@@ -35,7 +35,7 @@
 | T4   | 昨季の打席の記録を、一度だけ本番に集める                             | [#4](https://github.com/silmo-yokohama/yakiu-yosouya/issues/4)   | T2、T3。請求で止まるかの試しは待たない            | main（本番で動かせるのは main だけ）           | 計画で済み                                                     | 作業中 |
 | T5   | 計算。得点の見込み、勝つ確率、スコアの振り方、スタメンの予測、採点   | [#5](https://github.com/silmo-yokohama/yakiu-yosouya/issues/5)   | T2。確かめるには T4                               | `release/v1`                                   | 計算の決まりを仕様書から変えるときだけ要る                     | 作業中 |
 | T6   | 画面。カンプD の全部                                                 | [#6](https://github.com/silmo-yokohama/yakiu-yosouya/issues/6)   | T1                                                | main                                           | 公開の前に、実物を1回                                          | 完了   |
-| T7   | 文章。予想、言い訳、ファンの反応、一言コメントと、毎朝の調べ物と反省 | [#7](https://github.com/silmo-yokohama/yakiu-yosouya/issues/7)   | T5、API クレジット                                | `release/v1`                                   | 型と口調の見本を、検証の結果と一緒に1回                        |        |
+| T7   | 文章。予想、言い訳、ファンの反応、一言コメントと、毎朝の調べ物と反省 | [#7](https://github.com/silmo-yokohama/yakiu-yosouya/issues/7)   | T5、API クレジット                                | `release/v1`                                   | 型と口調の見本を、検証の結果と一緒に1回                        | 作業中 |
 | 検証 | 費用の検証。昨季の30試合を、検証環境で本番と同じ流れで回す           | [#14](https://github.com/silmo-yokohama/yakiu-yosouya/issues/14) | T3、T7。T4 は約450試合ぶん、T5 と T6 は使う分だけ | `release/v1`                                   | 結果と見本を1回見せる                                          |        |
 | T8   | 本番で毎日の自動更新を通す。失敗の知らせ、止めるスイッチ             | [#8](https://github.com/silmo-yokohama/yakiu-yosouya/issues/8)   | T3 から T7                                        | main（本番で動かせるのは main だけ）           | 計画で済み                                                     |        |
 | T9   | 順位予想の計算し直し                                                 | [#9](https://github.com/silmo-yokohama/yakiu-yosouya/issues/9)   | T6                                                | `release/preseason`                            | 12球団の文を、公開の前に1回                                    | 作業中 |
@@ -51,6 +51,7 @@
   - T9 の残りは3月の補強とけがを待つので、`release/v1` のあとの `release/preseason` に入れる。3月に残りを始めるとき、`release/v1` がまだ main に入っていなければ、新しく切らず、`release/v1` へ入れる。その `release/v1` は、公開（T11）より先に main へ入れる
   - release にためるタスクでも、`infra/` を変える分だけは、先に main へ出して当てる
 - **状態:** 「（空）」「作業中」「完了」「やめた」のどれか。タスクを始める PR と終える PR で書き換える
+- **T7 の始め方:** T5 の確かめと T4 を待たずに始めた（2027-01-02、SilMo さんの OK）。計算の決まりがあとで変わっても文章の側は直さずに済むよう、計算の結果を材料（`batch/yakiu/domain/writing.py` の `Fact`）に直してから渡す
 - **計画から変えるとき:** 共通の [ROLE-12](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-12) のとおり、始める前に聞く
 - **T8 が遅れたとき:** T11 はそのまま進める。開幕に間に合わなければ、順位予想を主役のままにし、できた日から切り替える
 
@@ -122,5 +123,6 @@
 - **取り込みが止まった日の公示の拾い方:** 今は前の日の1枚だけを読むので、止まった日の登録と抹消は抜ける。決める時期: T8
 - **過去の年の順位予想の残し方:** 今はその年の1ページだけを作る。次の年に前の年のページを残す作りが要る。決める時期: T9
 - **検証環境への、集めた記録の渡し方:** ページの写しを読ませて作り直すか、本番が書き出した記録を読ませる。どちらも AWS の権限を足す。決める時期: 検証の前
+- **口調や長さの書き直しを3回までにする線:** 額が増えすぎないか、外れる文が多くないかを見て直す。決める時期: 検証の結果を見たとき
 - **軽いモデルで書いた文章を使うか:** 決める時期: 検証の結果を見たとき。SilMo さんが決める
 - **問い合わせのフォームの作り:** 外から呼べる入口を作らない約束と両立する形を選ぶ。画面には「準備中」と出してある。決める時期: T11 の前。外のサービスを足すなら、SilMo さんの OK が要る
