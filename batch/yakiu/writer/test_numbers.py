@@ -88,3 +88,8 @@ def test_率を別の言葉の数に書き替えさせない() -> None:
 
 def test_割の形の材料とも突き合わせる() -> None:
     assert not unknown_numbers("2割9分", ["得点圏 2割9分8厘"])
+
+
+def test_印が逆の数を見つける() -> None:
+    assert unknown_numbers("得失点差+12点", ["得失点差−12点"])
+    assert not unknown_numbers("得失点差-12点、12点も負けとる", ["得失点差−12点"])

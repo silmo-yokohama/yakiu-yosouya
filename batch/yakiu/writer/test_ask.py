@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, cast
 
 import httpx2
 import pytest
+from anthropic import Anthropic
 from botocore.exceptions import ClientError
 
 from tests.samples import ScriptedClaude, claude_reply
@@ -25,7 +26,6 @@ from yakiu.writer.claude import connect
 from yakiu.writer.test_claude import IDS, FakeSts
 
 if TYPE_CHECKING:
-    from anthropic import Anthropic
     from types_boto3_sts import STSClient
 
 
@@ -44,22 +44,25 @@ class Book:
     """テスト用の帳簿。"""
 
     now: Level = Level.NORMAL
-    calls: list[Call] = field(default_factory=list)
+    entries: dict[str, Call] = field(default_factory=dict)
 
     def level(self) -> Level:
         return self.now
 
     def record(self, call: Call) -> None:
-        self.calls.append(call)
+        self.entries[call.entry_id] = call
+
+    @property
+    def calls(self) -> list[Call]:
+        return list(self.entries.values())
 
 
 def test_決めた形で受け取り使った額を残す() -> None:
     claude, book = ScriptedClaude(GOOD), Book()
     assert ask(Pen(claude.client, book), QUESTION) == Shape("勝つわ", ("f1",))
     tokens = Tokens(20, 0, 0, 5)
-    assert book.calls == [
-        Call("msg_sample", "試し", MAIN_MODEL, tokens, cost_of(MAIN_MODEL, tokens))
-    ]
+    (call,) = book.calls
+    assert call == Call(call.entry_id, "試し", MAIN_MODEL, tokens, cost_of(MAIN_MODEL, tokens))
 
 
 def test_形は余分な項目を許さずに送る() -> None:
@@ -119,7 +122,7 @@ def test_断られた呼び出しは額を残さずやり直さない() -> None:
     claude, book = ScriptedClaude(busy), Book()
     with pytest.raises(UnusableReplyError):
         ask(Pen(claude.client, book), QUESTION)
-    assert not book.calls
+    assert [x.cost for x in book.calls] == [0]
     assert len(claude.calls) == 1
 
 
@@ -140,8 +143,30 @@ def _http(reply: httpx2.Response) -> httpx2.Client:
     return httpx2.Client(transport=httpx2.MockTransport(lambda _: reply))
 
 
-def _check_unconnected(client: "Anthropic") -> None:
+def _check_unconnected(client: Anthropic) -> None:
     book = Book()
     with pytest.raises(UnusableReplyError):
         ask(Pen(client, book), QUESTION)
-    assert not book.calls
+    assert [x.cost for x in book.calls] == [0]
+
+
+def test_呼んでいる間に打ち切られても額が残る() -> None:
+    book = Book()
+
+    def cut(_: httpx2.Request) -> httpx2.Response:
+        raise KeyboardInterrupt
+
+    client = Anthropic(
+        api_key="sample", http_client=httpx2.Client(transport=httpx2.MockTransport(cut))
+    )
+    with pytest.raises(KeyboardInterrupt):
+        ask(Pen(client, book), QUESTION)
+    (call,) = book.calls
+    assert call.cost >= cost_of(MAIN_MODEL, Tokens(0, 0, 0, MAX_TOKENS))
+
+
+def test_値段の分からないモデルは呼ぶ前に止める() -> None:
+    claude = ScriptedClaude()
+    with pytest.raises(KeyError):
+        ask(Pen(claude.client, Book(), main="知らないモデル"), QUESTION)
+    assert not claude.calls

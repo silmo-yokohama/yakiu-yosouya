@@ -27,12 +27,16 @@ from yakiu.domain.writing import (
 from yakiu.writer.ask import Pen
 from yakiu.writer.check import Checked, Passages, Task, write
 from yakiu.writer.numbers import amounts
-from yakiu.writer.prompts import COMMENT_ROLE, PREDICTION_ROLE, RESULT_ROLE, request_text
-from yakiu.writer.style import FAN_LIMIT, Passage, length
+from yakiu.writer.prompts import COMMENT_ROLE, PREDICTION_ROLE, RESULT_ROLE, listed, request_text
+from yakiu.writer.style import (
+    COMMENT_LIMIT,
+    FAN_LIMIT,
+    PREDICTION_LIMIT,
+    RESULT_LIMIT,
+    Passage,
+    length,
+)
 
-PREDICTION_LIMIT = 800
-RESULT_LIMIT = 500
-COMMENT_LIMIT = 80
 # 理屈から予想までの長さに数える場所
 _COUNTED = ("sections", "closing")
 _DECIDED = "決まった"
@@ -172,10 +176,6 @@ class CommentBrief:
     recent: tuple[str, ...] = ()
 
 
-def _listed(items: Sequence[str]) -> str:
-    return "\n".join(f"- {x}" for x in items)
-
-
 def _score_text(matchup: Matchup, score: Score) -> str:
     """画面と同じく、ホームの得点を先に書く。"""
     runs = f"{matchup.home} {score.home}点、{matchup.visitor} {score.visitor}点"
@@ -204,10 +204,10 @@ def predict(pen: Pen, brief: PredictionBrief) -> WrittenPrediction:
     parts = [
         ("試合", brief.matchup.text),
         ("計算の結果", _chance_text(brief.matchup, brief.chance)),
-        ("計算と逆にするのに使える材料と、有利なほう", _listed(edges) or "なし"),
+        ("計算と逆にするのに使える材料と、有利なほう", listed(edges) or "なし"),
         ("今日の様子", brief.today.notes),
-        ("もう使った理屈", _listed(brief.today.theories)),
-        ("もう使った書き出し", _listed(brief.today.openings)),
+        ("もう使った理屈", listed(brief.today.theories)),
+        ("もう使った書き出し", listed(brief.today.openings)),
     ]
     checked = write(
         pen,
@@ -364,7 +364,7 @@ def review(pen: Pen, brief: ResultBrief) -> ResultWriting:
     parts = [
         ("試合", "\n".join(known)),
         ("採点", _MARKS[brief.mark]),
-        ("もう使った書き出し", _listed(brief.openings)),
+        ("もう使った書き出し", listed(brief.openings)),
     ]
     checked = write(
         pen,
@@ -420,7 +420,7 @@ def comment(pen: Pen, brief: CommentBrief) -> Line:
             purpose="順位表の一言",
             role=COMMENT_ROLE,
             text=request_text(
-                [("リーグ", brief.league), ("直近の一言", _listed(brief.recent))], brief.facts
+                [("リーグ", brief.league), ("直近の一言", listed(brief.recent))], brief.facts
             ),
             shape=CommentDraft,
             facts=brief.facts,

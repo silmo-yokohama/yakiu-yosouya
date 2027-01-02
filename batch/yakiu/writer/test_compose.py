@@ -3,6 +3,7 @@
 """架空の試合と、決めた順に返す架空の Claude API で、確かめて書き直すまでの流れを見る。"""
 
 from copy import deepcopy
+from dataclasses import replace
 
 import pytest
 
@@ -142,15 +143,16 @@ def test_口調だけなら3回目まで書き直せる() -> None:
         _predict(rude, rude, rude)
 
 
-def test_使いすぎの日は書き直しを1回までにする() -> None:
+@pytest.mark.parametrize("level", [Level.CAREFUL, Level.LIGHT])
+def test_50ドルか80ドルの線を超えたら書き直しは1回まで(level: Level) -> None:
     rude = _draft(say=_cited("勝つンゴ"))
     with pytest.raises(DroppedWritingError, match="2回書いて"):
-        _predict(rude, rude, level=Level.CAREFUL)
+        _predict(rude, rude, level=level)
 
 
 def test_別のAIの口調の直しを当てる() -> None:
     fixes = [{"place": "say", "before": "たぶんな", "after": "知らんけど"}]
-    written, _ = _predict(_draft(), {**CLEAN, "fixes": fixes})
+    written, _ = _predict(_draft(), {**CLEAN, "fixes": fixes}, CLEAN)
     assert written.writing.say.text == "3-2で港町や\n知らんけど"
 
 
@@ -161,6 +163,14 @@ def test_直しで崩れるか当てられなければ書き直させる(before:
     fixes = [{"place": "say", "before": before, "after": after}]
     _, claude = _predict(_draft(), {**CLEAN, "fixes": fixes}, _draft(), CLEAN)
     assert len(claude.calls) == 4
+
+
+def test_直した言葉の食い違いも別のAIに見せる() -> None:
+    fixes = [{"place": "say", "before": "たぶんな", "after": "架空選手が打つわ"}]
+    wrong = {**CLEAN, "mismatches": [{"place": "say", "why": "材料にない選手"}]}
+    _, claude = _predict(_draft(), {**CLEAN, "fixes": fixes}, wrong, _draft(), CLEAN)
+    assert "架空選手が打つわ" in _sent(claude, 2)
+    assert "材料にない選手" in _sent(claude, 3)
 
 
 @pytest.mark.parametrize(
@@ -211,6 +221,29 @@ def test_振った予想にはわけを付けて返す() -> None:
 def test_AIが使えなければすぐにあきらめる() -> None:
     with pytest.raises(UnusableReplyError):
         _predict(TimeoutError("x"))
+
+
+CLOSE = replace(
+    BRIEF,
+    chance=Chance(50, 45, 5),
+    edges={Material.FORM: Side.VISITOR, Material.BULLPEN: Side.VISITOR},
+)
+
+
+@pytest.mark.parametrize(("home_runs", "used"), [(1, {"form", "bullpen"}), (2, set())])
+def test_計算と逆か引き分けの予想にはわけを残す(home_runs: int, used: set[str]) -> None:
+    score = f"{home_runs}-2"
+    draft = _draft(
+        home_runs=home_runs,
+        used=["form", "bullpen"],
+        reason=_cited("7勝3敗の勢いやろ", "f2"),
+        say=_cited(f"{score}や"),
+        closing=_cited(f"{score}や"),
+        fan_home=_cited(f"{score}は嫌や"),
+    )
+    written = predict(Pen(ScriptedClaude(draft, CLEAN).client, Book()), CLOSE)
+    assert written.why == Line("7勝3敗の勢いやろ", NPB)
+    assert written.pick.used == used
 
 
 def test_計算どおりで振っていない予想にはわけと材料を残さない() -> None:

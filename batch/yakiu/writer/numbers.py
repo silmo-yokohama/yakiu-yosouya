@@ -11,7 +11,7 @@ from decimal import Decimal
 # 数字の後ろに付く言葉。長いものから先に見る
 _UNITS = (
     *("奪三振", "本塁打", "ポイント", "連勝", "連敗", "打数", "安打", "打点", "失点", "得点"),
-    *("試合", "球団", "打席", "盗塁", "失策", "四球", "ラン"),
+    *("試合", "球団", "打席", "盗塁", "失策", "四球", "ゲーム", "ラン"),
     *("勝", "敗", "分", "点", "位", "回", "番", "人", "者", "つ", "本", "球", "割"),
     *("日", "月", "年", "歳", "桁", "%"),
 )
@@ -21,7 +21,7 @@ _SAME = {
     "得点": {"点", "得点"},
     "本": {"本", "本塁打", "安打"},
 }
-_AMOUNT = re.compile(rf"(\d+(?:\.\d+)?|\.\d+)({'|'.join(_UNITS)})?")
+_AMOUNT = re.compile(rf"([+±−-]?)(\d+(?:\.\d+)?|\.\d+)({'|'.join(_UNITS)})?")
 _COMMA = re.compile(r"(?<=\d),(?=\d{3})")
 # スコア。ホームの得点を先に書く決まりなので、並びまで比べる
 _SCORE = re.compile(r"(\d+)\s*[-−–ー対]\s*(\d+)")
@@ -41,13 +41,14 @@ _GUESS = {"回": 12, "点": 3, "人": 3, "つ": 3, "本": 3}
 
 @dataclass(frozen=True, slots=True)
 class Amount:
-    """数と、後ろに付いた言葉。"""
+    """数と、後ろに付いた言葉。sign は、前に付いた＋、−、±。なければ空。"""
 
     value: Decimal
     unit: str
+    sign: str = ""
 
     def __str__(self) -> str:
-        return f"{self.value}{self.unit}"
+        return f"{self.sign}{self.value}{self.unit}"
 
 
 def _plain(text: str) -> str:
@@ -56,8 +57,11 @@ def _plain(text: str) -> str:
 
 
 def amounts(text: str) -> tuple[Amount, ...]:
-    """文に出てくる数を、出てきた順に。正負の印は見ない。"""
-    return tuple(Amount(Decimal(x), unit) for x, unit in _AMOUNT.findall(_plain(text)))
+    """文に出てくる数を、出てきた順に。"""
+    return tuple(
+        Amount(Decimal(x), unit, sign.replace("−", "-"))
+        for sign, x, unit in _AMOUNT.findall(_plain(text))
+    )
 
 
 def _rates(text: str) -> Iterator[tuple[str, Decimal, Decimal]]:
@@ -118,6 +122,8 @@ def _matches(amount: Amount, have: Sequence[Amount]) -> bool:
     good = _SAME.get(amount.unit, {amount.unit})
     return any(
         x.value == amount.value
+        # 印がどちらかにだけあるときは、「12点の差」のように書いたとみなす
+        and (not x.sign or not amount.sign or x.sign == amount.sign)
         and (not amount.unit or x.unit in good or (not x.unit and _is_plain_count(x)))
         for x in have
     )

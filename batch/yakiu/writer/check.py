@@ -2,7 +2,7 @@
 # 設計: ARC-guards
 """書かせた文を、プログラムと別の AI で確かめ、合うまで書き直させる。"""
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from yakiu.domain.spend import Level
@@ -12,10 +12,10 @@ from yakiu.writer.numbers import unknown_numbers
 from yakiu.writer.prompts import CHECKER_ROLE, checker_text, retry_text
 from yakiu.writer.style import Passage, style_problems, tidy
 
-# 最初の1回を入れた、書く回数。口調や長さだけの書き直しで額がふくらまないように、3回で切る。
+# 最初の1回を入れた、書く回数（PRC-morning）。口調や長さだけの書き直しで額がふくらむのを防ぐ。
 # 1試合の額は、費用の検証で測って見直す
 TRIES = 3
-# 使いすぎの日は、書き直しを1回までにする（PRC-budget）
+# 50ドルに早く届いたときと、80ドルを超えたときは、書き直しを1回までにする（PRC-budget）
 CAREFUL_TRIES = 2
 # 続けてこの回数、数字が合わなければ、文を外す
 MISMATCHES = 2
@@ -154,22 +154,35 @@ def _by_checker[Draft](
     purpose = f"{task.purpose}の確かめ"
     report = ask(pen, Question(purpose, CHECKER_ROLE, text, Report, "low"))
     if report.mismatches:
-        return passages, _Verdict(tuple(f"{x.place}: {x.why}" for x in report.mismatches), ())
-    fixed, left = apply_fixes(add_cites(passages, report.uncited), report.fixes)
+        return passages, _Verdict(_mismatches(report), ())
+    fact_ids = {x.fact_id for x in task.facts}
+    fixed, left = apply_fixes(add_cites(passages, report.uncited, fact_ids), report.fixes)
     # 直したせいで数字や長さが崩れていないかを、もう一度見る
     verdict = _by_program(task, draft, fixed)
-    return fixed, _Verdict(verdict.numbers, (*verdict.others, *left))
+    verdict = _Verdict(verdict.numbers, (*verdict.others, *left))
+    if not report.fixes or not verdict.good:
+        return fixed, verdict
+    # 直した言葉に、材料にない話が混ざっていないかも見る。口調の直しは、もう当てない。切りがないため
+    text = checker_text(fixed, task.facts, task.known(draft))
+    again = ask(pen, Question(purpose, CHECKER_ROLE, text, Report, "low"))
+    return add_cites(fixed, again.uncited, fact_ids), _Verdict(_mismatches(again), ())
 
 
-def add_cites(passages: Sequence[Passage], uncited: Sequence[Uncited]) -> tuple[Passage, ...]:
+def _mismatches(report: Report) -> tuple[str, ...]:
+    return tuple(f"{x.place}: {x.why}" for x in report.mismatches)
+
+
+def add_cites(
+    passages: Sequence[Passage], uncited: Sequence[Uncited], fact_ids: Collection[str]
+) -> tuple[Passage, ...]:
     """根拠の挙げ忘れを足す。足りないと、取得元を止めても文が残るため。
 
     1つも挙げていない文は、全部の取得元が付くので、そのままにする。
+    確かめ役がない番号を返すことがあるので、ある番号だけを足す。
     """
+    more = [(x.place, y) for x in uncited for y in x.facts if y in fact_ids]
     return tuple(
-        replace(
-            x, cited=(*x.cited, *(y for one in uncited if one.place == x.place for y in one.facts))
-        )
+        replace(x, cited=(*x.cited, *(y for place, y in more if place == x.place)))
         if x.cited
         else x
         for x in passages

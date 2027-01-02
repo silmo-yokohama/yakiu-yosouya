@@ -8,6 +8,10 @@ from dataclasses import dataclass
 
 # 60字くらいまで、を少し超えても通す
 FAN_LIMIT = 70
+# 理屈から予想まで
+PREDICTION_LIMIT = 800
+RESULT_LIMIT = 500
+COMMENT_LIMIT = 80
 # この行数までは、語尾が続いても数えない
 _FEW_LINES = 4
 _YADE_SHARE = 3

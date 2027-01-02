@@ -31,10 +31,10 @@ class Price:
 
 
 # Claude API の公式の値段（2027-01-02 に見た。Haiku は10万トークンまでの額）。
-# ここにないモデルは額が分からないので使えない
+# 控えを読む額の割合は、Haiku だけが違う。ここにないモデルは額が分からないので使えない
 PRICES: Mapping[str, Price] = {
-    "claude-opus-5-6": Price(Fraction(4), Fraction(1, 5), Fraction(20)),
-    "claude-sonnet-5-6": Price(Fraction(2), Fraction(1, 10), Fraction(10)),
+    MAIN_MODEL: Price(Fraction(4), Fraction(1, 5), Fraction(20)),
+    LIGHT_MODEL: Price(Fraction(2), Fraction(1, 10), Fraction(10)),
     "claude-haiku-5-5": Price(Fraction(1, 10), Fraction(1, 100), Fraction(1, 2)),
 }
 
@@ -66,7 +66,7 @@ class Level(StrEnum):
     NORMAL = "normal"
     # 書き直しを1回までにする
     CAREFUL = "careful"
-    # 軽いモデルで書く
+    # 軽いモデルで書く。書き直しも1回まで
     LIGHT = "light"
     STOPPED = "stopped"
 

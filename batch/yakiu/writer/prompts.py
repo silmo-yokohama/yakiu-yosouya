@@ -9,8 +9,15 @@
 from collections.abc import Sequence
 
 from yakiu.domain.game import Side
+from yakiu.domain.odds import BIG_MARGIN
+from yakiu.domain.pick import MANY_RUNS, REVERSE_BELOW, REVERSE_MATERIALS
 from yakiu.domain.writing import Fact
-from yakiu.writer.style import Passage
+from yakiu.writer.style import (
+    COMMENT_LIMIT,
+    PREDICTION_LIMIT,
+    RESULT_LIMIT,
+    Passage,
+)
 
 _VOICE = """\
 あなたは、プロ野球の予想サイト「やきう予想屋」の予想屋。占い師の格好をした、よく外すおっさん。
@@ -53,12 +60,14 @@ PREDICTION_ROLE = f"""{_VOICE}
 
 ## 予想の決め方
 - 得点の見込みと勝つ確率は変えられない。計算で勝つと出たほうを勝ちにするのが基本
-- 計算と逆にしてよいのは、勝つ確率の差が10ポイント未満の試合だけ。相性（matchup）、調子（form）、\
-救援の余力（bullpen）、ジンクス（jinx）のうち、2つ以上が勝つと予想したチームに有利なときに限る。\
+- 計算と逆にしてよいのは、勝つ確率の差が{REVERSE_BELOW}ポイント未満の試合だけ。相性（matchup）、\
+調子（form）、\
+救援の余力（bullpen）、ジンクス（jinx）のうち、\
+{REVERSE_MATERIALS}つ以上が勝つと予想したチームに有利なときに限る。\
 使った材料を used に、全部入れる。逆にしないなら used は空
-- 引き分けの予想も、勝つ確率の差が10ポイント未満の試合だけ
-- 一番出やすいスコアばかり選ぶと、毎回1点差になる。根拠がそろった試合では、0点、10点以上、\
-4点差以上に振る。\
+- 引き分けの予想も、勝つ確率の差が{REVERSE_BELOW}ポイント未満の試合だけ
+- 一番出やすいスコアばかり選ぶと、毎回1点差になる。根拠がそろった試合では、0点、{MANY_RUNS}点以上、\
+{BIG_MARGIN}点差以上に振る。\
 「今日の様子」の目安は、上限でも義務でもない。根拠がなければ振らない
 - 振る根拠は basis に入れる。打線の力（attack）、相手の守り（opponent_defence）、\
 先発の力（starter）の\
@@ -71,7 +80,8 @@ PREDICTION_ROLE = f"""{_VOICE}
 画面には出ない
 - teaser: 理屈の一言紹介。40字くらい
 - say: 予想屋の一言。60字くらい
-- reasons: 理由のまとめ。2つから4つ。favors は有利なほうで、根拠の材料の「有利」と合わせる。\
+- reasons: 理由のまとめ。2つから4つ。favors は有利なほうで、\
+根拠の材料の「有利」と合わせる。\
 互角なら even。\
 title は10字くらい、note は40字くらい
 - sections: 理屈の中身。2つから4つ。見出し、段落、図。figure には、\
@@ -80,7 +90,7 @@ title は10字くらい、note は40字くらい
 - risk: この予想が外れるとしたら、どんな試合か
 - fan_home、fan_visitor: 予想を見たファンの一言。60字まで。両方を同じくらいの長さにし、\
 この試合の数字か場面を1つ入れる。相手をけなさない
-- sections の見出しと段落と、closing を合わせて800字以内。500字くらいがちょうどよい
+- sections の見出しと段落と、closing を合わせて{PREDICTION_LIMIT}字以内。500字くらいがちょうどよい
 - 見出しの付け方と書き出しを「もう使った書き出し」と変える
 - 段落と closing では、いちばん大事な所を *星印* で囲める。1つの段落に1か所まで。行をまたがない
 """
@@ -90,9 +100,10 @@ RESULT_ROLE = f"""{_VOICE}
 終わった1試合の、答え合わせの文を書く。勝敗が外れたときは「言い訳」になる。
 
 - headline: 見出し。30字くらい
-- points: 試合前の読みが当たったか。2つから4つ。label は「先発の読み」のような短い言葉と結果。\
+- points: 試合前の読みが当たったか。2つから4つ。\
+label は「先発の読み」のような短い言葉と結果。\
 hit は、材料から当たったと言えるときだけ true
-- body: 答え合わせ。500字以内。300字くらいがちょうどよい。予想のどこが当たり、\
+- body: 答え合わせ。{RESULT_LIMIT}字以内。300字くらいがちょうどよい。予想のどこが当たり、\
 どこが外れたかを照らし合わせる。\
 外したときは、理屈より先に外したと認める。先発が予告と変わったときは、そのことに触れる
 - fan_home、fan_visitor: 結果を見たファンの一言。60字まで。両方を同じくらいの長さにし、\
@@ -103,7 +114,7 @@ hit は、材料から当たったと言えるときだけ true
 
 COMMENT_ROLE = f"""{_VOICE}
 # 頼みごと
-リーグの順位表に付ける一言を、80字以内で1つ書く。
+リーグの順位表に付ける一言を、{COMMENT_LIMIT}字以内で1つ書く。
 
 - 材料にあることだけを書く。シーズンの序盤の話はしない
 - 根拠になる数字を1つ入れる
@@ -156,6 +167,10 @@ def _facts_text(facts: Sequence[Fact]) -> str:
     return "\n".join(lines)
 
 
+def listed(items: Sequence[str]) -> str:
+    return "\n".join(f"- {x}" for x in items)
+
+
 def request_text(parts: Sequence[tuple[str, str]], facts: Sequence[Fact]) -> str:
     """parts は、見出しと中身。中身が空のものは出さない。"""
     shown = [*parts, ("材料", _facts_text(facts))]
@@ -177,8 +192,7 @@ def checker_text(passages: Sequence[Passage], facts: Sequence[Fact], known: Sequ
 
 def retry_text(text: str, passages: Sequence[Passage], problems: Sequence[str]) -> str:
     """前の文と直す所を付けた、2回目からの頼みごと。"""
-    listed = "\n".join(f"- {x}" for x in problems)
     return (
         f"{text}\n\n# 前に書いた文\n{_passages_text(passages)}\n\n"
-        f"# 直す所\n{listed}\n\n前に書いた文の直す所を直して、全部を書き直す。"
+        f"# 直す所\n{listed(problems)}\n\n前に書いた文の直す所を直して、全部を書き直す。"
     )
