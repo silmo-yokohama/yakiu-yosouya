@@ -10,6 +10,8 @@ from yakiu.domain.moments import deciding_play, halves_of
 
 # 三振に要る、いちばん少ない球数
 LEAST_TO_STRIKE_OUT = 3
+# 取得元によって使い分けの違う、同じ字
+_SAME_LETTERS = str.maketrans("髙﨑", "高崎")
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,5 +68,5 @@ def same_name(known: str, shown: str) -> bool:
 
     NPB公式の成績の表は名字だけのことがあるので、頭が合えばよいとする。
     """
-    short, full = ("".join(x.split()) for x in (known, shown))
+    short, full = ("".join(x.split()).translate(_SAME_LETTERS) for x in (known, shown))
     return bool(short) and full.startswith(short)

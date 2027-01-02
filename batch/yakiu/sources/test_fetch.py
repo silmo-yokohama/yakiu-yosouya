@@ -2,7 +2,7 @@
 # 設計: ARC-services
 import pytest
 
-from yakiu.sources.fetch import INTERVAL_SECONDS, NPB_HOST, FetchError, PageLimitError, Pages
+from yakiu.sources.fetch import INTERVAL_SECONDS, NPB_HOST, FetchError, PageLimitError, Pages, Reply
 
 
 class FakeSite:
@@ -12,9 +12,9 @@ class FakeSite:
         self.status = status
         self.asked: list[str] = []
 
-    def __call__(self, host: str, path: str) -> tuple[int, bytes]:
+    def __call__(self, host: str, path: str) -> Reply:
         self.asked.append(host + path)
-        return self.status, "架空の見本".encode()
+        return Reply(self.status, "架空の見本".encode(), "/見本")
 
 
 def test_2枚目から間を空けて取る() -> None:
@@ -41,11 +41,11 @@ def test_断られたらやり直さずに失敗する(status: int) -> None:
     with pytest.raises(FetchError) as error:
         Pages(NPB_HOST, limit=5, sleep=lambda _: None, opener=site)("/a")
     assert len(site.asked) == 1
-    assert error.value.status == status
+    assert (error.value.status, error.value.location) == (status, "/見本")
 
 
 def test_つながらなければ失敗する() -> None:
-    def broken(host: str, path: str) -> tuple[int, bytes]:
+    def broken(host: str, path: str) -> Reply:
         raise TimeoutError(host, path)
 
     with pytest.raises(FetchError):
@@ -54,4 +54,4 @@ def test_つながらなければ失敗する() -> None:
 
 def test_文字を読めないページは取れなかったと見なす() -> None:
     with pytest.raises(FetchError):
-        Pages(NPB_HOST, 1, lambda _: None, lambda _host, _path: (200, b"\xff"))("/a")
+        Pages(NPB_HOST, 1, lambda _: None, lambda _host, _path: Reply(200, b"\xff"))("/a")

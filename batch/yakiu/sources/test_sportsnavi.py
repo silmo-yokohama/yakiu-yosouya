@@ -1,32 +1,39 @@
 # 仕様: PRC-pitches
 # 設計: ARC-services
+from datetime import timedelta
+
 import pytest
 
-from tests.samples import DAY, navi_at_bat_html, navi_day_html
+from tests.samples import DAY, navi_at_bat_html, navi_week_html
 from yakiu.domain.game import Kind, PlateAppearance, Side
 from yakiu.domain.pitches import Pitch, Spot
 from yakiu.sources.page import PageError
-from yakiu.sources.sportsnavi import AtBat, at_bat_path, day_path, read_at_bat, read_games
+from yakiu.sources.sportsnavi import AtBat, at_bat_path, read_at_bat, read_week, week_path
 
 PITCHES = (("ストレート", "150km/h"), ("フォーク", "138km/h"))
 
 
-def test_日程から2球団で試合の番号を引く() -> None:
-    html = navi_day_html((101, "DeNA", "広島"), (102, "巨人", "阪神"))
-    assert read_games(html) == {
-        frozenset({"db", "c"}): "101",
-        frozenset({"g", "t"}): "102",
-    }
+def test_日程から日ごとに2球団で試合の番号を引く() -> None:
+    html = navi_week_html(DAY, (101, "DeNA", "広島"), (102, "巨人", "阪神"))
+    week = read_week(html, DAY)
+    assert week[DAY] == {frozenset({"db", "c"}): "101", frozenset({"g", "t"}): "102"}
+    assert len(week) == 7
+    assert week[DAY - timedelta(days=1)] == {}
 
 
 def test_同じ2球団が2試合ある日はその試合だけを外す() -> None:
-    html = navi_day_html((101, "DeNA", "広島"), (102, "巨人", "阪神"), (103, "DeNA", "広島"))
-    assert read_games(html) == {frozenset({"g", "t"}): "102"}
+    games = (101, "DeNA", "広島"), (102, "巨人", "阪神"), (103, "DeNA", "広島")
+    assert read_week(navi_week_html(DAY, *games), DAY)[DAY] == {frozenset({"g", "t"}): "102"}
 
 
-def test_試合が1つも読めない日程は形が違うと見る() -> None:
-    with pytest.raises(PageError):
-        read_games("<p>架空の見本</p>")
+def test_球団の対抗戦ではない試合は読まない() -> None:
+    assert read_week(navi_week_html(DAY, (101, "見本A", "見本B")), DAY)[DAY] == {}
+
+
+def test_頼んだ週ではない日程は形が違うと見る() -> None:
+    for html in ("<p>架空の見本</p>", navi_week_html(DAY), navi_week_html(DAY)[:-400]):
+        with pytest.raises(PageError):
+            read_week(html, DAY + timedelta(days=7))
 
 
 @pytest.mark.parametrize(
@@ -38,13 +45,14 @@ def test_回と表裏と何人目かで打席の住所を作る(
 ) -> None:
     play = PlateAppearance(side, 1, inning, 1, "1", "2", Kind.SINGLE, "", 0)
     assert at_bat_path("101", Spot(play, order)) == f"/npb/game/101/score?index={index}"
-    assert day_path(DAY) == "/npb/schedule/?date=2031-05-03"
+    assert week_path(DAY) == "/npb/schedule/?date=2031-04-28"
 
 
-def test_打者と投手と球種と球速を読む() -> None:
-    found = read_at_bat(navi_at_bat_html("見本 太郎", "見本 投手", *PITCHES))
+@pytest.mark.parametrize("bottom", [True, False])
+def test_打者と投手と球種と球速を読む(*, bottom: bool) -> None:
+    found = read_at_bat(navi_at_bat_html("見本 太郎", "見本 投手", *PITCHES, bottom=bottom))
     assert found == AtBat(
-        "見本太郎", "見本投手", (Pitch("ストレート", 150), Pitch("フォーク", 138))
+        "見本太郎", "見本投手", (Pitch("ストレート", 150), Pitch("フォーク", 138)), finished=True
     )
 
 
@@ -67,3 +75,8 @@ def test_知らない球種と測れなかった球速は空にする() -> None:
 def test_決めた形と違えば推測で読まない(html: str) -> None:
     with pytest.raises(PageError):
         read_at_bat(html)
+
+
+def test_最後の球で終わっていない打席を見分ける() -> None:
+    html = navi_at_bat_html("見本", "投手", *PITCHES, last="ファウル")
+    assert not read_at_bat(html).finished

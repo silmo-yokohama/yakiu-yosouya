@@ -24,13 +24,14 @@ from yakiu.sources.fetch import REFUSALS, FetchError
 from yakiu.sources.page import PageError
 from yakiu.sources.robots import ROBOTS_PATH, is_allowed
 from yakiu.sources.sportsnavi import (
+    NOT_FOUND_PAGE,
     AtBat,
     Pair,
     at_bat_path,
-    day_path,
     pair_of,
     read_at_bat,
-    read_games,
+    read_week,
+    week_path,
 )
 from yakiu.store.database import Database
 from yakiu.store.pages import Page, State, is_refused, page_of, save_page, states_on
@@ -40,6 +41,8 @@ from yakiu.store.switches import is_enabled
 PAGES_A_DAY = 20
 # robots.txt がないサイトは、何も断っていないと見る（RFC 9309）
 NOT_FOUND = 404
+# 最後の球がボールでも終わる打席
+WALKS = frozenset({Kind.WALK, Kind.INTENTIONAL_WALK})
 _SOURCE = Source.SPORTSNAVI
 
 
@@ -118,7 +121,7 @@ class _Reader:
         try:
             text = self._take(ROBOTS_PATH)
         except FetchError as error:
-            if error.status != NOT_FOUND:
+            if error.status != NOT_FOUND and error.location != NOT_FOUND_PAGE:
                 raise self._stop_for(ROBOTS_PATH, error) from error
             text = ""
         self._save(ROBOTS_PATH, State.READ, text)
@@ -138,13 +141,18 @@ class _Reader:
 
     def games(self, day: date) -> Mapping[str, str]:
         """その日の試合の番号。2球団の記号から引く。"""
-        path = day_path(day)
+        path = week_path(day)
         known = page_of(self.database, _SOURCE, path)
         if known:
-            return dict(json.loads(known.found)) if known.found else {}
-        found = {_pair_text(pair): no for pair, no in self._read(path, read_games).items()}
-        self._save(path, State.READ, found)
-        return found
+            week = json.loads(known.found) if known.found else {}
+        else:
+            read = self._read(path, lambda html: read_week(html, day))
+            week = {
+                x.isoformat(): {_pair_text(pair): no for pair, no in games.items()}
+                for x, games in read.items()
+            }
+            self._save(path, State.READ, week)
+        return dict(week.get(day.isoformat(), {}))
 
     def at_bat(self, path: str, game: GameRecord, spot: Spot) -> Sequence[Pitch] | None:
         """1打席ぶん。NPB公式の記録と合わなければ、使わずに空を返す。"""
@@ -198,12 +206,13 @@ def _pair_text(pair: Pair) -> str:
 
 
 def _agrees(found: AtBat, game: GameRecord, spot: Spot) -> bool:
-    """同じ打者と投手の打席で、三振なら3球以上あるか。"""
+    """同じ打者と投手の打席で、最後の球まであり、三振なら3球以上あるか。"""
     names = {x.player_id: x.name for x in game.batting}
     names |= {x.player_id: x.name for x in game.pitching}
     play = spot.play
     return (
         same_name(names.get(play.batter_id, ""), found.batter)
         and same_name(names.get(play.pitcher_id, ""), found.pitcher)
+        and (found.finished or play.kind in WALKS)
         and (play.kind is not Kind.STRIKEOUT or len(found.pitches) >= LEAST_TO_STRIKE_OUT)
     )

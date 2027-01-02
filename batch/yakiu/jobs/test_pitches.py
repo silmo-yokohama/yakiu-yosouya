@@ -6,19 +6,20 @@ from datetime import date, timedelta
 import pytest
 
 from tests.records import OPENING, batting, nine, pitching, record
-from tests.samples import MemoryDatabase, navi_at_bat_html, navi_day_html
+from tests.samples import MemoryDatabase, navi_at_bat_html, navi_week_html
 from yakiu.domain.game import GameRecord, InningRuns, Kind, PlateAppearance, Side
 from yakiu.domain.pitches import Pitch
 from yakiu.domain.source import Source
 from yakiu.jobs.pitches import PAGES_A_DAY, Taken, pitches_from, take_pitches
 from yakiu.sources.fetch import FetchError
+from yakiu.sources.sportsnavi import NOT_FOUND_PAGE, week_path
 from yakiu.store.pages import Page, State, page_of, save_page, states_on
 from yakiu.store.switches import set_enabled
 
 TODAY = OPENING + timedelta(days=30)
 TOMORROW = TODAY + timedelta(days=1)
 ROBOTS = "/robots.txt"
-SCHEDULE = f"/npb/schedule/?date={OPENING}"
+SCHEDULE = week_path(OPENING)
 # 7回裏の1人目と、3回表の3人
 DECIDING = "/npb/game/101/score?index=0720100"
 STRUCK = [f"/npb/game/101/score?index=0310{x}00" for x in (1, 2, 3)]
@@ -49,9 +50,10 @@ class Navi:
         self.database = MemoryDatabase()
         set_enabled(self.database, Source.SPORTSNAVI, enabled=True)
         self.asked: list[str] = []
+        self.location = ""
         self.pages: dict[str, str | int] = {
             ROBOTS: "User-agent: *\nDisallow: /private/",
-            SCHEDULE: navi_day_html((101, "DeNA", "広島")),
+            SCHEDULE: navi_week_html(OPENING, (101, "DeNA", "広島")),
             DECIDING: navi_at_bat_html("選手1", "投手乙", FAST, FAST),
             **{
                 x: navi_at_bat_html(f"選手{i}", "投手甲", FAST, FAST, FAST)
@@ -64,7 +66,7 @@ class Navi:
         page = self.pages[path]
         if isinstance(page, int):
             message = f"{path} が {page} を返した"
-            raise FetchError(message, page)
+            raise FetchError(message, page, self.location)
         return page
 
     def take(self, today: date = TODAY) -> Taken:
@@ -148,10 +150,22 @@ def test_読めなければその日は止め次の日も同じページは読�
     assert DECIDING not in navi.asked
 
 
-def test_robotsがなければ読み断っていれば読まない() -> None:
+@pytest.mark.parametrize(
+    ("status", "location", "at_bats"),
+    [
+        (404, "", 4),
+        (307, NOT_FOUND_PAGE, 4),
+        (307, "https://example.com/robots.txt", 0),
+        (500, "", 0),
+    ],
+)
+def test_robotsがないと分かったときだけ読む(status: int, location: str, at_bats: int) -> None:
     navi = Navi()
-    navi.pages[ROBOTS] = 404
-    assert navi.take().at_bats == 4
+    navi.pages[ROBOTS], navi.location = status, location
+    assert navi.take().at_bats == at_bats
+
+
+def test_robotsが断っていれば読まない() -> None:
     navi = Navi()
     navi.pages[ROBOTS] = "User-agent: *\nDisallow: /npb/game/"
     taken = navi.take()
@@ -164,6 +178,8 @@ def test_robotsがなければ読み断っていれば読まない() -> None:
     [
         navi_at_bat_html("別の人", "投手乙", FAST),
         navi_at_bat_html("選手1", "別の人", FAST),
+        # 打席の途中までのページ
+        navi_at_bat_html("選手1", "投手乙", FAST, last="ボール"),
     ],
 )
 def test_NPB公式と違う打席は使わずほかの打席は続ける(html: str) -> None:
@@ -183,5 +199,5 @@ def test_2球で三振したという記録は使わない() -> None:
 
 def test_日程にない試合は飛ばす() -> None:
     navi = Navi()
-    navi.pages[SCHEDULE] = navi_day_html((102, "巨人", "阪神"))
+    navi.pages[SCHEDULE] = navi_week_html(OPENING, (102, "巨人", "阪神"))
     assert navi.take() == Taken(pages=2)
