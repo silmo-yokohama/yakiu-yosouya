@@ -86,6 +86,11 @@ def is_reversed(score: Score, chance: Chance) -> bool:
     return None not in (score.winner, chance.favorite) and score.winner is not chance.favorite
 
 
+def differs(score: Score, chance: Chance) -> bool:
+    """計算と違う勝敗か。勝つ確率が同じ試合は、計算が決めていないので、どれを選んでも違わない。"""
+    return chance.favorite is not None and score.winner is not chance.favorite
+
+
 def pick_problems(pick: Pick, chance: Chance, edges: Mapping[Material, Side]) -> tuple[str, ...]:
     """決まりに合わない所。edges は、プログラムが出した、材料ごとの有利なチーム。"""
     return tuple(_problems(pick, chance, edges))
@@ -102,9 +107,7 @@ def _problems(pick: Pick, chance: Chance, edges: Mapping[Material, Side]) -> Ite
         good = {x for x in pick.used & REVERSIBLE if edges.get(x) is pick.score.winner}
         if len(good) < REVERSE_MATERIALS or good != pick.used:
             yield f"逆にするには、勝つと予想したチームに有利な材料が{REVERSE_MATERIALS}つ以上要る"
-    # 勝つ確率が同じ試合は、計算が勝敗を決めていないので、どれを選んでも計算と違わない
-    differs = chance.favorite is not None and pick.score.winner is not chance.favorite
-    if differs and not pick.reason.strip():
+    if differs(pick.score, chance) and not pick.reason.strip():
         yield "計算と違う勝敗にした理由がない"
     if swings and not pick.reason.strip():
         yield "スコアを振った理由がない"

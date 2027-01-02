@@ -36,7 +36,9 @@ def test_機械で分かる決まりを見る(text: str, found: str) -> None:
     assert found in _problems(text)
 
 
-@pytest.mark.parametrize("text", ["お客さんも帰るわ", "皆さん見とる?", "草野球ちゃうぞ"])
+@pytest.mark.parametrize(
+    "text", ["お客さんも帰るわ", "皆さん見とる?", "草野球ちゃうぞ", "ドミンゴ投手が来る"]
+)
 def test_決まりに合う言葉は通す(text: str) -> None:
     assert not _problems(text, text)
 
@@ -49,6 +51,7 @@ def test_色の印は1行の中で閉じる() -> None:
 def test_草は1試合に1回まで() -> None:
     assert not _problems("外して草", "ええやん")
     assert "草" in _problems("外して草", "また外して草")
+    assert "草" in _problems("こんなん草や", "草不可避")
 
 
 def test_語尾がやでばかりなら見つける() -> None:

@@ -10,64 +10,31 @@ from decimal import Decimal
 
 # 数字の後ろに付く言葉。長いものから先に見る
 _UNITS = (
-    "奪三振",
-    "本塁打",
-    "ポイント",
-    "連勝",
-    "連敗",
-    "打数",
-    "安打",
-    "打点",
-    "失点",
-    "試合",
-    "球団",
-    "勝",
-    "敗",
-    "分",
-    "点",
-    "位",
-    "回",
-    "番",
-    "人",
-    "つ",
-    "本",
-    "球",
-    "割",
-    "日",
-    "月",
-    "%",
+    *("奪三振", "本塁打", "ポイント", "連勝", "連敗", "打数", "安打", "打点", "失点", "得点"),
+    *("試合", "球団", "打席", "盗塁", "失策", "四球", "ラン"),
+    *("勝", "敗", "分", "点", "位", "回", "番", "人", "者", "つ", "本", "球", "割"),
+    *("日", "月", "年", "歳", "桁", "%"),
 )
-# 数だけ合っていても、後ろの言葉が違えば別の話になるもの。右は、同じ話と見てよい言葉
-_STRICT = {
-    **{
-        x: {x}
-        for x in (
-            "奪三振",
-            "本塁打",
-            "ポイント",
-            "連勝",
-            "連敗",
-            "打数",
-            "安打",
-            "打点",
-            "失点",
-            "試合",
-            "勝",
-            "敗",
-            "位",
-            "%",
-        )
-    },
-    "点": {"点", "打点", "失点"},
+# 後ろの言葉が違っても、同じ話と見てよいもの。ほかは、数が合っていても言葉が違えば別の話と見る
+_SAME = {
+    "点": {"点", "打点", "失点", "得点"},
+    "得点": {"点", "得点"},
+    "本": {"本", "本塁打", "安打"},
 }
 _AMOUNT = re.compile(rf"(\d+(?:\.\d+)?|\.\d+)({'|'.join(_UNITS)})?")
+_COMMA = re.compile(r"(?<=\d),(?=\d{3})")
+# スコア。ホームの得点を先に書く決まりなので、並びまで比べる
+_SCORE = re.compile(r"(\d+)\s*[-−–ー対]\s*(\d+)")
 _WARI = re.compile(r"(?<!\d)(\d)割(?:(\d)分)?(?:(\d)厘)?")
-# 漢数字の数は、材料と突き合わせられない。「一番」「三振」などの言葉は数えない
+# 「2点台」は、2以上3未満のどの数でもよい
+_RANGE = re.compile(r"(\d+)点台")
+# 漢数字の数は、材料と突き合わせられない。「一番」「三振」「もう一回」などの言葉は数えない
 _KANJI = re.compile(
-    r"[一二三四五六七八九十百]+(?=連勝|連敗|勝|敗|点|割|安打|打数|打点|本塁打|試合|奪三振|ポイント)"
+    r"[一二三四五六七八九十百]+(?=連勝|連敗|勝|敗|点|割|安打|打数|打点|失点|得点|本塁打|試合|奪三振|ポイント|位|打席|盗塁)"
+    r"|(?:[二三四五六七八九十百]|一[一二三四五六七八九十百])[一二三四五六七八九十百]*(?=回|本|人)"
 )
 # 材料になくても書いてよい数。数えた記録ではなく、言い回しに使うもの
-_ALWAYS = {"人": 1, "つ": 1, "試合": 1, "番": 9}
+_ALWAYS = {"人": 1, "つ": 1, "試合": 1, "番": 9, "桁": 2, "ラン": 3}
 # これからの話（締めと、外れるときの話）でだけ、材料になくても書いてよい数
 _GUESS = {"回": 12, "点": 3, "人": 3, "つ": 3, "本": 3}
 
@@ -85,7 +52,7 @@ class Amount:
 
 def _plain(text: str) -> str:
     """全角の数字と記号を、半角にそろえる。"""
-    return unicodedata.normalize("NFKC", text)
+    return _COMMA.sub("", unicodedata.normalize("NFKC", text))
 
 
 def amounts(text: str) -> tuple[Amount, ...]:
@@ -104,32 +71,64 @@ def _rates(text: str) -> Iterator[tuple[str, Decimal, Decimal]]:
         yield found.group(), value - step / 2, value + step
 
 
+def _scores(text: str) -> set[tuple[int, int]]:
+    return {(int(home), int(visitor)) for home, visitor in _SCORE.findall(text)}
+
+
+def _shares(text: str) -> Iterator[Decimal]:
+    """材料にある率。.298 と、2割9分8厘と、54% を、同じ0から1の数にそろえる。"""
+    for amount in amounts(_WARI.sub("", text)):
+        yield amount.value / 100 if amount.unit == "%" else amount.value
+    for tenth, hundredth, thousandth in _WARI.findall(text):
+        yield Decimal(f"0.{tenth}{hundredth or 0}{thousandth or 0}")
+
+
 def unknown_numbers(text: str, known: Iterable[str], *, guess: bool = False) -> Sequence[str]:
     """known のどこにもない数字。空なら合っている。
 
     guess は、これからの話をする文。回や点の小さい数を、材料になくても書いてよい。
     """
     plain = _plain(text)
-    have = [amount for one in known for amount in amounts(one)]
-    values = {x.value for x in have}
+    sources = [_plain(one) for one in known]
+    scores = {score for one in sources for score in _scores(one)}
+    have = [amount for one in sources for amount in amounts(_SCORE.sub(" ", one))]
+    shares = [share for one in sources for share in _shares(one)]
     found = [x.group() for x in _KANJI.finditer(plain)]
-    for written, low, high in _rates(plain):
-        if not any(low <= value < high for value in values):
-            found.append(written)
+    found += [f"{home}-{visitor}" for home, visitor in sorted(_scores(plain) - scores)]
+    found += [
+        written
+        for written, low, high in _rates(plain)
+        if not any(low <= share < high for share in shares)
+    ]
+    found += [
+        x.group()
+        for x in _RANGE.finditer(plain)
+        if not any(not y.unit and int(x[1]) <= y.value < int(x[1]) + 1 for y in have)
+    ]
+    rest = _RANGE.sub(" ", _WARI.sub(" ", _SCORE.sub(" ", plain)))
     return found + [
         str(amount)
-        for amount in amounts(_WARI.sub("", plain))
+        for amount in amounts(rest)
         if not (_matches(amount, have) or _is_wording(amount, guess=guess))
     ]
 
 
 def _matches(amount: Amount, have: Sequence[Amount]) -> bool:
-    same = [x for x in have if x.value == amount.value]
-    # 材料の側に言葉が付いていない数（スコアなど）は、どの言葉で書いてもよい
-    good = _STRICT.get(amount.unit)
-    return any(good is None or not x.unit or x.unit in good for x in same)
+    """材料か文の、どちらかの数に言葉が付いていなければ、数だけを比べる。"""
+    good = _SAME.get(amount.unit, {amount.unit})
+    return any(
+        x.value == amount.value
+        and (not amount.unit or x.unit in good or (not x.unit and _is_plain_count(x)))
+        for x in have
+    )
+
+
+def _is_plain_count(amount: Amount) -> bool:
+    """「得点4」の形の、言葉のない整数。3.00 のような率を「3勝」と書き替えさせない。"""
+    return amount.value.as_tuple().exponent == 0
 
 
 def _is_wording(amount: Amount, *, guess: bool) -> bool:
     most = max(_ALWAYS.get(amount.unit, 0), _GUESS.get(amount.unit, 0) if guess else 0)
-    return 1 <= amount.value <= most and amount.value == amount.value.to_integral_value()
+    least = 0 if guess and amount.unit == "点" else 1
+    return least <= amount.value <= most and amount.value == amount.value.to_integral_value()

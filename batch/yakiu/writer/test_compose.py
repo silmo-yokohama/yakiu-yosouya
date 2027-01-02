@@ -43,7 +43,7 @@ BRIEF = PredictionBrief(
     {Material.FORM: Side.VISITOR},
     Today(theories=("先発の勢い理論",), openings=("きょうは荒れる",)),
 )
-CLEAN: dict[str, object] = {"mismatches": [], "fixes": []}
+CLEAN: dict[str, object] = {"mismatches": [], "uncited": [], "fixes": []}
 
 
 def _cited(text: str, *facts: str) -> dict[str, object]:
@@ -125,7 +125,11 @@ def test_2回続けて数字が合わなければ文を外す() -> None:
 
 
 def test_別のAIが見つけた食い違いも数字の合わない回に数える() -> None:
-    found = {"mismatches": [{"place": "teaser", "why": "別の投手の数字"}], "fixes": []}
+    found = {
+        "mismatches": [{"place": "teaser", "why": "別の投手の数字"}],
+        "uncited": [],
+        "fixes": [],
+    }
     with pytest.raises(DroppedWritingError, match="2回書いて、数字"):
         _predict(_draft(), found, WRONG)
 
@@ -146,7 +150,7 @@ def test_使いすぎの日は書き直しを1回までにする() -> None:
 
 def test_別のAIの口調の直しを当てる() -> None:
     fixes = [{"place": "say", "before": "たぶんな", "after": "知らんけど"}]
-    written, _ = _predict(_draft(), {"mismatches": [], "fixes": fixes})
+    written, _ = _predict(_draft(), {**CLEAN, "fixes": fixes})
     assert written.writing.say.text == "3-2で港町や\n知らんけど"
 
 
@@ -155,7 +159,7 @@ def test_別のAIの口調の直しを当てる() -> None:
 )
 def test_直しで崩れるか当てられなければ書き直させる(before: str, after: str) -> None:
     fixes = [{"place": "say", "before": before, "after": after}]
-    _, claude = _predict(_draft(), {"mismatches": [], "fixes": fixes}, _draft(), CLEAN)
+    _, claude = _predict(_draft(), {**CLEAN, "fixes": fixes}, _draft(), CLEAN)
     assert len(claude.calls) == 4
 
 
@@ -209,6 +213,36 @@ def test_AIが使えなければすぐにあきらめる() -> None:
         _predict(TimeoutError("x"))
 
 
+def test_計算どおりで振っていない予想にはわけと材料を残さない() -> None:
+    draft = _draft(reason=_cited("なんとなくや"), used=["form"], basis=["starter"])
+    written, _ = _predict(draft, CLEAN)
+    assert written.why is None
+    assert not (written.pick.reason)
+    assert not (written.pick.used)
+    assert not (written.pick.basis)
+
+
+def test_別のAIが見つけた挙げ忘れの取得元も付ける() -> None:
+    cited = {**CLEAN, "uncited": [{"place": "teaser", "facts": ["f3"]}]}
+    written, _ = _predict(_draft(), cited)
+    assert written.writing.teaser.sources == {Source.NPB, Source.BASEMENT}
+
+
+def test_直したあとの長さも見る() -> None:
+    fixes = [{"place": "closing", "before": "勝ち", "after": "勝ち" + "や" * 800}]
+    _, claude = _predict(_draft(), {**CLEAN, "fixes": fixes}, _draft(), CLEAN)
+    assert "合わせて" in _sent(claude, 2)
+
+
+def test_直したせいで一言の数字が消えたら書き直させる() -> None:
+    good = {"comment": _cited("山里、7勝3敗は強すぎやろ", "f2")}
+    fix = {"place": "comment", "before": "7勝3敗は強すぎやろ", "after": "優勝は決定や"}
+    claude = ScriptedClaude(good, {**CLEAN, "fixes": [fix]}, good, CLEAN)
+    comment(Pen(claude.client, Book()), CommentBrief("セ・リーグ", FACTS))
+    assert "数字がない" in _sent(claude, 2)
+    assert "決まったと書いている" in _sent(claude, 2)
+
+
 RESULT = ResultBrief(MATCHUP, Score(home=3, visitor=2), Score(home=1, visitor=6), Mark.MISS, FACTS)
 
 
@@ -228,7 +262,7 @@ def test_答え合わせを結果の数字と突き合わせて返す() -> None:
     writing = review(Pen(claude.client, Book()), RESULT)
     assert writing.headline.text == "すまん、外した"
     assert not writing.points[0].hit
-    assert "「7」が" in _sent(claude, 1)
+    assert "「1-7」が" in _sent(claude, 1)
     assert "勝敗もスコアも外れ" in _sent(claude, 0)
     assert "points0×" in _sent(claude, 2)
 
@@ -243,7 +277,7 @@ def test_言い訳は500字まで() -> None:
     ("text", "found"),
     [
         ("山里が強い", "数字がない"),
-        ("7勝3敗で優勝は決まったわ", "まだ決まっていない"),
+        ("7勝3敗で優勝は決まったわ", "決まったと書いている"),
         (f"7勝3敗{'あ' * 80}", "80字まで"),
     ],
 )

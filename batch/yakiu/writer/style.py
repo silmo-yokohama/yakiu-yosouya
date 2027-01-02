@@ -12,11 +12,12 @@ FAN_LIMIT = 70
 _FEW_LINES = 4
 _YADE_SHARE = 3
 # 「草野」のような名前は数えない
-_KUSA = re.compile(r"草(?=$|[\s!！?？…、。wｗ]|生え)")
+_KUSA = re.compile(r"草(?=$|[\s!！?？…、。wｗ]|生え|や|すぎ|不可避)")
+# 「ドミンゴ」のような名前は数えない
+_NGO = re.compile(r"(?<![ァ-ヴー])ンゴ")
 _SAN = re.compile(r"(?<![客父母兄姉皆])(?<=[一-龥ァ-ヴー])さん")
 # 書かない言葉と、その理由
 _BANNED = {
-    "ンゴ": "使わない",
     "反省": "反省の話は画面に出さない",
     "オッズ": "賭けの話を書かない",
     "馬券": "賭けの話を書かない",
@@ -67,6 +68,8 @@ def _one(passage: Passage) -> Iterator[str]:
     for word, reason in _BANNED.items():
         if word in text:
             yield f"{passage.place}: 「{word}」がある。{reason}"
+    if _NGO.search(text):
+        yield f"{passage.place}: 「ンゴ」は使わない"
     if _SAN.search(text):
         yield f"{passage.place}: 選手を「さん」付けで呼んでいる"
     if not passage.marks and "*" in text:

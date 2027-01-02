@@ -3,9 +3,12 @@
 """架空の Claude API で確かめる。"""
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
+from typing import TYPE_CHECKING, cast
 
 import httpx2
 import pytest
+from botocore.exceptions import ClientError
 
 from tests.samples import ScriptedClaude, claude_reply
 from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Level, Tokens, cost_of
@@ -18,6 +21,12 @@ from yakiu.writer.ask import (
     UnusableReplyError,
     ask,
 )
+from yakiu.writer.claude import connect
+from yakiu.writer.test_claude import IDS, FakeSts
+
+if TYPE_CHECKING:
+    from anthropic import Anthropic
+    from types_boto3_sts import STSClient
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +102,8 @@ def test_最後まで書けていない返事は使わず額は残す(stop: str)
     [
         claude_reply({"type": "text", "text": '{"text": "途中'}, stop="max_tokens"),
         httpx2.ReadTimeout("遅い"),
+        httpx2.Response(200, json={}),
+        httpx2.Response(200, text="<html></html>", headers={"content-type": "text/html"}),
     ],
 )
 def test_使った量が分からない失敗はいちばん多い額で数える(reply: object) -> None:
@@ -110,3 +121,27 @@ def test_断られた呼び出しは額を残さずやり直さない() -> None:
         ask(Pen(claude.client, book), QUESTION)
     assert not book.calls
     assert len(claude.calls) == 1
+
+
+def test_AWSから身分証をもらえなければ額を残さない() -> None:
+    def refuse(**_: object) -> None:
+        raise ClientError({"Error": {"Code": "AccessDenied"}}, "GetWebIdentityToken")
+
+    sts = cast("STSClient", SimpleNamespace(get_web_identity_token=refuse))
+    _check_unconnected(connect(sts, IDS, _http(httpx2.Response(200, json={}))))
+
+
+def test_合札をもらえなければ額を残さない() -> None:
+    sts = cast("STSClient", FakeSts())
+    _check_unconnected(connect(sts, IDS, _http(httpx2.Response(401, json={}))))
+
+
+def _http(reply: httpx2.Response) -> httpx2.Client:
+    return httpx2.Client(transport=httpx2.MockTransport(lambda _: reply))
+
+
+def _check_unconnected(client: "Anthropic") -> None:
+    book = Book()
+    with pytest.raises(UnusableReplyError):
+        ask(Pen(client, book), QUESTION)
+    assert not book.calls

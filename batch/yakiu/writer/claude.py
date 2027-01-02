@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from anthropic import Anthropic, WorkloadIdentityCredentials
+from botocore.exceptions import BotoCoreError, ClientError
 
 if TYPE_CHECKING:
     import httpx2
@@ -35,6 +36,10 @@ class ClaudeIds:
     workspace: str
 
 
+class NoIdentityError(RuntimeError):
+    """身分証をもらえず、Claude API を呼んでいない。"""
+
+
 class NoReplyError(RuntimeError):
     """つながったが、文が返らなかった。"""
 
@@ -55,9 +60,13 @@ def connect(sts: "STSClient", ids: ClaudeIds, http: "httpx2.Client | None" = Non
 
     def identity() -> str:
         # 同じ身分証は1回しか使えないので、呼ばれるたびに新しくもらう
-        return sts.get_web_identity_token(
-            Audience=[AUDIENCE], SigningAlgorithm="RS256", DurationSeconds=TOKEN_SECONDS
-        )["WebIdentityToken"]
+        try:
+            return sts.get_web_identity_token(
+                Audience=[AUDIENCE], SigningAlgorithm="RS256", DurationSeconds=TOKEN_SECONDS
+            )["WebIdentityToken"]
+        except (ClientError, BotoCoreError) as error:
+            message = "AWS から身分証をもらえない"
+            raise NoIdentityError(message) from error
 
     return Anthropic(
         credentials=WorkloadIdentityCredentials(

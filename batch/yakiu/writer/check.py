@@ -12,7 +12,8 @@ from yakiu.writer.numbers import unknown_numbers
 from yakiu.writer.prompts import CHECKER_ROLE, checker_text, retry_text
 from yakiu.writer.style import Passage, style_problems, tidy
 
-# 最初の1回を入れた、書く回数
+# 最初の1回を入れた、書く回数。口調や長さだけの書き直しで額がふくらまないように、3回で切る。
+# 1試合の額は、費用の検証で測って見直す
 TRIES = 3
 # 使いすぎの日は、書き直しを1回までにする（PRC-budget）
 CAREFUL_TRIES = 2
@@ -42,11 +43,24 @@ class Fix:
 
 
 @dataclass(frozen=True, slots=True)
+class Uncited:
+    """文が使っているのに、根拠に挙げていない材料。"""
+
+    place: str
+    facts: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class Report:
     """確かめ役の返事。"""
 
     mismatches: tuple[Finding, ...]
+    uncited: tuple[Uncited, ...]
     fixes: tuple[Fix, ...]
+
+
+# 場所の名前から、確かめる文を引く表
+type Passages = Mapping[str, Passage]
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,16 +75,16 @@ class Task[Draft]:
     # どの文にも書いてよい、試合の名前や決めたスコア
     known: Callable[[Draft], Sequence[str]]
     passages: Callable[[Draft], Sequence[Passage]]
-    # 数字と口調のほかの、決まりに合わない所
-    problems: Callable[[Draft], Sequence[str]]
+    # 数字と口調のほかの、決まりに合わない所。直しを当てたあとの文で見る
+    problems: Callable[[Draft, Passages], Sequence[str]]
 
 
 @dataclass(frozen=True, slots=True)
 class Checked[Draft]:
-    """確かめの済んだ文。texts は、場所ごとの直したあとの文。"""
+    """確かめの済んだ文。passages の根拠には、確かめ役が見つけた挙げ忘れも入る。"""
 
     draft: Draft
-    texts: Mapping[str, str]
+    passages: Passages
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +110,7 @@ def write[Draft](pen: Pen, task: Task[Draft]) -> Checked[Draft]:
         if verdict.good:
             passages, verdict = _by_checker(pen, task, draft, passages)
         if verdict.good:
-            return Checked(draft, {x.place: x.text for x in passages})
+            return Checked(draft, _by_place(passages))
         missed = missed + 1 if verdict.numbers else 0
         most = TRIES if pen.level() is Level.NORMAL else CAREFUL_TRIES
         if missed >= MISMATCHES or tried >= most:
@@ -122,10 +136,14 @@ def number_problems(
     return tuple(found)
 
 
+def _by_place(passages: Sequence[Passage]) -> Passages:
+    return {x.place: x for x in passages}
+
+
 def _by_program[Draft](task: Task[Draft], draft: Draft, passages: Sequence[Passage]) -> _Verdict:
     return _Verdict(
         number_problems(passages, task.facts, task.known(draft)),
-        (*style_problems(passages), *task.problems(draft)),
+        (*style_problems(passages), *task.problems(draft, _by_place(passages))),
     )
 
 
@@ -137,10 +155,25 @@ def _by_checker[Draft](
     report = ask(pen, Question(purpose, CHECKER_ROLE, text, Report, "low"))
     if report.mismatches:
         return passages, _Verdict(tuple(f"{x.place}: {x.why}" for x in report.mismatches), ())
-    fixed, left = apply_fixes(passages, report.fixes)
+    fixed, left = apply_fixes(add_cites(passages, report.uncited), report.fixes)
     # 直したせいで数字や長さが崩れていないかを、もう一度見る
     verdict = _by_program(task, draft, fixed)
     return fixed, _Verdict(verdict.numbers, (*verdict.others, *left))
+
+
+def add_cites(passages: Sequence[Passage], uncited: Sequence[Uncited]) -> tuple[Passage, ...]:
+    """根拠の挙げ忘れを足す。足りないと、取得元を止めても文が残るため。
+
+    1つも挙げていない文は、全部の取得元が付くので、そのままにする。
+    """
+    return tuple(
+        replace(
+            x, cited=(*x.cited, *(y for one in uncited if one.place == x.place for y in one.facts))
+        )
+        if x.cited
+        else x
+        for x in passages
+    )
 
 
 def apply_fixes(

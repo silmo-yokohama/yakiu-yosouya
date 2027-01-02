@@ -2,6 +2,7 @@
 # 設計: ARC-guards
 """予想、答え合わせ、順位表の一言を書かせ、確かめの済んだものだけを返す。"""
 
+import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -9,8 +10,9 @@ from typing import Literal
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import Side
 from yakiu.domain.odds import Chance
-from yakiu.domain.pick import Basis, Pick, pick_problems
+from yakiu.domain.pick import Basis, Pick, differs, is_reversed, pick_problems, swings_of
 from yakiu.domain.scoring import Mark, Score
+from yakiu.domain.source import Source
 from yakiu.domain.writing import (
     CheckPoint,
     Fact,
@@ -23,7 +25,7 @@ from yakiu.domain.writing import (
     sources_of,
 )
 from yakiu.writer.ask import Pen
-from yakiu.writer.check import Checked, Task, write
+from yakiu.writer.check import Checked, Passages, Task, write
 from yakiu.writer.numbers import amounts
 from yakiu.writer.prompts import COMMENT_ROLE, PREDICTION_ROLE, RESULT_ROLE, request_text
 from yakiu.writer.style import FAN_LIMIT, Passage, length
@@ -31,7 +33,10 @@ from yakiu.writer.style import FAN_LIMIT, Passage, length
 PREDICTION_LIMIT = 800
 RESULT_LIMIT = 500
 COMMENT_LIMIT = 80
+# 理屈から予想までの長さに数える場所
+_COUNTED = ("sections", "closing")
 _DECIDED = "決まった"
+_DECIDED_WORDS = re.compile("決ま|決定|確定")
 # 画面に出す採点の言葉（SCR-common）
 _MARKS = {
     Mark.EXACT: "勝敗もスコアも当たり",
@@ -135,7 +140,10 @@ class Today:
 
 @dataclass(frozen=True, slots=True)
 class PredictionBrief:
-    """予想を書かせるのに渡すもの。数字は全部、プログラムが出したもの。"""
+    """予想を書かせるのに渡すもの。数字は全部、プログラムが出したもの。
+
+    得点の見込みと出やすいスコアは、文の根拠にも使うので、facts に入れる。
+    """
 
     matchup: Matchup
     chance: Chance
@@ -170,11 +178,11 @@ def _listed(items: Sequence[str]) -> str:
 
 def _score_text(matchup: Matchup, score: Score) -> str:
     """画面と同じく、ホームの得点を先に書く。"""
+    runs = f"{matchup.home} {score.home}点、{matchup.visitor} {score.visitor}点"
     if score.winner is None:
-        return f"{score.home}-{score.visitor} の引き分け"
-    return (
-        f"{score.home}-{score.visitor} で{matchup.sides[score.winner]}の勝ち（{score.margin}点差）"
-    )
+        return f"{score.home}-{score.visitor} の引き分け（{runs}）"
+    winner = matchup.sides[score.winner]
+    return f"{score.home}-{score.visitor} で{winner}の勝ち（{runs}、{score.margin}点差）"
 
 
 def _chance_text(matchup: Matchup, chance: Chance) -> str:
@@ -215,10 +223,10 @@ def predict(pen: Pen, brief: PredictionBrief) -> WrittenPrediction:
                 f"予想 {_score_text(brief.matchup, _score_of(draft))}",
             ),
             passages=_prediction_passages,
-            problems=lambda draft: tuple(_prediction_problems(draft, brief)),
+            problems=lambda draft, found: tuple(_prediction_problems(draft, found, brief)),
         ),
     )
-    return _prediction(checked, brief.facts)
+    return _prediction(checked, brief)
 
 
 def _score_of(draft: PredictionDraft) -> Score:
@@ -247,12 +255,14 @@ def _prediction_passages(draft: PredictionDraft) -> tuple[Passage, ...]:
     )
 
 
-def _prediction_problems(draft: PredictionDraft, brief: PredictionBrief) -> Iterator[str]:
+def _prediction_problems(
+    draft: PredictionDraft, found: Passages, brief: PredictionBrief
+) -> Iterator[str]:
     if min(draft.home_runs, draft.visitor_runs) < 0:
         yield "得点が0より小さい"
         return
     yield from pick_problems(_pick(draft, draft.reason.text), brief.chance, brief.edges)
-    total = length(draft.closing.text) + sum(length(x.title + x.body) for x in draft.sections)
+    total = sum(length(x.text) for x in found.values() if x.place.startswith(_COUNTED))
     if total > PREDICTION_LIMIT:
         yield f"sections と closing が、合わせて{total}字ある。{PREDICTION_LIMIT}字までにする"
     if not draft.theory.strip():
@@ -286,45 +296,60 @@ def _pick(draft: PredictionDraft, reason: str) -> Pick:
     return Pick(_score_of(draft), reason.strip(), frozenset(draft.used), frozenset(draft.basis))
 
 
-def _prediction(checked: Checked[PredictionDraft], facts: tuple[Fact, ...]) -> WrittenPrediction:
-    draft, texts = checked.draft, checked.texts
-    figures = {x.fact_id: x.figure for x in facts}
+def _clean_pick(draft: PredictionDraft, reason: str, chance: Chance) -> Pick:
+    """要らないわけや材料を外す。残すと、計算どおりの試合に、逆にしたわけや振ったわけが出る。"""
+    pick = _pick(draft, reason)
+    swung = bool(swings_of(pick.score))
+    return Pick(
+        pick.score,
+        pick.reason if swung or differs(pick.score, chance) else "",
+        pick.used if is_reversed(pick.score, chance) else frozenset(),
+        pick.basis if swung else frozenset(),
+    )
 
-    def line(place: str, cited: Cited) -> Line:
-        return Line(texts[place], sources_of(facts, cited.facts))
 
-    why = line("reason", draft.reason) if "reason" in texts else None
+def _line(passage: Passage, facts: Sequence[Fact]) -> Line:
+    return Line(passage.text, sources_of(facts, passage.cited))
+
+
+def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> WrittenPrediction:
+    draft, found, facts = checked.draft, checked.passages, brief.facts
+    figures = {x.fact_id: x for x in facts if x.figure}
+    reason = found.get("reason")
+    pick = _clean_pick(draft, reason.text if reason else "", brief.chance)
+
+    def line(place: str) -> Line:
+        return _line(found[place], facts)
+
+    def pair(first: str, second: str) -> tuple[Line, Line, frozenset[Source]]:
+        one, other = line(first), line(second)
+        return one, other, one.sources | other.sources
+
+    def reason_of(index: int, favors: str) -> Reason:
+        title, note, sources = pair(f"reasons{index}.title", f"reasons{index}.note")
+        return Reason(_side(favors), title.text, note.text, sources)
+
+    def section_of(index: int, figure: Fact | None) -> Section:
+        title, body, sources = pair(f"sections{index}.title", f"sections{index}.body")
+        # 図の数字の取得元を止めたときも、この段落を消す
+        shown = figure.sources if figure else frozenset()
+        return Section(title.text, body.text, figure.figure if figure else None, sources | shown)
+
     return WrittenPrediction(
-        pick=_pick(draft, why.text if why else ""),
-        why=why,
+        pick=pick,
+        why=_line(reason, facts) if reason and pick.reason else None,
         writing=PredictionWriting(
             theory=draft.theory.strip(),
-            teaser=line("teaser", draft.teaser),
-            say=line("say", draft.say),
-            reasons=tuple(
-                Reason(
-                    favors=_side(x.favors),
-                    title=texts[f"reasons{i}.title"],
-                    note=texts[f"reasons{i}.note"],
-                    sources=sources_of(facts, x.facts),
-                )
-                for i, x in enumerate(draft.reasons)
-            ),
+            teaser=line("teaser"),
+            say=line("say"),
+            reasons=tuple(reason_of(i, x.favors) for i, x in enumerate(draft.reasons)),
             sections=tuple(
-                Section(
-                    title=texts[f"sections{i}.title"],
-                    body=texts[f"sections{i}.body"],
-                    figure=figures.get(x.figure),
-                    # 図の数字の取得元を止めたときも、この段落を消す
-                    sources=sources_of(facts, x.facts)
-                    | (sources_of(facts, (x.figure,)) if x.figure else frozenset()),
-                )
-                for i, x in enumerate(draft.sections)
+                section_of(i, figures.get(x.figure)) for i, x in enumerate(draft.sections)
             ),
-            closing=line("closing", draft.closing),
-            risk=line("risk", draft.risk),
-            fan_home=line("fan_home", draft.fan_home),
-            fan_visitor=line("fan_visitor", draft.fan_visitor),
+            closing=line("closing"),
+            risk=line("risk"),
+            fan_home=line("fan_home"),
+            fan_visitor=line("fan_visitor"),
         ),
     )
 
@@ -351,23 +376,24 @@ def review(pen: Pen, brief: ResultBrief) -> ResultWriting:
             facts=brief.facts,
             known=lambda _: known,
             passages=_result_passages,
-            problems=lambda draft: () if draft.points else ("points が空",),
+            problems=lambda draft, _: () if draft.points else ("points が空",),
         ),
     )
-    draft, texts = checked.draft, checked.texts
+    found = checked.passages
 
-    def line(place: str, cited: Cited) -> Line:
-        return Line(texts[place], sources_of(brief.facts, cited.facts))
+    def line(place: str) -> Line:
+        return _line(found[place], brief.facts)
+
+    def point_of(index: int, point: PointDraft) -> CheckPoint:
+        label = line(_point_place(index, point))
+        return CheckPoint(point.hit, label.text, label.sources)
 
     return ResultWriting(
-        headline=line("headline", draft.headline),
-        points=tuple(
-            CheckPoint(x.hit, texts[_point_place(i, x)], sources_of(brief.facts, x.facts))
-            for i, x in enumerate(draft.points)
-        ),
-        body=line("body", draft.body),
-        fan_home=line("fan_home", draft.fan_home),
-        fan_visitor=line("fan_visitor", draft.fan_visitor),
+        headline=line("headline"),
+        points=tuple(point_of(i, x) for i, x in enumerate(checked.draft.points)),
+        body=line("body"),
+        fan_home=line("fan_home"),
+        fan_visitor=line("fan_visitor"),
     )
 
 
@@ -400,16 +426,15 @@ def comment(pen: Pen, brief: CommentBrief) -> Line:
             facts=brief.facts,
             known=lambda _: (brief.league,),
             passages=lambda draft: (_passage("comment", draft.comment, limit=COMMENT_LIMIT),),
-            problems=lambda draft: tuple(_comment_problems(draft, brief)),
+            problems=lambda _, found: tuple(_comment_problems(found["comment"], brief)),
         ),
     )
-    cited = checked.draft.comment.facts
-    return Line(checked.texts["comment"], sources_of(brief.facts, cited))
+    return _line(checked.passages["comment"], brief.facts)
 
 
-def _comment_problems(draft: CommentDraft, brief: CommentBrief) -> Iterator[str]:
-    text = draft.comment.text
-    if not amounts(text):
+def _comment_problems(passage: Passage, brief: CommentBrief) -> Iterator[str]:
+    if not amounts(passage.text):
         yield "comment: 根拠になる数字がない"
-    if _DECIDED in text and not any(_DECIDED in x.text for x in brief.facts):
-        yield f"comment: まだ決まっていないのに「{_DECIDED}」と書いている"
+    decided = any(_DECIDED in x.text for x in brief.facts if x.fact_id in passage.cited)
+    if _DECIDED_WORDS.search(passage.text) and not decided:
+        yield f"comment: 根拠の材料に「{_DECIDED}」とないのに、決まったと書いている"

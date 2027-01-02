@@ -6,7 +6,10 @@ import pytest
 
 from yakiu.writer.numbers import unknown_numbers
 
-FACTS = ("架空投手 直近3試合で2勝1敗、防御率2.45、打率.298", "中6日。12打数4安打。勝つ確率56%")
+FACTS = (
+    "架空投手 直近3試合で2勝1敗、防御率2.45、打率.298",
+    "観客1234人。中6日。12打数4安打。勝つ確率56%",
+)
 
 
 @pytest.mark.parametrize(
@@ -24,6 +27,10 @@ FACTS = ("架空投手 直近3試合で2勝1敗、防御率2.45、打率.298", "
         "1番打者がカギ",
         "この1試合がすべて",
         "数字のない文",
+        "防御率2点台や",
+        "5割は超えとる",
+        "1,234人",
+        "もう一回、一人で投げ切る",
     ],
 )
 def test_材料にある数字は通す(text: str) -> None:
@@ -40,6 +47,10 @@ def test_材料にある数字は通す(text: str) -> None:
         ("2割8分", "2割8分"),
         ("6連勝や", "6連勝"),
         ("2勝目と三連敗", "三"),
+        ("二位の港町", "二"),
+        ("前回三失点", "三"),
+        ("十二本も打っとる", "十二"),
+        ("防御率3点台", "3点台"),
         ("56ポイント差", "56ポイント"),
         ("あと5点取れる", "5点"),
     ],
@@ -49,7 +60,7 @@ def test_材料にない数字と言葉の違う数字を見つける(text: str,
 
 
 def test_材料の数に言葉が付いていなければどの言葉でも通す() -> None:
-    assert not unknown_numbers("3点取って勝つ", ["予想 3-1"])
+    assert not unknown_numbers("3点取って勝つ", ["得点3"])
 
 
 def test_間の0を省いた率も読む() -> None:
@@ -62,3 +73,18 @@ def test_これからの話では回と小さい数を書いてよい() -> None:
     assert not unknown_numbers(text, [], guess=True)
     assert list(unknown_numbers(text, [])) == ["7回", "2点"]
     assert unknown_numbers("13回に4点", [], guess=True)
+
+
+@pytest.mark.parametrize("text", ["2-3で勝ち", "3-3や", "3連勝中", "2位の港町", "5回まで"])
+def test_スコアと日付の数を別の話に使い回せない(text: str) -> None:
+    known = ["5月3日。予想 3-2 で港町の勝ち（港町 3点、山里 2点、1点差）"]
+    assert unknown_numbers(text, known)
+    assert not unknown_numbers("3対2、3点取って2点に抑える", known)
+
+
+def test_率を別の言葉の数に書き替えさせない() -> None:
+    assert unknown_numbers("3勝しとる", ["防御率3.00"])
+
+
+def test_割の形の材料とも突き合わせる() -> None:
+    assert not unknown_numbers("2割9分", ["得点圏 2割9分8厘"])

@@ -5,9 +5,10 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Protocol
 
-from anthropic import APIConnectionError, APIStatusError
+from anthropic import APIConnectionError, APIStatusError, WorkloadIdentityError
 
 from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Level, Tokens, cost_of
+from yakiu.writer.claude import NoIdentityError
 
 if TYPE_CHECKING:
     from anthropic import Anthropic
@@ -94,21 +95,24 @@ def ask[Reply](pen: Pen, question: Question[Reply]) -> Reply:
             output_config={"effort": question.effort},
             output_format=question.shape,
         )
-    except APIStatusError as error:
-        # 断られた呼び出しには、額がかからない
+        used = message.usage
+        tokens = Tokens(
+            fresh=used.input_tokens,
+            cache_write=used.cache_creation_input_tokens or 0,
+            cached=used.cache_read_input_tokens or 0,
+            output=used.output_tokens,
+        )
+    except (APIStatusError, WorkloadIdentityError) as error:
+        # 断られた呼び出しと、合札をもらえずに呼べなかったものには、額がかからない
         raise UnusableReplyError(_why(question, type(error).__name__)) from error
-    except (APIConnectionError, ValueError) as error:
-        # 返事が途中で切れたか、形に合わない。使った量を読めないので、いちばん多い額で数える
+    except (APIConnectionError, ValueError, TypeError, AttributeError) as error:
+        if isinstance(error.__cause__, NoIdentityError):
+            raise UnusableReplyError(_why(question, "身分証をもらえない")) from error
+        # 返事が途中で切れたか、形に合わない。形の違う返事を SDK が読むと、型の例外になる。
+        # 使った量を読めないので、いちばん多い額で数える
         most = Tokens(0, _most_tokens(question), 0, MAX_TOKENS)
         pen.ledger.record(Call("", question.purpose, model, most, cost_of(model, most)))
         raise UnusableReplyError(_why(question, type(error).__name__)) from error
-    used = message.usage
-    tokens = Tokens(
-        fresh=used.input_tokens,
-        cache_write=used.cache_creation_input_tokens or 0,
-        cached=used.cache_read_input_tokens or 0,
-        output=used.output_tokens,
-    )
     pen.ledger.record(Call(message.id, question.purpose, model, tokens, cost_of(model, tokens)))
     if message.stop_reason != "end_turn" or message.parsed_output is None:
         raise UnusableReplyError(_why(question, str(message.stop_reason)))
