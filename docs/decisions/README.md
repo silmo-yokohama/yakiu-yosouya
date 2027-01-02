@@ -10,20 +10,20 @@
 
 ### app
 
-| 番号                                      | 題                                                     | 状態 | 今の形                                                                                          |
-| ----------------------------------------- | ------------------------------------------------------ | ---- | ----------------------------------------------------------------------------------------------- |
-| [0001](app/0001-aws-serverless.md)        | AWS のサーバーなしの構成で動かす                       | 決定 | [全体のつながり](../design/architecture.md#arc-overview-全体のつながり)                         |
-| [0002](app/0002-four-factors.md)          | 点数に入れる材料を4つにし、重みを50%にする             | 決定 | [得点の見込み](../specs/flows/estimate.md)                                                      |
-| [0003](app/0003-preseason-factors.md)     | 順位予想に入れる観点と、寄せる割合を決める             | 決定 | [順位予想](../specs/flows/preseason.md)                                                         |
-| [0004](app/0004-split-ai-usage.md)        | サイトの文はクレジット、裏の調べは普段の枠で書く       | 決定 | [朝の調べ物と反省](../specs/flows/notes.md)、[使った量で止める](../specs/flows/budget.md)       |
-| [0005](app/0005-npb-data.md)              | NPB公式の数字を、試合の数字と名前だけ使う              | 決定 | [判断材料と取得元](../specs/flows/materials.md)、[取得元の数字を止める](../specs/flows/stop.md) |
-| [0008](app/0008-one-page-per-game.md)     | 1試合を1ページから読み、日付と対戦と回戦で番号を付ける | 決定 | [データの作り](../design/data.md)                                                               |
-| [0009](app/0009-page-addresses.md)        | 試合のページの住所を、試合の番号で組む                 | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
-| [0010](app/0010-vue-for-interactions.md)  | 動きのある部品だけを Vue で作る                        | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
-| [0011](app/0011-data-as-json.md)          | 組み立てに渡すデータを、JSON で S3 に置く              | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
-| [0012](app/0012-preseason-half.md)        | 順位予想の出入りと年齢は、半分のままにする             | 決定 | [順位予想](../specs/flows/preseason.md)                                                         |
-| [0015](app/0015-staging-reads-copies.md)  | 検証環境には、本番が残したページの写しを読ませる       | 決定 | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                   |
-| [0016](app/0016-sportsnavi-supplement.md) | スポーツナビの1球ごとの記録を、文章の話題にだけ補う    | 決定 | [1球ごとの記録](../specs/flows/materials.md#prc-pitches-1球ごとの記録)                          |
+| 番号                                      | 題                                                     | 状態             | 今の形                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------ | ---------------- | ----------------------------------------------------------------------------------------------- |
+| [0001](app/0001-aws-serverless.md)        | AWS のサーバーなしの構成で動かす                       | 決定             | [全体のつながり](../design/architecture.md#arc-overview-全体のつながり)                         |
+| [0002](app/0002-four-factors.md)          | 点数に入れる材料を4つにし、重みを50%にする             | 決定             | [得点の見込み](../specs/flows/estimate.md)                                                      |
+| [0003](app/0003-preseason-factors.md)     | 順位予想に入れる観点と、寄せる割合を決める             | 決定             | [順位予想](../specs/flows/preseason.md)                                                         |
+| [0004](app/0004-split-ai-usage.md)        | サイトの文はクレジット、裏の調べは普段の枠で書く       | 決定             | [朝の調べ物と反省](../specs/flows/notes.md)、[使った量で止める](../specs/flows/budget.md)       |
+| [0005](app/0005-npb-data.md)              | NPB公式の数字を、試合の数字と名前だけ使う              | 一部変更（0016） | [判断材料と取得元](../specs/flows/materials.md)、[取得元の数字を止める](../specs/flows/stop.md) |
+| [0008](app/0008-one-page-per-game.md)     | 1試合を1ページから読み、日付と対戦と回戦で番号を付ける | 決定             | [データの作り](../design/data.md)                                                               |
+| [0009](app/0009-page-addresses.md)        | 試合のページの住所を、試合の番号で組む                 | 決定             | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
+| [0010](app/0010-vue-for-interactions.md)  | 動きのある部品だけを Vue で作る                        | 決定             | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
+| [0011](app/0011-data-as-json.md)          | 組み立てに渡すデータを、JSON で S3 に置く              | 決定             | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
+| [0012](app/0012-preseason-half.md)        | 順位予想の出入りと年齢は、半分のままにする             | 決定             | [順位予想](../specs/flows/preseason.md)                                                         |
+| [0015](app/0015-staging-reads-copies.md)  | 検証環境には、本番が残したページの写しを読ませる       | 決定             | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                   |
+| [0016](app/0016-sportsnavi-supplement.md) | スポーツナビの1球ごとの記録を、文章の話題にだけ補う    | 決定             | [1球ごとの記録](../specs/flows/materials.md#prc-pitches-1球ごとの記録)                          |
 
 ### development
 
