@@ -8,9 +8,10 @@
 
 from collections.abc import Sequence
 
+from yakiu.domain.estimate import Material
 from yakiu.domain.feats import FEAT_LABEL
 from yakiu.domain.game import Side
-from yakiu.domain.materials import VERSUS_THIN
+from yakiu.domain.materials import PART_NAMES, VERSUS_THIN
 from yakiu.domain.odds import BIG_MARGIN
 from yakiu.domain.pick import MANY_RUNS, REVERSE_BELOW, REVERSE_MATERIALS
 from yakiu.domain.writing import Fact
@@ -137,7 +138,8 @@ hit は、材料から当たったと言えるときだけ true
 body か fan_home、fan_visitor で、いちばん珍しいものに触れる
 - 先発の、試合前までの相手との成績があれば、そのとおりだったか裏切られたかに触れてよい。\
 この試合は、その成績に入っていない
-- 「スタメンは何人中何人」「チームの力は何点有利」は、読みの外れを笑うのに要るときだけ書く
+- 「スタメンは何人中何人」「{PART_NAMES[Material.TEAM]}は何点有利」は、\
+読みの外れを笑うのに要るときだけ書く
 - アウトの数は「無死」か「1死」「2死」と書く
 - fan_home、fan_visitor: 結果を見たファンの一言。60字まで。両方を同じくらいの長さにし、\
 この試合の数字か場面を1つ入れる。相手をけなさない
