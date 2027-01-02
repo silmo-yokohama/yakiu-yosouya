@@ -531,7 +531,7 @@ def _park_facts(plan: DayPlan, games: Sequence[GameRecord]) -> Iterator[_Finding
 
 def _move_facts(plan: DayPlan, moves: Iterable[RosterMove]) -> Iterator[_Finding]:
     """直近1週間の登録と抹消。"""
-    recent = [x for x in moves if 0 < (plan.key.game_date - x.move_date).days <= MOVE_DAYS]
+    recent = [x for x in moves if _is_recent(plan, x)]
     words = {MoveKind.REGISTERED: "登録", MoveKind.REMOVED: "抹消"}
     for _, team in _sides(plan):
         each = "、".join(
@@ -541,6 +541,20 @@ def _move_facts(plan: DayPlan, moves: Iterable[RosterMove]) -> Iterator[_Finding
         )
         if each:
             yield _Finding(f"{_name(team)}の公示: {each}")
+
+
+def absent_of(plan: DayPlan, moves: Iterable[RosterMove]) -> Mapping[Side, tuple[RosterMove, ...]]:
+    """直近1週間に抜けて、まだ戻っていない選手。画面に、理由と出典を並べる。"""
+    # 公示は日付の順に並ぶので、選手ごとに最後の1件が残る
+    last = {x.player_id: x for x in moves if _is_recent(plan, x)}
+    return {
+        side: tuple(x for x in last.values() if x.team == team and x.kind is MoveKind.REMOVED)
+        for side, team in _sides(plan)
+    }
+
+
+def _is_recent(plan: DayPlan, move: RosterMove) -> bool:
+    return 0 < (plan.key.game_date - move.move_date).days <= MOVE_DAYS
 
 
 def _why(move: RosterMove) -> str:

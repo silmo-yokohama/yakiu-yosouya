@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 
+from yakiu.domain.notes import Link
+
 
 class Side(StrEnum):
     """どちらのチームか。"""
@@ -280,6 +282,8 @@ class RosterMove:
     position: str
     # 報道で分かった、抜けた理由。まだ分からないか、登録なら空
     reason: str = ""
+    # reason の出典
+    links: tuple[Link, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

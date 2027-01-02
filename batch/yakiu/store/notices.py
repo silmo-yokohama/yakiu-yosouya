@@ -2,10 +2,12 @@
 # 設計: DAT-starters, DAT-moves, DAT-absences
 """予告先発と公示を書く、読む。"""
 
+import json
 from collections.abc import Iterable
 from datetime import date
 
 from yakiu.domain.game import MoveKind, RosterMove, Side, Starter
+from yakiu.domain.notes import Link
 from yakiu.store.database import Database, transaction
 
 
@@ -61,7 +63,7 @@ def moves_between(database: Database, first: date, before: date) -> tuple[Roster
     """first から before の前の日までの公示。抜けた理由は、before の朝までに分かった分だけ。"""
     with transaction(database) as cursor:
         cursor.execute(
-            "SELECT m.move_date, m.team, m.kind, m.player_id, m.name, m.position, a.fact "
+            "SELECT m.move_date, m.team, m.kind, m.player_id, m.name, m.position, a.fact, a.links "
             "FROM roster_moves m LEFT JOIN absence_reasons a ON m.kind = %s "
             "AND a.player_id = m.player_id AND a.removed_on = m.move_date AND a.found_on <= %s "
             "WHERE m.move_date >= %s AND m.move_date < %s "
@@ -83,6 +85,11 @@ def moves_between(database: Database, first: date, before: date) -> tuple[Roster
                 name=str(row[4]),
                 position=str(row[5]),
                 reason="" if row[6] is None else str(row[6]),
+                links=() if row[7] is None else _links(str(row[7])),
             )
         )
     return tuple(moves)
+
+
+def _links(text: str) -> tuple[Link, ...]:
+    return tuple(Link(x["name"], x["url"], x["site"]) for x in json.loads(text))

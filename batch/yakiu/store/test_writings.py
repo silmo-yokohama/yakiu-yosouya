@@ -76,6 +76,7 @@ PREDICTION = Prediction(
     starters=(STARTER,),
     lineups=LINEUPS,
     batters={},
+    absent={},
     facts=(Fact("f1", "防御率1.50", NPB),),
     written=WRITTEN,
 )
