@@ -38,18 +38,21 @@ concurrency:
 
 jobs:
   # 当てる前に、新しいサービスを使い始めるかと、止める変更がないかだけを見る。何も変えない。消すときは、打った言葉だけを見る
+  # 当てる job と同じ前提で見ないと承認の意味がなくなるので、同じ決まりは & で名前を付け、下の job から * で指す
   look:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment: aws-apply
+    environment: &role-place aws-apply
     permissions:
       contents: read
       id-token: write
     env:
-      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+      TF_STATE_BUCKET: &bucket ${{ secrets.TF_STATE_BUCKET }}
     outputs:
-      ask: ${{ steps.stg.outputs.ask || steps.prod.outputs.ask }}
+      # 新しく使い始めるサービス。承認は、ここに出したものだけに効く
+      stg: ${{ steps.stg.outputs.services }}
+      prod: ${{ steps.prod.outputs.services }}
     steps:
       - name: 消すときの確かめ
         if: inputs.mode == 'delete'
@@ -62,11 +65,13 @@ jobs:
             exit 1
           fi
       # 古い実行を流し直しても、古い構成に戻さないよう、今の main の先頭を取る
-      - uses: actions/checkout@v7
+      - &main
+        uses: actions/checkout@v7
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - &node
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - name: Terraform を入れる
@@ -74,7 +79,7 @@ jobs:
         run: infra/ci/install-terraform.sh
       - name: 役割を借りる
         if: inputs.mode != 'delete'
-        env:
+        env: &role
           ROLE: ${{ secrets.AWS_ROLE_APPLY }}
         run: infra/ci/login.sh
       - name: 検証環境で変わる物を見る
@@ -92,7 +97,7 @@ jobs:
     if: >-
       !cancelled() && github.ref == 'refs/heads/main'
       && needs.look.result == 'success'
-      && (inputs.mode == 'delete' || needs.look.outputs.ask == 'true')
+      && (inputs.mode == 'delete' || needs.look.outputs.stg != '' || needs.look.outputs.prod != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: aws-danger
@@ -121,33 +126,26 @@ jobs:
       && (needs.approve.result == 'success' || needs.approve.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: aws-apply
+    environment: *role-place
     permissions:
       contents: read
       id-token: write
     env:
-      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+      TF_STATE_BUCKET: *bucket
       # この job だけを再実行すると前の回の承認が残っているので、今の回の承認だけを数える
       APPROVED: ${{ needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt }}
     steps:
-      # 古い実行を流し直しても、古い構成に戻さないよう、今の main の先頭を取る
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
+      - *main
+      - *node
       - name: 消すときは、今の回の承認があるかを見る
         if: inputs.mode == 'delete' && env.APPROVED != 'true'
         run: |
-          echo "::error::今の回の承認がないので、何もしない。Re-run all jobs で流し直す"
+          echo "::error::今の回の承認がないので、何もしない。Infra を main から動かし直す"
           exit 1
       - name: Terraform を入れる
         run: infra/ci/install-terraform.sh
       - name: 役割を借りる
-        env:
-          ROLE: ${{ secrets.AWS_ROLE_APPLY }}
+        env: *role
         run: infra/ci/login.sh
       - name: 全部消す
         if: inputs.mode == 'delete'
@@ -156,12 +154,16 @@ jobs:
         run: infra/ci/apply.sh "${PLACE}" delete
       - name: 検証環境に当てる
         if: inputs.mode != 'delete'
+        env:
+          APPROVED_SERVICES: ${{ env.APPROVED == 'true' && needs.look.outputs.stg || '' }}
         run: infra/ci/apply.sh stg apply
       - name: 検証環境の入口を確かめる
         if: inputs.mode != 'delete'
         run: infra/ci/check-site.sh stg
       - name: 本番に当てる
         if: inputs.mode != 'delete'
+        env:
+          APPROVED_SERVICES: ${{ env.APPROVED == 'true' && needs.look.outputs.prod || '' }}
         run: infra/ci/apply.sh prod apply
       - name: 本番の入口を確かめる
         if: inputs.mode != 'delete'

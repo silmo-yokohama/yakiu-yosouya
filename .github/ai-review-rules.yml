@@ -66,6 +66,7 @@ approval:
       - docs/specs/flows/materials.md
       - docs/specs/flows/backfill.md
       - docs/design/architecture.md
+      - docs/operations/environments.md
   - item: APV-05 安全を弱める変更（作業する AI の権限）
     paths: [.claude/, docs/development/quality.md]
 reviewers:

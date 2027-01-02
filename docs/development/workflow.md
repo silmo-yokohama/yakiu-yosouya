@@ -20,7 +20,7 @@ PR にラベルは付けなくてよい。下書きでない PR は、全部 AI 
 - main に入ったものは本番へ、`release/*` に入ったものは検証環境へ出す。入れ替えるのは [deploy.yml](../../.github/workflows/deploy.yml)
 - 小さい直しでも心配なものは、`release/*` のブランチに入れ、AI が検証環境で動かして確かめてから main へ出す。検証環境へ入れ替えられるのは `release/*` だけのため
 - 検証環境は1つで、最後に push した release の中身になる。そのため、release は同時に1本だけにし、前の release が main に入ってから次を切る。開いている release があれば、心配な小さい直しもそこへ入れる
-- AWS の構成は、main に入ると検証環境に当たり、確かめが通ったら、続けて本番に当たる。SilMo さんが承認を押すのは、全部消すときと、新しいサービスを使い始めるときだけ。当てるのは [infra.yml](../../.github/workflows/infra.yml)、手順は [手順書](../operations/runbook.md)
+- AWS の構成は、main に入ると検証環境に当たり、確かめが通ったら、続けて本番に当たる。承認を待つのは [守りの作り](../design/architecture.md#arc-guards-守りの作り) の「承認」に当たるときだけ。当てるのは [infra.yml](../../.github/workflows/infra.yml)、手順は [手順書](../operations/runbook.md)
 
 ## OK が要る変更の当てはめ
 

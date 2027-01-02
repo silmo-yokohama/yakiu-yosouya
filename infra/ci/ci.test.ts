@@ -56,12 +56,13 @@ function apply(
     state?: string[];
     fail?: number;
     using?: string;
+    /** 承認の済んだサービス */
     approved?: string;
   } = {},
 ) {
   const { mode = "apply", action = "create", state, fail = 0 } = options;
   // 今ある物。ふだんは、作る物と同じサービスをもう使っている
-  const { using = "aws_dsql_cluster", approved = "false" } = options;
+  const { using = "aws_dsql_cluster", approved = "" } = options;
   const output = join(folder, "output");
   writeFileSync(output, "");
   command(
@@ -84,10 +85,10 @@ esac`,
   const { status, stdout } = run("apply.sh", ["stg", mode], {
     TF_STATE_BUCKET: "example",
     AWS_REGION: "example",
-    APPROVED: approved,
+    APPROVED_SERVICES: approved,
     GITHUB_OUTPUT: output,
   });
-  const asked = readFileSync(output, "utf8") === "ask=true\n";
+  const asked = readFileSync(output, "utf8");
   const did = readFileSync(join(folder, "log"), "utf8")
     .split("\n")
     .filter((line) => /^(plan|apply)/.test(line))
@@ -118,8 +119,12 @@ describe("apply.sh", () => {
   });
 
   it.each([
-    ["もう使っているサービスなら、承認を求めない", "aws_dsql_cluster", false],
-    ["新しいサービスなら、承認を求める", "aws_s3_bucket", true],
+    ["もう使っているサービスなら、承認を求めない", "aws_dsql_cluster", ""],
+    [
+      "新しいサービスなら、名前を渡して承認を求める",
+      "aws_s3_bucket",
+      "services=aws_dsql\n",
+    ],
   ])("見るだけのときは何も当てず、%s", (_, using, asked) => {
     expect(apply({ mode: "look", using })).toMatchObject({
       status: 0,
@@ -136,17 +141,21 @@ describe("apply.sh", () => {
     });
   });
 
-  it("新しいサービスは、承認がなければ当てず、あれば当てる", () => {
+  it.each([
+    ["承認がない", ""],
+    ["承認のあとに増えた", "aws_sns aws_sqs"],
+  ])("新しいサービスは、%sなら当てない", (_, approved) => {
     const using = "aws_s3_bucket";
-    expect(apply({ using, state: [WAF, PLAN] })).toMatchObject({
+    expect(apply({ using, approved, state: [WAF, PLAN] })).toMatchObject({
       status: 1,
       did: ["plan"],
     });
-    rmSync(join(folder, "log"));
-    expect(apply({ using, approved: "true" })).toMatchObject({
-      status: 0,
-      did: ["plan", "apply"],
-    });
+  });
+
+  it("新しいサービスは、承認したものに入っていれば当てる", () => {
+    expect(
+      apply({ using: "aws_s3_bucket", approved: "aws_dsql aws_sns" }),
+    ).toMatchObject({ status: 0, did: ["plan", "apply"] });
   });
 
   it("無料プランに入れなければ、料金のかかる守りを消して失敗にする", () => {
@@ -446,12 +455,68 @@ test("構成の印に入れるファイルと、当てるきっかけのファ�
   expect(paths).toEqual(marked);
 });
 
-// 変わる物の一覧に出ないので、承認の仕掛けでは見つけられない
+// 変わる物の一覧に出ないので、承認の仕掛けでは見つけられない。別のフォルダや外から取り込む module は、中を見ていないので使わない
 test("AWS の設定から、好きなコマンドを動かす書き方を使わない", () => {
-  const files = readdirSync("infra").filter((name) => name.endsWith(".tf"));
+  const files = readdirSync("infra").filter((name) =>
+    /\.tf(\.json)?$/.test(name),
+  );
   expect(files.length).toBeGreaterThan(0);
   const using = files.filter((name) =>
-    /provisioner|"external"/.test(readFileSync(join("infra", name), "utf8")),
+    /provisioner|\bexternal\b|^\s*module\s|"module"/m.test(
+      readFileSync(join("infra", name), "utf8"),
+    ),
   );
   expect(using).toEqual([]);
+});
+
+describe("infra.yml の承認の仕掛け", () => {
+  const workflow = readFileSync(".github/workflows/infra.yml", "utf8");
+  /** 1つの job を文字で切り出す */
+  const job = (name: string) =>
+    workflow.split(`\n  ${name}:\n`)[1]?.split(/\n(?= {2}\S)/)[0] ?? "";
+  const look = job("look");
+  const approve = job("approve");
+  const applying = job("apply");
+
+  it("承認は、役割を借りられない job で、承認者の付いた環境を待つ", () => {
+    expect(approve).toContain("environment: aws-danger\n");
+    expect(approve).not.toContain("id-token");
+    expect(approve).toContain("grep -qx required_reviewers");
+    expect(approve).toMatch(/exit 1\n {10}fi\n {10}echo "attempt=/);
+  });
+
+  it("消すときと、新しいサービスがあるときに、承認を待つ", () => {
+    expect(approve).toContain(
+      "(inputs.mode == 'delete' || needs.look.outputs.stg != '' || needs.look.outputs.prod != '')",
+    );
+  });
+
+  it("今の回の承認だけを数え、見せたサービスだけを渡す", () => {
+    expect(applying).toContain(
+      "APPROVED: ${{ needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt }}",
+    );
+    expect(applying).toContain(
+      "if: inputs.mode == 'delete' && env.APPROVED != 'true'",
+    );
+    for (const place of ["stg", "prod"])
+      expect(applying).toContain(
+        `APPROVED_SERVICES: \${{ env.APPROVED == 'true' && needs.look.outputs.${place} || '' }}\n        run: infra/ci/apply.sh ${place} apply\n`,
+      );
+  });
+
+  it("見る job と当てる job は、同じ環境で、今の main を取る", () => {
+    expect(look).toContain("environment: &role-place aws-apply\n");
+    expect(applying).toContain("environment: *role-place\n");
+    expect(look).toMatch(
+      /- &main\n {8}uses: actions\/checkout@\S+\n {8}with:\n {10}ref: main\n/,
+    );
+    expect(applying).toContain("- *main\n");
+    expect(workflow.match(/actions\/checkout/g)).toHaveLength(1);
+  });
+
+  it("消すときは、打った言葉を最初に確かめる", () => {
+    expect(look.split("    steps:\n")[1]).toMatch(
+      /^ {6}- name: 消すときの確かめ\n {8}if: inputs.mode == 'delete'\n/,
+    );
+  });
 });
