@@ -144,6 +144,9 @@ class ScheduledGame:
     # 途中の得点が入ることがあるので、終わったかどうかはここから決めない
     home_runs: int | None = None
     visitor_runs: int | None = None
+    # 責任投手の短い名前。試合の前と引き分けは空
+    winner: str = ""
+    loser: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,6 +241,9 @@ class GameRecord:
     ended_on: date | None = None
     home_runs: int | None = None
     visitor_runs: int | None = None
+    # 責任投手の短い名前。試合の前と引き分けは空
+    winner: str = ""
+    loser: str = ""
     innings: tuple[InningRuns, ...] = ()
     batting: tuple[BattingLine, ...] = ()
     plays: tuple[PlateAppearance, ...] = ()

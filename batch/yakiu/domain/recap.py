@@ -13,7 +13,15 @@ from yakiu.domain.feats import (
 )
 from yakiu.domain.game import DayPlan, GameRecord, Kind, PitchingLine, Side
 from yakiu.domain.lineup import Batter
-from yakiu.domain.materials import NPB, innings_text, renumbered, starter_head, versus_head
+from yakiu.domain.materials import (
+    NPB,
+    duel_head,
+    ground_head,
+    innings_text,
+    renumbered,
+    starter_head,
+    versus_head,
+)
 from yakiu.domain.moments import moment_texts, team_name
 from yakiu.domain.scoring import lineup_hits
 from yakiu.domain.writing import Fact, Reason
@@ -112,8 +120,9 @@ def _versus(game: GameRecord, plan: DayPlan, before: Sequence[Fact]) -> Iterator
     for starter in plan.starters:
         if not starter.player_id or starter.player_id != thrown.get(starter.side):
             continue
+        heads = tuple(x(plan, starter) for x in (versus_head, duel_head, ground_head))
         for fact in before:
-            if fact.text.startswith(versus_head(plan, starter)):
+            if fact.text.startswith(heads):
                 yield Fact("", f"試合前までの成績。{fact.text}", fact.sources)
 
 
