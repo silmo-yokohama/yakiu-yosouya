@@ -8,7 +8,7 @@ from uuid import uuid4
 
 from anthropic import APIConnectionError, APIStatusError, WorkloadIdentityError
 
-from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Level, Tokens, cost_of
+from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Call, Level, Tokens, cost_of
 from yakiu.writer.claude import NoIdentityError
 
 if TYPE_CHECKING:
@@ -33,18 +33,6 @@ class StoppedWritingError(NoWritingError):
 
 class UnusableReplyError(NoWritingError):
     """返事が、決めた形にならなかった。"""
-
-
-@dataclass(frozen=True, slots=True)
-class Call:
-    """残す記録。1回の呼び出しで1件。同じ entry_id で残し直すと、前の分と入れ替わる。"""
-
-    entry_id: str
-    # 何のための呼び出しか。例: 予想、予想の確かめ
-    purpose: str
-    model: str
-    tokens: Tokens
-    cost: int
 
 
 class Ledger(Protocol):

@@ -1,0 +1,215 @@
+# 仕様: PRC-materials, PRC-pick
+"""架空の試合から、材料の文と有利なほうを出す。"""
+
+from dataclasses import replace
+from datetime import timedelta
+
+import pytest
+
+from tests.records import OPENING, play, record
+from yakiu.domain.estimate import Estimate, Material, Part
+from yakiu.domain.forecast import Forecast
+from yakiu.domain.game import (
+    Competition,
+    DayPlan,
+    GameKey,
+    GameRecord,
+    Kind,
+    MoveKind,
+    RosterMove,
+    Side,
+    Starter,
+    Status,
+)
+from yakiu.domain.lineup import Batter
+from yakiu.domain.materials import Materials, innings_text, materials_of, rate_text
+from yakiu.domain.odds import score_odds
+from yakiu.domain.teams import LEAGUE_OF, SHORT_NAMES
+
+KEY = GameKey(OPENING + timedelta(days=70), "db", "c", 9)
+PLAN = DayPlan(
+    KEY,
+    "見本",
+    (
+        Starter(KEY.game_id, Side.HOME, "先発甲", "先発甲"),
+        Starter(KEY.game_id, Side.VISITOR, "先発乙", "先発乙"),
+    ),
+)
+FORECAST = Forecast(
+    Estimate(3.5, (Part(Material.TEAM, 0.3, 0.0), Part(Material.STARTER, 0.01, 0.0))),
+    score_odds(3.81, 3.5),
+    includes_last_season=True,
+)
+
+
+def _materials(*past: GameRecord, moves: tuple[RosterMove, ...] = ()) -> Materials:
+    lineups = {Side.HOME: [Batter("選手1", "選手1", doubtful=False)]}
+    return materials_of(PLAN, past, moves, FORECAST, lineups)
+
+
+def _texts(found: Materials) -> str:
+    return "\n".join(x.text for x in found.facts)
+
+
+def test_計算の結果を点で書き互角を分ける() -> None:
+    text = _texts(_materials())
+    assert "得点の見込み（昨季を含む）: DeNA 3.8点、広島 3.5点" in text
+    assert "チームの力: DeNAが0.30点有利" in text
+    assert "先発と相手打線: 互角" in text
+    # 欠場はまだ計算していないので、互角とも書かない
+    assert "欠場" not in text
+
+
+def test_勝ちの多いほうを相性と調子で有利と見る() -> None:
+    # 広島は、対戦で2勝1敗、直近で2勝1敗。DeNA は、ほかに2勝している
+    past = [
+        record(1, "db", "c", (1, 3)),
+        record(2, "db", "c", (1, 3)),
+        record(3, "db", "c", (5, 3)),
+        record(4, "db", "t", (5, 3)),
+        record(5, "db", "t", (5, 3)),
+    ]
+    found = _materials(*past)
+    assert found.edges[Material.MATCHUP] is Side.VISITOR
+    assert found.edges[Material.FORM] is Side.HOME
+    assert "今季の対戦成績: DeNAから見て1勝2敗。得点はDeNA 7点、広島 9点" in _texts(found)
+    assert "直近5試合の勝敗: DeNA 3勝2敗（得点17点、失点15点）、広島 2勝1敗" in _texts(found)
+
+
+def test_調子は直近10試合だけを見る() -> None:
+    old = [record(x, "db", "t", (1, 0)) for x in range(5)]
+    new = [record(x + 10, "db", "t", (0, 1)) for x in range(10)]
+    assert "DeNA 0勝10敗" in _texts(_materials(*old, *new, record(30, "c", "t", (1, 0))))
+
+
+def test_救援は投げた回の少ないほうに余力がある() -> None:
+    # record の救援は1試合に3回を投げる。広島のほうが試合が多い
+    past = [record(1, "db", "t", (1, 0)), record(1, "c", "t", (1, 0)), record(2, "c", "t", (1, 0))]
+    found = _materials(*past)
+    assert found.edges[Material.BULLPEN] is Side.HOME
+    assert "DeNAは直近1試合でのべ1人、3回、0失点" in _texts(found)
+
+
+@pytest.mark.parametrize(("games", "shown"), [(4, False), (5, True)])
+def test_曜日は両チームとも5試合から見る(games: int, *, shown: bool) -> None:
+    past = [record(x * 7, "db", "t", (1, 0)) for x in range(games)]
+    past += [record(x * 7, "l", "c", (1, 0)) for x in range(5)]
+    found = _materials(*past)
+    assert (Material.JINX in found.edges) is shown
+    assert ("5試合で5勝0敗" in _texts(found)) is shown
+
+
+def test_先発の今季と直近と中何日かを書く() -> None:
+    text = _texts(_materials(record(63, "db", "t", (5, 2))))
+    # 6回を自責点2なら、防御率は3.00
+    assert "DeNAの先発 先発甲: 今季1試合に登板、0勝0敗、6回、防御率3.00" in text
+    assert "中6日" in text
+
+
+def test_まだ投げていない先発は数字を作らない() -> None:
+    assert "広島の先発 先発乙: 今季の登板なし" in _texts(_materials())
+
+
+def test_打率の高い打者を直近5試合の打席から出す() -> None:
+    plays = tuple(
+        play(Side.HOME, x, 1, "選手1", Kind.SINGLE if x < 4 else Kind.GROUND_OUT) for x in range(10)
+    )
+    found = _materials(record(1, "db", "t", (1, 0), plays=plays))
+    assert "直近1試合の打撃（打率の高い順）: 選手1 10打数4安打、打率.400" in _texts(found)
+    assert not _has_hot(record(1, "db", "t", (1, 0), plays=plays[:9]))
+
+
+def _has_hot(game: GameRecord) -> bool:
+    return "打率の高い順" in _texts(_materials(game))
+
+
+def test_公示は直近1週間だけを載せる() -> None:
+    def move(days: int, name: str) -> RosterMove:
+        day = KEY.game_date - timedelta(days=days)
+        return RosterMove(day, "db", MoveKind.REMOVED, name, name, "投手")
+
+    text = _texts(_materials(moves=(move(8, "古い人"), move(7, "新しい人"), move(0, "今日の人"))))
+    assert "新しい人（投手）" in text
+    assert "古い人" not in text
+    assert "今日の人" not in text
+
+
+@pytest.mark.parametrize(
+    ("outs", "text"), [(18, "6回"), (16, "5回と3分の1"), (2, "3分の2回"), (0, "0回")]
+)
+def test_投球回の書き方(outs: int, text: str) -> None:
+    assert innings_text(outs) == text
+
+
+def test_打率は小数の下3桁で書く() -> None:
+    assert rate_text(5, 16) == ".312"
+    assert rate_text(3, 3) == "1.000"
+
+
+def test_続きを別の日にやった試合は投げた日から中何日かを数える() -> None:
+    # 10日目に始めて65日目に終わった試合より、63日目の先発のほうが新しい
+    stopped = record(10, "db", "t", (1, 0), ended=65)
+    text = _texts(_materials(stopped, record(63, "db", "g", (1, 0))))
+    assert "中6日" in text
+    assert "4月11日は6回で0失点、6月3日は6回で0失点" in text
+
+
+def test_直近の材料にはクライマックスシリーズも数え今季の成績には入れない() -> None:
+    season = [record(x, "db", "c", (1, 0)) for x in range(5)]
+    climax = [record(60 + x, "db", "c", (0, 1), competition=Competition.CLIMAX) for x in range(4)]
+    found = _materials(*season, *climax)
+    text = _texts(found)
+    assert "直近9試合の勝敗: DeNA 5勝4敗" in text
+    assert "今季の対戦成績: DeNAから見て5勝0敗" in text
+    assert "先発甲: 今季5試合に登板" in text
+    assert "中6日" in text
+
+
+@pytest.mark.parametrize(("at_bats", "shown"), [(4, False), (5, True)])
+def test_先発との成績は合わせて5打数から見る(at_bats: int, *, shown: bool) -> None:
+    plays = tuple(
+        replace(play(Side.HOME, x, 1, "選手1", Kind.SINGLE), pitcher_id="先発乙")
+        for x in range(at_bats)
+    )
+    text = _texts(_materials(record(1, "db", "c", (1, 0), plays=plays)))
+    assert ("先発乙との今季の成績: 合わせて5打数5安打" in text) is shown
+
+
+@pytest.mark.parametrize(("games", "shown"), [(4, False), (5, True)])
+def test_球場は5試合から見て有利なほうを決めない(games: int, *, shown: bool) -> None:
+    found = _materials(*(record(x, "db", "t", (1, 0)) for x in range(games)))
+    park = [x for x in found.facts if "DeNAの今季の見本" in x.text]
+    assert bool(park) is shown
+    assert all(x.favors is None for x in park)
+
+
+def test_救援の投げた回が同じなら失点の少ないほうに余力がある() -> None:
+    def lost(game: GameRecord, runs: int) -> GameRecord:
+        lines = tuple(
+            replace(x, runs=runs) if x.line_no > 1 and x.side is Side.HOME else x
+            for x in game.pitching
+        )
+        return replace(game, pitching=lines)
+
+    home, visitor = record(1, "db", "t", (1, 0)), record(1, "c", "g", (1, 0))
+    assert _materials(lost(home, 2), visitor).edges[Material.BULLPEN] is Side.VISITOR
+    assert Material.BULLPEN not in _materials(home, visitor).edges
+
+
+def test_数が並んだ材料はどちらにも有利とせず引き分けも書く() -> None:
+    past = [
+        record(1, "db", "c", (1, 0)),
+        record(2, "db", "c", (0, 1)),
+        record(3, "db", "c", (2, 2)),
+    ]
+    found = _materials(*past)
+    assert not {Material.MATCHUP, Material.FORM} & found.edges.keys()
+    assert "DeNAから見て1勝1敗1分" in _texts(found)
+
+
+def test_途中で止まった試合は数えない() -> None:
+    assert "対戦成績" not in _texts(_materials(record(1, "db", "c", None, status=Status.CANCELLED)))
+
+
+def test_短い名前は全部の球団にある() -> None:
+    assert SHORT_NAMES.keys() == LEAGUE_OF.keys()

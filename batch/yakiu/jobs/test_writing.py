@@ -1,0 +1,183 @@
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
+"""架空の試合と架空の Claude API で、1日ぶんを書いて残すまでの流れを見る。"""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+
+from tests.records import OPENING, batting, nine, record
+from tests.samples import MemoryDatabase, ScriptedClaude
+from yakiu.domain.forecast import book_of
+from yakiu.domain.game import DayPlan, GameRecord, Side, Starter
+from yakiu.domain.scoring import Score
+from yakiu.domain.spend import DOLLAR, MAIN_MODEL, Call, Tokens
+from yakiu.domain.teams import LEAGUE_OF, League
+from yakiu.domain.usage import Place
+from yakiu.jobs.replay import Morning
+from yakiu.jobs.writing import (
+    SPARE_SECONDS,
+    Studio,
+    write_comments,
+    write_predictions,
+    write_reviews,
+)
+from yakiu.store.spending import book_for
+from yakiu.store.writings import Told, comments_between, predicted_on, reading_of, reviewed_since
+from yakiu.writer.ask import Pen
+
+CLEAN: dict[str, object] = {"mismatches": [], "uncited": [], "fixes": []}
+LINES = batting(Side.HOME, nine()) + batting(Side.VISITOR, nine())
+PAST = tuple(record(x, "db", "c", (5, 3), lines=LINES) for x in range(5))
+DAY = OPENING + timedelta(days=5)
+RESULTS = tuple(record(5, "db", x, (1, 6), lines=LINES) for x in ("c", "t"))
+
+
+def _plan(game: GameRecord, *, told: bool = True) -> DayPlan:
+    game_id = game.key.game_id
+    starters = (
+        Starter(game_id, Side.HOME, "先発甲", "先発甲"),
+        Starter(game_id, Side.VISITOR, "先発乙", "先発乙"),
+    )
+    return DayPlan(game.key, "見本", starters if told else ())
+
+
+MORNING = Morning(DAY, (_plan(RESULTS[0]),), PAST, ())
+BOOK = book_of(PAST, LEAGUE_OF)
+
+
+def _cited(text: str) -> dict[str, object]:
+    return {"text": text, "facts": ["f2"]}
+
+
+PREDICTION: dict[str, object] = {
+    "home_runs": 4,
+    "visitor_runs": 3,
+    "used": [],
+    "basis": [],
+    "reason": {"text": "", "facts": []},
+    "theory": "見本の理屈",
+    "teaser": _cited("先発が抑えて逃げ切るやろ。"),
+    "say": _cited("4-3でいけるわ"),
+    "reasons": [{"favors": "even", "title": "五分", "note": "どっちもどっち", "facts": ["f2"]}],
+    "sections": [{"title": "中身", "body": "接戦やぞ", "facts": ["f2"], "figure": ""}],
+    "closing": _cited("4-3で勝ち"),
+    "risk": _cited("先発が崩れたら終わり"),
+    "fan_home": _cited("4-3で頼む"),
+    "fan_visitor": _cited("4-3は嫌や"),
+    "timid": True,
+}
+REVIEW: dict[str, object] = {
+    "headline": _cited("すまん、外した"),
+    "points": [{"label": "接戦の読みは外れ", "hit": False, "facts": ["f2"]}],
+    "body": _cited("外れや。1-6は草"),
+    "fan_home": _cited("1-6はつらい"),
+    "fan_visitor": _cited("6点取ったぞ"),
+}
+RUDE = {**REVIEW, "headline": _cited("外したンゴ")}
+
+
+def _studio(database: MemoryDatabase, *replies: object, seconds: float = 1800) -> Studio:
+    pen = Pen(ScriptedClaude(*replies).client, book_for(database, Place.STAGING, DAY))
+    return Studio(database, pen, lambda: seconds, lambda: datetime(2031, 4, 6, 2, tzinfo=UTC))
+
+
+def _predicted() -> MemoryDatabase:
+    database = MemoryDatabase()
+    write_predictions(_studio(database, PREDICTION, CLEAN), MORNING, BOOK)
+    return database
+
+
+def test_予想を書いて残しもう一度動かすと飛ばす() -> None:
+    database = MemoryDatabase()
+    done = write_predictions(_studio(database, PREDICTION, CLEAN), MORNING, BOOK)
+    game_id = RESULTS[0].key.game_id
+    assert done.written == [game_id]
+    assert predicted_on(database, DAY) == {game_id: Told(Score(4, 3), timid=True)}
+    # 返事を用意していないので、AI を呼べば失敗する
+    assert not write_predictions(_studio(database), MORNING, BOOK).written
+
+
+def test_2試合目には同じ日に使った理屈と振った数を渡す() -> None:
+    database = _predicted()
+    claude = ScriptedClaude({**PREDICTION, "theory": "別の理屈"}, CLEAN)
+    studio = _studio(database)
+    studio = replace(studio, pen=replace(studio.pen, client=claude.client))
+    both = replace(MORNING, plans=tuple(_plan(x) for x in RESULTS), past=(*PAST, *_others()))
+    write_predictions(studio, both, book_of(both.past, LEAGUE_OF))
+    sent = str(claude.calls[0]["messages"])
+    assert "見本の理屈" in sent
+    assert "4点差以上の予想: 今日の2試合での目安は0.7試合、ここまでに0試合" in sent
+    assert "今日はもう使ったので" in sent
+
+
+def _others() -> tuple[GameRecord, ...]:
+    return tuple(record(x, "db", "t", (5, 3), lines=LINES) for x in range(5))
+
+
+def test_AIが使えない試合は材料と計算だけを残す() -> None:
+    database = MemoryDatabase()
+    done = write_predictions(_studio(database, TimeoutError("x")), MORNING, BOOK)
+    game_id = RESULTS[0].key.game_id
+    assert list(done.bare) == [game_id]
+    found = reading_of(database, game_id)
+    assert found
+    assert found.score is None
+    assert len(found.lineups[Side.HOME]) == 9
+
+
+def test_予告先発が出ていない試合と時間の足りない試合は残さない() -> None:
+    database = MemoryDatabase()
+    waiting = replace(MORNING, plans=(_plan(RESULTS[0], told=False),))
+    assert write_predictions(_studio(database), waiting, BOOK).skipped
+    short = _studio(database, seconds=SPARE_SECONDS - 1)
+    assert write_predictions(short, MORNING, BOOK).left
+    assert not predicted_on(database, DAY)
+
+
+def test_答え合わせを書いて残しもう一度動かすと飛ばす() -> None:
+    database = _predicted()
+    done = write_reviews(_studio(database, REVIEW, CLEAN), RESULTS, last_try=False)
+    assert done.written == [RESULTS[0].key.game_id]
+    # 予想を残していない試合は採点しない
+    assert done.skipped == [RESULTS[1].key.game_id]
+    assert not write_reviews(_studio(database), RESULTS[:1], last_try=False).written
+
+
+def test_書けない答え合わせは次の回に回し最後の回なら採点だけを残す() -> None:
+    database = _predicted()
+    one = RESULTS[:1]
+    assert write_reviews(_studio(database, RUDE, RUDE, RUDE), one, last_try=False).left
+    assert not reviewed_since(database, DAY)
+    assert write_reviews(_studio(database, RUDE, RUDE, RUDE), one, last_try=True).bare
+    assert reviewed_since(database, DAY) == {one[0].key.game_id}
+
+
+def test_最後の回で時間が足りなければ採点だけを残す() -> None:
+    database = _predicted()
+    short = _studio(database, seconds=SPARE_SECONDS - 1)
+    assert write_reviews(short, RESULTS[:1], last_try=False).left
+    assert not reviewed_since(database, DAY)
+    assert write_reviews(short, RESULTS[:1], last_try=True).bare
+    assert reviewed_since(database, DAY)
+
+
+def test_額の線に届いた日は待たずに採点だけを残す() -> None:
+    database = _predicted()
+    studio = _studio(database)
+    studio.pen.ledger.record(Call("x", "予想", MAIN_MODEL, Tokens(0, 0, 0, 0), 10 * DOLLAR))
+    assert write_reviews(studio, RESULTS[:1], last_try=False).bare
+    assert reviewed_since(database, DAY)
+
+
+def test_一言はリーグごとに残し書けないリーグは前の日の分のまま() -> None:
+    database = MemoryDatabase()
+    orders = {
+        league: [team for team, where in LEAGUE_OF.items() if where is league] for league in League
+    }
+    line = {"comment": {"text": "DeNA、5勝0敗は草", "facts": ["f1"]}}
+    studio = _studio(database, line, CLEAN, TimeoutError("x"))
+    done = write_comments(studio, PAST, orders, DAY)
+    assert (done.written, list(done.bare)) == (["central"], ["pacific"])
+    later = DAY + timedelta(days=1)
+    assert comments_between(database, "central", DAY, later) == ("DeNA、5勝0敗は草",)
+    assert not comments_between(database, "pacific", DAY, later)

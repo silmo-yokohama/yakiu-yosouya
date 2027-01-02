@@ -49,6 +49,18 @@ class Tokens:
     output: int
 
 
+@dataclass(frozen=True, slots=True)
+class Call:
+    """残す記録。1回の呼び出しで1件。同じ entry_id で残し直すと、前の分と入れ替わる。"""
+
+    entry_id: str
+    # 何のための呼び出しか。例: 予想、予想の確かめ
+    purpose: str
+    model: str
+    tokens: Tokens
+    cost: int
+
+
 def cost_of(model: str, tokens: Tokens) -> int:
     """1回の額。少なく数えないように、端数は切り上げる。"""
     price = PRICES[model]

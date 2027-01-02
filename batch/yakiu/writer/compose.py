@@ -91,6 +91,7 @@ class PredictionDraft:
     risk: Cited
     fan_home: Cited
     fan_visitor: Cited
+    timid: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -350,6 +351,7 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
             risk=line("risk"),
             fan_home=line("fan_home"),
             fan_visitor=line("fan_visitor"),
+            timid=draft.timid,
         ),
     )
 

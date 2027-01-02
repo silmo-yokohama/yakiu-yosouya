@@ -1,0 +1,457 @@
+# 仕様: PRC-materials, PRC-pick, PRC-estimate
+"""前の日までの記録から、1試合ぶんの判断材料を、数字の入った短い文と図にまとめる。
+
+AI に計算させないため、文に出す数字は全部ここで出す。数字の後ろには、必ず言葉を付ける。
+"""
+
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+
+from yakiu.domain.estimate import Material
+from yakiu.domain.forecast import Forecast
+from yakiu.domain.game import (
+    HITS,
+    NOT_AT_BAT,
+    OUTS_PER_INNING,
+    DayPlan,
+    Decision,
+    GameRecord,
+    Kind,
+    MoveKind,
+    PitchingLine,
+    RosterMove,
+    Side,
+    Starter,
+    leader,
+)
+from yakiu.domain.lineup import Batter
+from yakiu.domain.scoring import Score, score_of
+from yakiu.domain.season import COUNTED
+from yakiu.domain.source import Source
+from yakiu.domain.teams import SHORT_NAMES
+from yakiu.domain.writing import Fact, Figure, HitRow, Hits, RecordRow, Records
+
+NPB = frozenset({Source.NPB})
+# 直近と呼ぶ試合の数（PRC-materials）
+STARTER_GAMES = 3
+HOT_GAMES = 5
+BULLPEN_GAMES = 5
+FORM_GAMES = 10
+# これより少ない打数や試合からは、調子やジンクスを言わない。1本、1勝で大きく振れるため
+HOT_AT_BATS = 10
+FACED_AT_BATS = 5
+JINX_GAMES = 5
+SHOWN_BATTERS = 3
+# 公示を材料に載せる日数
+MOVE_DAYS = 7
+# 両チームの差がこれより小さい材料は、互角とする（SCR-game）
+EVEN_RUNS = 0.03
+WEEKDAYS = "月火水木金土日"
+INNINGS_FOR_ERA = 9
+
+_PART_NAMES = {
+    Material.TEAM: "チームの力",
+    Material.STARTER: "先発と相手打線",
+    Material.PARK: "球場とホーム",
+    Material.ABSENCE: "欠場と代わりの選手",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Materials:
+    """1試合ぶんの材料。"""
+
+    facts: tuple[Fact, ...]
+    # 計算と逆にする理由に使える材料と、有利なチーム（PRC-pick）。互角の材料は入れない
+    edges: Mapping[Material, Side]
+
+
+@dataclass(frozen=True, slots=True)
+class Tally:
+    """勝ち、負け、引き分けの数と、得点、失点。"""
+
+    wins: int = 0
+    losses: int = 0
+    draws: int = 0
+    scored: int = 0
+    allowed: int = 0
+
+    @property
+    def games(self) -> int:
+        return self.wins + self.losses + self.draws
+
+    @property
+    def rate(self) -> float:
+        """勝率。引き分けは数えない。"""
+        decided = self.wins + self.losses
+        return self.wins / decided if decided else 0.0
+
+    @property
+    def text(self) -> str:
+        draws = f"{self.draws}分" if self.draws else ""
+        return f"{self.wins}勝{self.losses}敗{draws}"
+
+
+@dataclass(frozen=True, slots=True)
+class _Finding:
+    """有利なほうの付いた、まだ番号のない材料。"""
+
+    text: str
+    favors: Side | None = None
+    figure: Figure | None = None
+
+
+def materials_of(
+    plan: DayPlan,
+    past: Sequence[GameRecord],
+    moves: Iterable[RosterMove],
+    forecast: Forecast,
+    lineups: Mapping[Side, Sequence[Batter]],
+) -> Materials:
+    """past と moves には、前の日までの分だけを渡す。"""
+    # 直近の調子や疲れには、クライマックスシリーズと日本シリーズも数える。今季の成績には入れない
+    every = _ordered(past)
+    games = [x for x in every if x.competition in COUNTED]
+    edges: dict[Material, Side] = {}
+    found = list(_forecast_facts(plan, forecast))
+    for starter in plan.starters:
+        found += _starter_facts(plan, starter, games, every)
+        found += _faced_facts(starter, lineups.get(starter.side.other, ()), games)
+    for side in Side:
+        found += _hot_facts(plan.key.team_of(side), lineups.get(side, ()), every)
+    for material, one in (
+        (Material.MATCHUP, _meeting(plan, games)),
+        (Material.FORM, _form(plan, every)),
+        (Material.BULLPEN, _bullpen(plan, every)),
+        (Material.JINX, _weekday(plan, games)),
+    ):
+        if one:
+            found.append(one)
+            if one.favors:
+                edges[material] = one.favors
+    found += _park_facts(plan, games)
+    found += _move_facts(plan, moves)
+    facts = (Fact(f"f{i}", x.text, NPB, x.favors, x.figure) for i, x in enumerate(found, 1))
+    return Materials(tuple(facts), edges)
+
+
+def _ordered(past: Iterable[GameRecord]) -> list[GameRecord]:
+    """成立した試合を、終わった順に。"""
+    return sorted(
+        (x for x in past if x.status.has_result),
+        key=lambda x: (x.ended_on or x.key.game_date, x.key.game_id),
+    )
+
+
+def _name(team: str) -> str:
+    return SHORT_NAMES[team]
+
+
+def _team_games(team: str, games: Iterable[GameRecord]) -> list[GameRecord]:
+    return [x for x in games if x.key.side_of(team)]
+
+
+def tally_of(team: str, games: Iterable[GameRecord]) -> Tally:
+    total = Tally()
+    for game in games:
+        side, score = game.key.side_of(team), score_of(game)
+        if side is None or score is None:
+            continue
+        won, drawn = score.winner is side, score.winner is None
+        mine, theirs = _runs(score, side)
+        total = Tally(
+            total.wins + won,
+            total.losses + (not won and not drawn),
+            total.draws + drawn,
+            total.scored + mine,
+            total.allowed + theirs,
+        )
+    return total
+
+
+def _runs(score: Score, side: Side) -> tuple[int, int]:
+    return (score.home, score.visitor) if side is Side.HOME else (score.visitor, score.home)
+
+
+def innings_text(outs: int) -> str:
+    """アウトの数を、投球回の書き方に直す。"""
+    whole, rest = divmod(outs, OUTS_PER_INNING)
+    if not rest:
+        return f"{whole}回"
+    return f"{whole}回と3分の{rest}" if whole else f"3分の{rest}回"
+
+
+def _era(lines: Iterable[PitchingLine]) -> str | None:
+    """防御率。1つもアウトを取っていなければ空。"""
+    rows = list(lines)
+    outs = sum(x.outs for x in rows)
+    if not outs:
+        return None
+    earned = sum(x.earned_runs for x in rows)
+    return f"{earned * INNINGS_FOR_ERA * OUTS_PER_INNING / outs:.2f}"
+
+
+def rate_text(hits: int, at_bats: int) -> str:
+    """打率。「.312」の形（SCR-charts）。"""
+    return f"{hits / at_bats:.3f}".removeprefix("0")
+
+
+def _day_text(day: date) -> str:
+    return f"{day.month}月{day.day}日"
+
+
+def _forecast_facts(plan: DayPlan, forecast: Forecast) -> Iterator[_Finding]:
+    home, visitor = (_name(plan.key.team_of(x)) for x in (Side.HOME, Side.VISITOR))
+    found = forecast.estimate
+    last = "（昨季を含む）" if forecast.includes_last_season else ""
+    yield _Finding(
+        f"計算した得点の見込み{last}: {home} {found.home:.1f}点、{visitor} {found.visitor:.1f}点",
+        leader(found.home, found.visitor),
+    )
+    top = "、".join(f"{x.home}-{x.visitor} が{share:.1f}%" for x, share in forecast.odds.top())
+    yield _Finding(f"出やすいスコア（{home}の得点が先）: {top}")
+    for part in found.parts:
+        # 休む選手の分をまだ計算していないとき。「互角」と書くと、確かめたことになる
+        if part.material is Material.ABSENCE and not part.home and not part.visitor:
+            continue
+        gap = part.home - part.visitor
+        name = _PART_NAMES[part.material]
+        if abs(gap) < EVEN_RUNS:
+            yield _Finding(f"{name}: 互角")
+        else:
+            side = Side.HOME if gap > 0 else Side.VISITOR
+            better = _name(plan.key.team_of(side))
+            yield _Finding(f"{name}: {better}が{abs(gap):.2f}点有利", side)
+
+
+def _starter_facts(
+    plan: DayPlan,
+    starter: Starter,
+    games: Sequence[GameRecord],
+    every: Sequence[GameRecord],
+) -> Iterator[_Finding]:
+    """games は今季の公式戦。中何日かだけは、every の全部の試合から数える。"""
+    who = f"{_name(plan.key.team_of(starter.side))}の先発 {starter.name}"
+    # 続きを別の日にやった試合も、投げたのは始まった日とみて並べる
+    lines = sorted(
+        (
+            (game, line)
+            for game in games
+            for line in game.pitching
+            if line.player_id == starter.player_id
+        ),
+        key=lambda x: x[0].key.game_date,
+    )
+    if not starter.player_id or not lines:
+        yield _Finding(f"{who}: 今季の登板なし")
+        return
+    rows = [line for _, line in lines]
+    wins, losses = (sum(x.decision is y for x in rows) for y in (Decision.WIN, Decision.LOSS))
+    era = _era(rows)
+    yield _Finding(
+        f"{who}: 今季{len(rows)}試合に登板、{wins}勝{losses}敗、"
+        f"{innings_text(sum(x.outs for x in rows))}"
+        + (f"、防御率{era}" if era else "")
+        + f"、{sum(x.strikeouts for x in rows)}奪三振"
+    )
+    recent = [(game, line) for game, line in lines if line.line_no == 1][-STARTER_GAMES:]
+    if recent:
+        each = "、".join(
+            f"{_day_text(game.key.game_date)}は{innings_text(line.outs)}で{line.runs}失点"
+            for game, line in recent
+        )
+        era = _era(line for _, line in recent)
+        yield _Finding(
+            f"{who}の直近{len(recent)}試合の先発: {each}"
+            + (f"。合わせて防御率{era}" if era else "")
+        )
+    last = max(
+        x.key.game_date for x in every if any(y.player_id == starter.player_id for y in x.pitching)
+    )
+    rest = (plan.key.game_date - last).days - 1
+    yield _Finding(f"{who}: 前の登板から中{rest}日")
+
+
+def _batting(
+    players: Iterable[str], games: Iterable[GameRecord], pitcher: str | None = None
+) -> dict[str, tuple[int, int, int]]:
+    """選手ごとの打数、安打、本塁打。pitcher を渡すと、その投手との打席だけを数える。"""
+    wanted = set(players)
+    found: defaultdict[str, tuple[int, int, int]] = defaultdict(lambda: (0, 0, 0))
+    for game in games:
+        for play in game.plays:
+            if play.batter_id not in wanted or play.kind in NOT_AT_BAT:
+                continue
+            if pitcher is None or play.pitcher_id == pitcher:
+                at_bats, hits, homers = found[play.batter_id]
+                found[play.batter_id] = (
+                    at_bats + 1,
+                    hits + (play.kind in HITS),
+                    homers + (play.kind is Kind.HOME_RUN),
+                )
+    return dict(found)
+
+
+def _batting_text(name: str, at_bats: int, hits: int, homers: int) -> str:
+    return f"{name} {at_bats}打数{hits}安打" + (f"（本塁打{homers}本）" if homers else "")
+
+
+def _faced_facts(
+    starter: Starter, batters: Sequence[Batter], games: Sequence[GameRecord]
+) -> Iterator[_Finding]:
+    """予測したスタメンの、今日の先発との成績。"""
+    if not starter.player_id:
+        return
+    names = {x.player_id: x.name for x in batters}
+    found = _batting(names, games, starter.player_id)
+    at_bats, hits = (sum(x[i] for x in found.values()) for i in (0, 1))
+    if at_bats < FACED_AT_BATS:
+        return
+    best = sorted(found.items(), key=lambda x: (-x[1][1], x[1][0], x[0]))[:SHOWN_BATTERS]
+    each = "、".join(_batting_text(names[player], *counts) for player, counts in best)
+    title = f"予測したスタメンの、{starter.name}との今季の成績"
+    yield _Finding(
+        f"{title}: 合わせて{at_bats}打数{hits}安打、打率{rate_text(hits, at_bats)}。{each}",
+        figure=Hits(title, tuple(HitRow(names[x], y[0], y[1]) for x, y in best)),
+    )
+
+
+def _hot_facts(
+    team: str, batters: Sequence[Batter], games: Sequence[GameRecord]
+) -> Iterator[_Finding]:
+    """予測したスタメンの、直近5試合の打撃。打率の高い順。打っていない日もあるので、よいとは書かない。"""
+    names = {x.player_id: x.name for x in batters}
+    recent = _team_games(team, games)[-HOT_GAMES:]
+    found = {x: y for x, y in _batting(names, recent).items() if y[0] >= HOT_AT_BATS}
+    best = sorted(found.items(), key=lambda x: (-x[1][1] / x[1][0], x[0]))[:SHOWN_BATTERS]
+    if not best:
+        return
+    title = f"{_name(team)}の直近{len(recent)}試合の打撃（打率の高い順）"
+    each = "、".join(
+        f"{_batting_text(names[player], *counts)}、打率{rate_text(counts[1], counts[0])}"
+        for player, counts in best
+    )
+    yield _Finding(
+        f"{title}: {each}",
+        figure=Hits(title, tuple(HitRow(names[x], y[0], y[1]) for x, y in best)),
+    )
+
+
+def _records(title: str, rows: Mapping[str, Tally]) -> Records:
+    return Records(title, tuple(RecordRow(x, y.wins, y.losses, y.draws) for x, y in rows.items()))
+
+
+def _sides(plan: DayPlan) -> tuple[tuple[Side, str], ...]:
+    """画面と同じく、ホームを先に並べる。"""
+    return tuple((x, plan.key.team_of(x)) for x in (Side.HOME, Side.VISITOR))
+
+
+def _meeting(plan: DayPlan, games: Sequence[GameRecord]) -> _Finding | None:
+    """今季の対戦成績。勝ちの多いほうが有利。"""
+    home, visitor = plan.key.home, plan.key.visitor
+    met = [x for x in _team_games(home, games) if x.key.side_of(visitor)]
+    if not met:
+        return None
+    tally = tally_of(home, met)
+    title = "今季の対戦成績"
+    return _Finding(
+        f"{title}: {_name(home)}から見て{tally.text}。"
+        f"得点は{_name(home)} {tally.scored}点、{_name(visitor)} {tally.allowed}点",
+        leader(tally.wins, tally.losses),
+        _records(title, {_name(home): tally}),
+    )
+
+
+def _form(plan: DayPlan, games: Sequence[GameRecord]) -> _Finding | None:
+    """直近10試合の勝敗と得失点。勝ちの多いほうが有利。"""
+    found = {
+        side: tally_of(team, _team_games(team, games)[-FORM_GAMES:]) for side, team in _sides(plan)
+    }
+    if not all(x.games for x in found.values()):
+        return None
+    names = {side: _name(team) for side, team in _sides(plan)}
+    count = max(x.games for x in found.values())
+    title = f"直近{count}試合の勝敗"
+    each = "、".join(
+        f"{names[side]} {x.text}（得点{x.scored}点、失点{x.allowed}点）"
+        for side, x in found.items()
+    )
+    return _Finding(
+        f"{title}: {each}",
+        leader(found[Side.HOME].wins, found[Side.VISITOR].wins),
+        _records(title, {names[side]: x for side, x in found.items()}),
+    )
+
+
+def _bullpen(plan: DayPlan, games: Sequence[GameRecord]) -> _Finding | None:
+    """直近5試合の救援。投げた回の少ないほうが、余力がある。同じなら、失点の少ないほう。"""
+    texts = []
+    loads: dict[Side, tuple[int, int]] = {}
+    for side, team in _sides(plan):
+        recent = _team_games(team, games)[-BULLPEN_GAMES:]
+        if not recent:
+            return None
+        lines = [
+            x
+            for game in recent
+            for x in game.pitching
+            if x.line_no > 1 and x.side is game.key.side_of(team)
+        ]
+        outs, runs = sum(x.outs for x in lines), sum(x.runs for x in lines)
+        loads[side] = (outs, runs)
+        texts.append(
+            f"{_name(team)}は直近{len(recent)}試合でのべ{len(lines)}人、"
+            f"{innings_text(outs)}、{runs}失点"
+        )
+    home, visitor = loads[Side.HOME], loads[Side.VISITOR]
+    better = None if home == visitor else Side.HOME if home < visitor else Side.VISITOR
+    return _Finding(f"救援の疲れ: {'。'.join(texts)}", better)
+
+
+def _weekday(plan: DayPlan, games: Sequence[GameRecord]) -> _Finding | None:
+    """その曜日の成績。両チームとも5試合以上あるときだけ、勝率の高いほうを有利と見る。"""
+    day = plan.key.game_date.weekday()
+    same = [x for x in games if x.key.game_date.weekday() == day]
+    found = {side: tally_of(team, same) for side, team in _sides(plan)}
+    if min(x.games for x in found.values()) < JINX_GAMES:
+        return None
+    names = {side: _name(team) for side, team in _sides(plan)}
+    title = f"今季の{WEEKDAYS[day]}曜日の成績"
+    each = "、".join(f"{names[side]} {x.games}試合で{x.text}" for side, x in found.items())
+    return _Finding(
+        f"ジンクス。{title}: {each}",
+        leader(found[Side.HOME].rate, found[Side.VISITOR].rate),
+        _records(title, {names[side]: x for side, x in found.items()}),
+    )
+
+
+def _park_facts(plan: DayPlan, games: Sequence[GameRecord]) -> Iterator[_Finding]:
+    """今日の球場での成績。有利なほうは決めない。ホームの試合が多いチームに偏るため。"""
+    same = [x for x in games if x.place == plan.place]
+    for _, team in _sides(plan):
+        tally = tally_of(team, same)
+        if tally.games >= JINX_GAMES:
+            yield _Finding(
+                f"ジンクス。{_name(team)}の今季の{plan.place}: {tally.games}試合で{tally.text}"
+            )
+
+
+def _move_facts(plan: DayPlan, moves: Iterable[RosterMove]) -> Iterator[_Finding]:
+    """直近1週間の登録と抹消。"""
+    recent = [x for x in moves if 0 < (plan.key.game_date - x.move_date).days <= MOVE_DAYS]
+    words = {MoveKind.REGISTERED: "登録", MoveKind.REMOVED: "抹消"}
+    for _, team in _sides(plan):
+        each = "、".join(
+            f"{x.name}（{x.position}）を{_day_text(x.move_date)}に{words[x.kind]}"
+            for x in recent
+            if x.team == team
+        )
+        if each:
+            yield _Finding(f"{_name(team)}の公示: {each}。理由は確認できず")
+
+
+def renumbered(facts: Iterable[Fact]) -> tuple[Fact, ...]:
+    """いくつかの材料をつないだあとに、番号を振り直す。"""
+    return tuple(replace(x, fact_id=f"f{i}") for i, x in enumerate(facts, 1))

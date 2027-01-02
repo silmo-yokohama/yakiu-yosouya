@@ -76,7 +76,9 @@ class Stat:
     kind: str = "stat"
 
 
-# 図の数字はプログラムが入れる。AI は、どの材料の図を使うかだけを選ぶ（SCR-charts）
+# 負の数が出る折れ線（site.ts の line）は、使う材料がないので持たない。
+# 図の数字はプログラムが入れる。
+# AI は、どの材料の図を使うかだけを選ぶ（SCR-charts）
 type Figure = Bars | Hits | Records | Stat
 
 
@@ -130,6 +132,8 @@ class PredictionWriting:
     risk: Line
     fan_home: Line
     fan_visitor: Line
+    # 強がったあとに、弱音をもらしたか。1日に1試合までにするために残す（PRC-writing）
+    timid: bool
 
 
 @dataclass(frozen=True, slots=True)
