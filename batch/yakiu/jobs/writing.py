@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """1日ぶんの予想、答え合わせ、順位表の一言を、材料から書かせて残す。"""
 
@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 
+from yakiu.domain.dh import fielders_of
 from yakiu.domain.forecast import Book, forecast
 from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side
 from yakiu.domain.league import league_facts
@@ -17,7 +18,7 @@ from yakiu.domain.odds import BIG_MARGIN, ScoreOdds
 from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
 from yakiu.domain.scoring import grade, score_of
-from yakiu.domain.teams import LEAGUE_NAMES, SHORT_NAMES, League
+from yakiu.domain.teams import LEAGUE_NAMES, LEAGUE_OF, SHORT_NAMES, League
 from yakiu.jobs.replay import Morning
 from yakiu.store.database import Database
 from yakiu.store.writings import (
@@ -158,6 +159,7 @@ def _lineups(plan: DayPlan, morning: Morning) -> Mapping[Side, Sequence[Batter]]
             Pairing(plan.key.team_of(side), starters.get(side, ""), starters.get(side.other, "")),
             morning.past,
             moves=morning.moves,
+            size=fielders_of(plan.key, LEAGUE_OF),
         )
         for side in Side
     }

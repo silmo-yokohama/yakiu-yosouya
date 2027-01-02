@@ -7,12 +7,11 @@ from datetime import date
 from itertools import groupby
 from statistics import fmean
 
-from yakiu.domain.dh import is_without_dh
+from yakiu.domain.dh import fielders_of
 from yakiu.domain.estimate import Sample
 from yakiu.domain.forecast import NO_FIP, SPEC_SETTINGS, Forecast, Settings, book_of, forecast
 from yakiu.domain.game import DayPlan, GameRecord, RosterMove, Side, leader
 from yakiu.domain.lineup import Matchup, predict_lineup
-from yakiu.domain.pairing import SLOTS
 from yakiu.domain.scoring import lineup_hits, score_of
 from yakiu.domain.season import NO_SEASON, Season
 from yakiu.domain.teams import League
@@ -130,7 +129,7 @@ def run_lineup_trial(
         known = [move for move in moves if move.move_date < day]
         for game in today:
             pitchers = game.starter_ids()
-            size = SLOTS - is_without_dh(game, leagues)
+            size = fielders_of(game.key, leagues)
             for side in Side:
                 predicted = predict_lineup(
                     Matchup(
