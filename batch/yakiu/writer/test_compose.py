@@ -1,5 +1,5 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick
-# 設計: ARC-guards
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick, SCR-game
+# 設計: ARC-guards, ARC-notes
 """架空の試合と、決めた順に返す架空の Claude API で、確かめて書き直すまでの流れを見る。"""
 
 from copy import deepcopy

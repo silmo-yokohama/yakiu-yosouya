@@ -1,5 +1,5 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick
-# 設計: ARC-guards
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick, SCR-game
+# 設計: ARC-guards, ARC-notes
 """予想、答え合わせ、順位表の一言を書かせ、確かめの済んだものだけを返す。"""
 
 import re
@@ -380,9 +380,11 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
         shown = figure.sources if figure else frozenset()
         return Section(title.text, body.text, figure.figure if figure else None, sources | shown)
 
+    why = _line(reason, facts) if reason and pick.reason else None
+    shown = [x for x in found.values() if x is not reason or why]
     return WrittenPrediction(
         pick=pick,
-        why=_line(reason, facts) if reason and pick.reason else None,
+        why=why,
         writing=PredictionWriting(
             theory=draft.theory.strip(),
             teaser=line("teaser"),
@@ -396,7 +398,7 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
             fan_home=line("fan_home"),
             fan_visitor=line("fan_visitor"),
             timid=draft.timid,
-            stories=_told(facts, [x for x in found.values() if x.place != "reason" or pick.reason]),
+            stories=_told(facts, shown),
         ),
     )
 

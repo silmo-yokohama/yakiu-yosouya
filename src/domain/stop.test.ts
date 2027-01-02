@@ -1,4 +1,4 @@
-// 仕様: PRC-stop
+// 仕様: PRC-stop, SCR-game
 // 設計: ARC-guards
 import { expect, test } from "vitest";
 
