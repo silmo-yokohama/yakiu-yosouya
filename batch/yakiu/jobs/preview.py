@@ -53,6 +53,9 @@ class Shown:
     predictions: Done
     reviews: Done
     comments: Done
+    # 前の文に戻した試合とリーグ。前の回で書けなかった試合も入る。
+    # 答え合わせを書けずに戻した試合では、predictions が書けたと数えた予想も、ページには出ない
+    restored: tuple[str, ...] = ()
 
 
 def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで渡すため
@@ -98,7 +101,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         book_of(past, LEAGUE_OF),
     )
     # 予想が戻れば、前の答え合わせも一緒に戻り、下の write_reviews は飛ばす
-    predictions.kept = put_back(database, day)
+    restored = put_back(database, here, day)
     # 開幕の日は、前の日までの記録がないので計算できない。額のかかる一言を書かせる前に止める
     if not stored_on(database, day):
         message = "1試合も予想を残せなかった"
@@ -110,12 +113,12 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         last_try=True,
         turn=night.remaining,
     )
-    reviews.kept = put_back(database, day)
+    restored += put_back(database, here, day)
     games = (*past, *whole.results)
     told = _comments(database, day)
     orders = {x: y for x, y in _ORDERS.items() if x not in told}
     comments = write_comments(night, games, orders, day)
-    comments.kept = put_back(database, day, comments.bare)
+    restored += put_back(database, here, day, comments.bare)
     days = sorted({x.key.game_date for x in rows})
     written = {x: y for x in days if (y := stored_on(database, x))}
     latest = max(written)
@@ -139,7 +142,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         ),
     )
     put(ROUTINE_FILE, request_text(database, latest + timedelta(days=1), shown, switches))
-    return Shown(day, predictions, reviews, comments)
+    return Shown(day, predictions, reviews, comments, tuple(restored))
 
 
 def _playable(database: Database, opening: date, last: date, wanted: date | None) -> date:

@@ -199,12 +199,13 @@ def _preview(desk: Desk, event: Event) -> Answer:
             name: {
                 "書けた": len(x.written),
                 "文を外した": len(x.bare),
-                "前の文を残した": len(x.kept),
                 "飛ばした": len(x.skipped),
                 "時間が足りない": len(x.left),
             }
             for name, x in kinds.items()
         },
+        # 上の数と別に数える。ここに入った試合とリーグは、ページには前の文が出る
+        "前の文に戻した": len(done.restored),
         # 0になるまで、more を付けて続きを頼む（infra/ci/preview.sh）
         "残り": sum(len(x.left) for x in kinds.values()),
         "確かめを通らなかった回数": len(pen.misses),

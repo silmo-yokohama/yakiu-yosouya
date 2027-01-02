@@ -39,21 +39,31 @@ def _whole() -> MemoryDatabase:
     return database
 
 
-def test_本番では公開した予想をよけない() -> None:
+def test_本番では公開した予想をよけず戻しもしない() -> None:
     database = _whole()
-    with pytest.raises(PermissionError):
-        set_aside(database, Place.PRODUCTION, DAY)
+    for change in (set_aside, put_back):
+        with pytest.raises(PermissionError):
+            change(database, Place.PRODUCTION, DAY)
     assert predicted_on(database, DAY)
 
 
 def test_よけるとその日だけ書き直せるようになる() -> None:
     database = _whole()
-    set_aside(database, Place.STAGING, NEXT)
-    assert predicted_on(database, DAY)
+    save_prediction(database, replace(PREDICTION, game_id="g2", game_date=NEXT), NOW)
+    save_review(database, replace(REVIEW, game_id="g2", game_date=NEXT), NOW)
+    save_kpt(database, replace(KPT, game_id="g2"), NEXT, NEXT)
+    save_comment(database, "central", NEXT, LINE)
+    others = stored_on(database, NEXT)
     set_aside(database, Place.STAGING, DAY)
-    assert reviewed_since(database, DAY) == frozenset()
+    assert not stored_on(database, DAY)
     assert not comments_between(database, "central", DAY, NEXT)
+    # ほかの日の分は、反省も一言も、そのまま残る
+    assert stored_on(database, NEXT) == others
+    assert database.raw.execute("SELECT game_id FROM kpts").fetchall() == [("g2",)]
+    assert comments_between(database, "central", NEXT, NEXT + timedelta(days=1)) == (LINE.text,)
     assert save_prediction(database, BARE, NOW)
+    put_back(database, Place.STAGING, DAY)
+    assert stored_on(database, NEXT) == others
 
 
 def test_予想を書けなければ答え合わせと反省も一緒に戻す() -> None:
@@ -61,7 +71,7 @@ def test_予想を書けなければ答え合わせと反省も一緒に戻す()
     before = stored_on(database, DAY)
     set_aside(database, Place.STAGING, DAY)
     save_prediction(database, BARE, NOW + timedelta(hours=1))
-    assert put_back(database, DAY, ["central"]) == ["g1", "central"]
+    assert put_back(database, Place.STAGING, DAY, ["central"]) == ["g1", "central"]
     assert stored_on(database, DAY) == before
     assert not without_kpt(database)
     assert comments_between(database, "central", DAY, NEXT) == (LINE.text,)
@@ -73,7 +83,7 @@ def test_答え合わせだけを書けなくても前の予想と一緒に戻�
     set_aside(database, Place.STAGING, DAY)
     save_prediction(database, PREDICTION, NOW + timedelta(hours=1))
     save_review(database, replace(REVIEW, writing=None), NOW)
-    assert put_back(database, DAY) == ["g1"]
+    assert put_back(database, Place.STAGING, DAY) == ["g1"]
     assert stored_on(database, DAY) == before
 
 
@@ -82,7 +92,7 @@ def test_前にも文がなければ新しい方を残す() -> None:
     save_prediction(database, BARE, NOW)
     set_aside(database, Place.STAGING, DAY)
     save_prediction(database, BARE, NOW + timedelta(hours=1))
-    assert not put_back(database, DAY)
+    assert not put_back(database, Place.STAGING, DAY)
     assert stored_on(database, DAY)["g1"].predicted_at == NOW + timedelta(hours=1)
 
 
@@ -93,7 +103,7 @@ def test_途中で止まった日をまた最初から書き直しても前の�
     save_prediction(database, PREDICTION, NOW + timedelta(hours=1))
     set_aside(database, Place.STAGING, DAY)
     save_prediction(database, BARE, NOW + timedelta(hours=2))
-    assert put_back(database, DAY) == ["g1"]
+    assert put_back(database, Place.STAGING, DAY) == ["g1"]
     assert stored_on(database, DAY) == before
 
 
@@ -103,7 +113,7 @@ def test_書き直せた日をまた書き直すときは新しい方をよけ�
         set_aside(database, Place.STAGING, DAY)
         save_comment(database, "central", DAY, Line(text, NPB))
     set_aside(database, Place.STAGING, DAY)
-    assert put_back(database, DAY, ["central"]) == ["central"]
+    assert put_back(database, Place.STAGING, DAY, ["central"]) == ["central"]
     assert comments_between(database, "central", DAY, NEXT) == ("3回目",)
 
 
@@ -113,7 +123,7 @@ def test_前の答え合わせが採点だけなら予想だけを戻す() -> No
     save_review(database, replace(REVIEW, writing=None), NOW)
     set_aside(database, Place.STAGING, DAY)
     save_prediction(database, BARE, NOW)
-    assert put_back(database, DAY) == ["g1"]
+    assert put_back(database, Place.STAGING, DAY) == ["g1"]
     # 答え合わせは、もう一度書かせられる
     assert reviewed_since(database, DAY) == frozenset()
 

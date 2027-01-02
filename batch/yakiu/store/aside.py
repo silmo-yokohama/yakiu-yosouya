@@ -8,6 +8,7 @@ from datetime import date
 
 from yakiu.domain.usage import Place
 from yakiu.store.database import Cursor, Database, Value, transaction
+from yakiu.store.writings import is_bare, json_text
 
 type _Rows = dict[str, list[Value]]
 
@@ -25,9 +26,7 @@ TABLES = {
 
 def set_aside(database: Database, here: Place, day: date) -> None:
     """その日の予想、答え合わせ、反省、一言をよけて、書き直せるようにする。本番では使わない。"""
-    if here is Place.PRODUCTION:
-        message = "公開した予想は消さない"
-        raise PermissionError(message)
+    _refuse_production(here)
     with transaction(database) as cursor:
         kept = _kept_on(cursor, day)
         for entry_id, shown in _shown_on(cursor, day).items():
@@ -38,18 +37,19 @@ def set_aside(database: Database, here: Place, day: date) -> None:
                 _drop(cursor, entry_id, day)
                 cursor.execute(
                     "INSERT INTO set_aside (entry_id, day, body) VALUES (%s, %s, %s)",
-                    (entry_id, day, json.dumps(rows, default=_plain, ensure_ascii=False)),
+                    (entry_id, day, json_text(rows)),
                 )
             _clear(cursor, entry_id, day)
 
 
-def put_back(database: Database, day: date, missing: Iterable[str] = ()) -> list[str]:
+def put_back(database: Database, here: Place, day: date, missing: Iterable[str] = ()) -> list[str]:
     """文を書けなかった試合を、よけた方に文が多ければ元に戻し、その番号を返す。
 
     前の回で書けなかった試合も戻せるように、残した行を見て選ぶ。
     missing は、書けなくても行が残らないもの（リーグの一言）。
-    答え合わせは予想を採点した文なので、片方だけを戻さず、試合ごとにまとめて入れ替える。
+    答え合わせは予想を採点した文なので、片方だけを戻さず、試合ごとにまとめて入れ替える。本番では使わない。
     """
+    _refuse_production(here)
     done = []
     with transaction(database) as cursor:
         kept, shown = _kept_on(cursor, day), _shown_on(cursor, day)
@@ -71,6 +71,12 @@ def put_back(database: Database, day: date, missing: Iterable[str] = ()) -> list
     return done
 
 
+def _refuse_production(here: Place) -> None:
+    if here is Place.PRODUCTION:
+        message = "公開した予想は書き換えない"
+        raise PermissionError(message)
+
+
 def _kept_on(cursor: Cursor, day: date) -> dict[str, _Rows]:
     cursor.execute("SELECT entry_id, body FROM set_aside WHERE day = %s", (day,))
     return {str(entry_id): json.loads(str(body)) for entry_id, body in cursor.fetchall()}
@@ -90,9 +96,8 @@ def _shown_on(cursor: Cursor, day: date) -> dict[str, _Rows]:
 
 
 def _is_bare(table: str, row: list[Value]) -> bool:
-    """材料だけの予想か、採点だけの答え合わせか。どちらも、書き出しが空で残る。"""
     columns = TABLES[table]
-    return "opening" in columns and not row[columns.index("opening")]
+    return "opening" in columns and is_bare(row[columns.index("opening")])
 
 
 def _texts(rows: _Rows) -> int:
@@ -110,10 +115,3 @@ def _clear(cursor: Cursor, entry_id: str, day: date) -> None:
 
 def _drop(cursor: Cursor, entry_id: str, day: date) -> None:
     cursor.execute("DELETE FROM set_aside WHERE entry_id = %s AND day = %s", (entry_id, day))
-
-
-def _plain(value: object) -> str:
-    """日付と時刻を、そのまま入れ直せる文字にする。"""
-    if isinstance(value, date):
-        return value.isoformat()
-    raise TypeError

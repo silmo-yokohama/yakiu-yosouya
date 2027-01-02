@@ -239,12 +239,12 @@ def test_書き直しで文を書けなければ前の文に戻す() -> None:
     world.preview(*REPLIES)
     # 予想と一言2つが、どれも書けない。答え合わせは前のものが戻るので、頼まない
     done = world.preview(*[TimeoutError("x")] * 3)
-    assert [len(x.kept) for x in (done.predictions, done.reviews, done.comments)] == [1, 0, 2]
+    assert len(done.restored) == 3
     assert world.put[1] == world.put[0]
     # 予想は書けても、答え合わせを書けなければ、予想も前のものに戻す
     other = {**WITH_FIGURES, "teaser": {"text": "先発が粘るやろ。", "facts": ["f2"]}}
     done = world.preview(other, CLEAN, *[TimeoutError("x")] * 3)
-    assert (len(done.predictions.written), len(done.reviews.kept)) == (1, 1)
+    assert (len(done.predictions.written), len(done.restored)) == (1, 3)
     assert world.put[2] == world.put[0]
 
 
@@ -257,7 +257,7 @@ def test_書けないまま途中で止まっても続きで前の文に戻す(m
         with pytest.raises(KeyboardInterrupt):
             world.preview(TimeoutError("x"))
     done = world.preview(*REPLIES[4:], wanted=DAY + timedelta(days=GAMES - 2), more=True)
-    assert len(done.predictions.kept) == 1
+    assert len(done.restored) == 1
     assert world.put[1] == world.put[0]
 
 
@@ -273,7 +273,7 @@ def test_続きの回で答え合わせを書けなくても前の文に戻す()
     world.preview(other, CLEAN, clock=clock)
     day = DAY + timedelta(days=GAMES - 2)
     done = world.preview(TimeoutError("x"), *REPLIES[4:], wanted=day, more=True)
-    assert len(done.reviews.kept) == 1
+    assert len(done.restored) == 1
     assert world.put[2] == world.put[0]
 
 
