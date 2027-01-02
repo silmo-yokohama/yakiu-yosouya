@@ -2,7 +2,7 @@
 // 仕様: SCR-fans
 // 顔の上に、球団の色の帽子か、予想屋のかぶり物を重ねる
 import type { Face } from "../domain/faces";
-import { PICTURES } from "../domain/pictures";
+import { layersOf, PICTURES } from "../domain/pictures";
 import { TEAMS } from "../domain/teams";
 import type { TeamCode } from "../domain/teams";
 
@@ -26,23 +26,21 @@ const FACE_NAMES: Record<Face, string> = {
   closed: "目をとじている",
   angry: "怒っている",
 };
-const { width, height } = PICTURES.headSize;
-const layers = [
-  PICTURES.faces[face],
-  team ? PICTURES.caps[team] : PICTURES.seerHood,
-  PICTURES.front[face],
-].filter((src) => src !== undefined);
+const { headSize, headWindow } = PICTURES;
 const who = team ? `${TEAMS[team].name}のファン` : "予想屋";
 ---
 
 <span
   class:list={["character", { flip }]}
-  style={{ width: `${size}px` }}
+  style={{
+    width: `${size}px`,
+    aspectRatio: `${headWindow.width} / ${headWindow.height}`,
+  }}
   role="img"
   aria-label={`${FACE_NAMES[face]}${who}`}
 >
-  {layers.map((src) => (
-    <img src={src} alt="" width={width} height={height} />
+  {layersOf(PICTURES, face, team).map((src) => (
+    <img src={src} alt="" {...headSize} loading="lazy" decoding="async" />
   ))}
 </span>
 
@@ -52,7 +50,6 @@ const who = team ? `${TEAMS[team].name}のファン` : "予想屋";
     display: block;
     flex: none;
     overflow: hidden;
-    aspect-ratio: 114 / 100;
   }
   .flip {
     transform: scaleX(-1);

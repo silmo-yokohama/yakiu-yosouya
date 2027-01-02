@@ -24,6 +24,8 @@ export interface Pictures {
   readonly front: Readonly<Partial<Record<Face, string>>>;
   /** 顔、帽子、かぶり物の絵の大きさ */
   readonly headSize: Size;
+  /** 顔を見せる窓の比。はみ出した下の側（胸から下）は見せない */
+  readonly headWindow: Size;
   /** 占い師の格好をした予想屋の全身 */
   readonly seer: string;
   readonly seerSize: Size;
@@ -47,13 +49,14 @@ export const OWN: Pictures = {
   seerHood: ADDRESS.picture("hood"),
   front: {},
   headSize: { width: 114, height: 100 },
+  headWindow: { width: 114, height: 100 },
   seer: ADDRESS.picture("seer"),
   seerSize: { width: 154, height: 200 },
   credit: "キャラクターの絵: このサイトで描いたもの",
 };
 
 /** 使っている素材の番号。配布元の決まりで、ページに出す */
-const MATERIALS = [
+export const MATERIALS = [
   "nc364280",
   "nc302828",
   "nc200171",
@@ -72,6 +75,7 @@ export const PLACED: Pictures = {
   seerHood: ADDRESS.placedPicture("hood"),
   front: { fire: ADDRESS.placedPicture("flames") },
   headSize: { width: 300, height: 304 },
+  headWindow: { width: 114, height: 100 },
   seer: ADDRESS.placedPicture("seer"),
   seerSize: { width: 480, height: 715 },
   credit: `キャラクターの絵: ニコニ・コモンズの素材に帽子や衣装を重ねています（${MATERIALS.join("、")}）`,
@@ -79,3 +83,26 @@ export const PLACED: Pictures = {
 
 /** いま画面に出す絵 */
 export const PICTURES: Pictures = PLACED;
+
+/** 一覧にある絵の住所を全部並べる */
+export const addressesOf = (pictures: Pictures): string[] => [
+  ...Object.values(pictures.faces),
+  ...Object.values(pictures.caps),
+  ...Object.values(pictures.front),
+  pictures.seer,
+  pictures.seerHood,
+];
+
+/** 顔に重ねる絵を、下から順に並べる。team が空なら予想屋 */
+export function layersOf(
+  pictures: Pictures,
+  face: Face,
+  team?: TeamCode,
+): string[] {
+  const front = pictures.front[face];
+  return [
+    pictures.faces[face],
+    team ? pictures.caps[team] : pictures.seerHood,
+    ...(front ? [front] : []),
+  ];
+}
