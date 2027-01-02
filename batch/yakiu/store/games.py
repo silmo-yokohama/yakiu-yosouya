@@ -22,7 +22,7 @@ from yakiu.domain.game import (
     Side,
     Status,
 )
-from yakiu.store.database import Cursor, Database, Row, transaction
+from yakiu.store.database import Cursor, Database, Row, day_of, transaction
 
 # ビジターが先に攻めるので、並びもビジターを先にする
 _ORDER = {side.value: order for order, side in enumerate(Side)}
@@ -148,7 +148,7 @@ def last_day(database: Database, until: date) -> date | None:
             (until,),
         )
         rows = cursor.fetchall()
-    return _day(rows[0][0]) if rows else None
+    return day_of(rows[0][0]) if rows else None
 
 
 def unsettled(database: Database, until: date) -> Mapping[GameKey, Status]:
@@ -256,7 +256,7 @@ def finished_between(database: Database, first: date, before: date) -> tuple[Gam
                 competition=Competition(str(row[6])),
                 place=str(row[4]),
                 status=Status(str(row[5])),
-                ended_on=_day(row[7]),
+                ended_on=day_of(row[7]),
                 home_runs=_int(row[8]),
                 visitor_runs=_int(row[9]),
                 innings=tuple(
@@ -286,15 +286,8 @@ def _int(value: object) -> int:
     return value
 
 
-def _day(value: object) -> date:
-    if not isinstance(value, date):
-        message = "データベースの、日付のはずの項目が日付ではない"
-        raise TypeError(message)
-    return value
-
-
 def _key(row: Row) -> GameKey:
-    return GameKey(_day(row[0]), str(row[1]), str(row[2]), _int(row[3]))
+    return GameKey(day_of(row[0]), str(row[1]), str(row[2]), _int(row[3]))
 
 
 def _batting(row: Row) -> BattingLine:

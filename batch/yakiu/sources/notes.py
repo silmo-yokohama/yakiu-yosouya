@@ -11,11 +11,16 @@ import re
 import unicodedata
 from collections.abc import Callable, Collection, Iterator
 from datetime import date
+from http.client import HTTPException
 from itertools import combinations
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
 from yakiu.domain.periods import has_only_periods
+from yakiu.sources.fetch import OK, Opener
 
+# 予定タスクが書くブランチ。公開のリポジトリなので、鍵なしで読める
+NOTES_HOST = "raw.githubusercontent.com"
+NOTES_BRANCH = "morning-notes"
 # 大きさ、長さ、数の線は、ARC-notes の表のとおり
 MAX_BYTES = 200_000
 FACT_LETTERS = 60
@@ -42,12 +47,22 @@ class _ShapeError(ValueError):
     """決めた形に合わない。この項目を捨てる。"""
 
 
+def take_notes(day: date, opener: Opener) -> bytes | None:
+    """day の朝のファイルを取る。まだないか、つながらなければ空。"""
+    path = f"/silmo-yokohama/yakiu-yosouya/{NOTES_BRANCH}/notes/{day.isoformat()}.json"
+    try:
+        status, body = opener(NOTES_HOST, path)
+    except (OSError, HTTPException):
+        return None
+    return body if status == OK else None
+
+
 def read_notes(
     body: bytes, day: date, *, players: Collection[str], games: Collection[str]
 ) -> Notes | None:
     """day の朝に書かれたファイルを読む。ファイルごと捨てたら空。
 
-    players と games は、調べるように頼んだ選手と試合。
+    players と games は、理由か反省を待っている選手と試合。
     """
     if len(body) > MAX_BYTES:
         return None
@@ -113,12 +128,17 @@ def _apart(one: str, other: str) -> bool:
 
 def _kpt(row: object, games: Collection[str]) -> Kpt:
     one = _table(row, {"gameId", "keep", "problem", "try"})
-    return Kpt(
+    kpt = Kpt(
         _known(one["gameId"], games),
         tuple(_text(x, KPT_LETTERS) for x in _list(one["keep"], KPT_ITEMS)),
         tuple(_text(x, KPT_LETTERS) for x in _list(one["problem"], KPT_ITEMS)),
         tuple(_try(x) for x in _list(one["try"], KPT_ITEMS)),
     )
+    # 残すと済みになり、もう頼まなくなる
+    if not (kpt.keep or kpt.problem or kpt.tries):
+        message = "反省が1つもない"
+        raise _ShapeError(message)
+    return kpt
 
 
 def _try(row: object) -> Try:
@@ -158,8 +178,8 @@ def _text(value: object, letters: int) -> str:
 
 
 def _known(value: object, asked: Collection[str]) -> str:
-    """頼んだ選手か試合の番号。"""
+    """待っている選手か試合の番号。"""
     if not isinstance(value, str) or value not in asked:
-        message = "頼んでいない番号"
+        message = "待っていない番号"
         raise _ShapeError(message)
     return value

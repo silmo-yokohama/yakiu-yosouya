@@ -143,7 +143,7 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 
 1件が、1試合の KPT。`written_on` は受け取った朝の日。`body` は `keep`、`problem`、`tries` の JSON。
 
-- **書き直すとき:** 同じ `game_id` なら、新しい方になる
+- **書き直すとき:** 表の上では、同じ `game_id` なら新しい方になる。ただし、朝の受け取りは KPT のない試合だけを残すので、一度受け取った試合は変わらない（[ARC-notes](architecture.md#arc-notes-朝の調べ物の-json-の形)）
 - 公開しない [再生](../specs/flows/replay.md) で同じ日を書き直すときは、古い予想への反省なので一緒に消す
 
 ## DAT-spending AI に使った額
