@@ -8,7 +8,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from yakiu.domain.periods import PERIOD_UNITS, even_periods
+from yakiu.domain.periods import PERIOD_UNITS, SCORE_DASHES, even_periods
 
 # 数字の後ろに付く言葉。長いものから先に見る
 _UNITS = (
@@ -30,7 +30,7 @@ _SAME = {
 _AMOUNT = re.compile(rf"([+±−-]?)(\d+(?:\.\d+)?|\.\d+)({'|'.join(_UNITS)})?")
 _COMMA = re.compile(r"(?<=\d),(?=\d{3})")
 # スコア。ホームの得点を先に書く決まりなので、並びまで比べる
-_SCORE = re.compile(r"(\d+)\s*[-−–ー対]\s*(\d+)")
+_SCORE = re.compile(rf"(\d+)\s*[{SCORE_DASHES}対]\s*(\d+)")
 _WARI = re.compile(r"(?<!\d)(\d)割(?:(\d)分)?(?:(\d)厘)?")
 # 「2点台」は、2以上3未満のどの数でもよい
 _RANGE = re.compile(r"(\d+)点台")

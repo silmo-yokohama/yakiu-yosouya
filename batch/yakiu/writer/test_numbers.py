@@ -4,7 +4,7 @@
 
 import pytest
 
-from yakiu.domain.periods import PERIOD_UNITS, has_only_periods
+from yakiu.domain.periods import DASH_UNITS, PERIOD_UNITS, SCORE_DASHES, has_only_periods
 from yakiu.writer.numbers import amounts, unknown_numbers
 
 FACTS = (
@@ -111,11 +111,11 @@ def test_離脱の理由にある期間の数を別の話に使わせない(reas
     assert not unknown_numbers(f"{reason}やて", [reason])
 
 
-@pytest.mark.parametrize("dash", ["-", "−", "–", "ー", "〜", "~"])
+@pytest.mark.parametrize("dash", [*SCORE_DASHES, "〜", "~"])
 @pytest.mark.parametrize("unit", [*PERIOD_UNITS, "ヵ月"])
 def test_受け取ってよい幅の数には必ず期間の言葉が付く(dash: str, unit: str) -> None:
     fact = f"2{dash}3{unit}"
-    if dash in "〜~" or unit in {"週間", "か月", "ヵ月", "日間"}:
+    if dash not in SCORE_DASHES or unit in {*DASH_UNITS, "ヵ月"}:
         assert has_only_periods(fact)
         assert all(x.unit for x in amounts(fact))
         assert unknown_numbers("2-3", [fact])
