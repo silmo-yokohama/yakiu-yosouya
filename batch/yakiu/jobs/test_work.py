@@ -241,10 +241,17 @@ def test_試しに書かせるのは検証環境だけで置き場がなけれ�
 
 def test_試した結果は数と額だけを返す(monkeypatch: pytest.MonkeyPatch) -> None:
     done = Done(written=["g1"], bare={"g2": "見本の理由"})
-    monkeypatch.setattr(
-        work, "preview", lambda *_, **__: Shown(date(2031, 5, 3), done, Done(), Done())
-    )
-    answer = run(Office(Place.STAGING, copies=EmptyShelf()).desk, {"job": "preview"})
+
+    def write(
+        _studio: object, _copies: object, put: Callable[[str], None], **_options: object
+    ) -> Shown:
+        put("{}")
+        return Shown(date(2031, 5, 3), done, Done(), Done())
+
+    monkeypatch.setattr(work, "preview", write)
+    office = Office(Place.STAGING, copies=EmptyShelf())
+    answer = run(office.desk, {"job": "preview"})
+    assert office.data == {SITE_FILE: "{}"}
     assert answer["試した日"] == "2031-05-03"
     counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 0}
     assert answer["予想"] == counts

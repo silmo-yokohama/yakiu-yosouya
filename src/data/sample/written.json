@@ -79,7 +79,7 @@
           "includesLastSeason": false,
           "materials": [
             {
-              "label": "普段の得点",
+              "label": "チームの力",
               "kind": "base",
               "inScore": true,
               "runs": {
@@ -93,7 +93,7 @@
               "sources": ["npb"]
             },
             {
-              "label": "先発投手",
+              "label": "先発と相手打線",
               "kind": "adjust",
               "inScore": true,
               "runs": {

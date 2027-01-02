@@ -54,8 +54,3 @@ def find_bucket(ssm: "SSMClient", name: str | None) -> str | None:
         return None
     found = ssm.get_parameters(Names=[name])["Parameters"]
     return found[0]["Value"] if found else None
-
-
-def put_data(client: Bucket, bucket: str, name: str, text: str) -> None:
-    """組み立てに渡すデータを、前の分と入れ替える。"""
-    client.put_object(Bucket=bucket, Key=name, Body=text.encode(ENCODING))

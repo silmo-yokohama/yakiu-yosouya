@@ -51,7 +51,8 @@ EVEN_RUNS = 0.03
 WEEKDAYS = "月火水木金土日"
 INNINGS_FOR_ERA = 9
 
-_PART_NAMES = {
+# 点数に入れる材料の呼び名（PRC-estimate）。AI に渡す文にも、画面にも、この名前で出す
+PART_NAMES = {
     Material.TEAM: "チームの力",
     Material.STARTER: "先発と相手打線",
     Material.PARK: "球場とホーム",
@@ -231,7 +232,7 @@ def _forecast_facts(plan: DayPlan, forecast: Forecast) -> Iterator[_Finding]:
         if part.material is Material.ABSENCE and not part.home and not part.visitor:
             continue
         gap = part.home - part.visitor
-        name = _PART_NAMES[part.material]
+        name = PART_NAMES[part.material]
         if abs(gap) < EVEN_RUNS:
             yield _Finding(f"{name}: 互角")
         else:

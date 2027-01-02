@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from botocore.exceptions import ClientError
 
-from yakiu.store.copies import SITE_FILE, Body, Copies, find_bucket, put_data
+from yakiu.store.copies import SITE_FILE, SWITCHES_FILE, Body, Copies, find_bucket
 
 if TYPE_CHECKING:
     from types_boto3_ssm import SSMClient
@@ -44,10 +44,9 @@ def test_読む権限がないときは置いていないと見なさない() ->
         Copies(Shelf("AccessDenied"), "見本の置き場").read("a/b.html")
 
 
-def test_組み立てに渡すデータは決めた名前で置く() -> None:
-    shelf = Shelf()
-    put_data(shelf, "見本の置き場", SITE_FILE, "{}")
-    assert shelf.files == {("見本の置き場", "site.json"): b"{}"}
+def test_組み立てに渡すデータの名前は組み立ての側と同じ() -> None:
+    # infra/build/data.test.ts も、同じ2つの文字で確かめている
+    assert (SITE_FILE, SWITCHES_FILE) == ("site.json", "switches.json")
 
 
 class Parameters:

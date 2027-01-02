@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import GameRecord, ScheduledGame, Side
+from yakiu.domain.materials import PART_NAMES
 from yakiu.domain.scoring import Score, lineup_hits, score_of
 from yakiu.domain.source import Source
 from yakiu.domain.standings import results_of, savings_line, standings
@@ -28,34 +29,39 @@ type Json = Mapping[str, object]
 class _Words:
     """材料の行に出す、決まった言葉。"""
 
-    label: str
     method: str
     # 元の数字を言葉にした材料がないときに出す
     lead: str = ""
+    sources: Sequence[Source] = (Source.NPB,)
 
 
 _IN_SCORE = {
     Material.TEAM: _Words(
-        "普段の得点",
         "今季の平均得点、平均失点とリーグ平均の差を、半分だけ信じて足す",
         "リーグの平均得点に、両チームの打線と守りの力を足し引きした数字",
     ),
     Material.STARTER: _Words(
-        "先発投手", "先発の力をリーグ平均と比べ、投げそうな回のぶんだけ、相手の得点を増減する"
+        "先発の力をリーグ平均と比べ、投げそうな回のぶんだけ、相手の得点を増減する"
     ),
     Material.PARK: _Words(
-        "球場とホーム",
         "ホームの差はどの試合も同じ。球場の点の入りやすさは両方に掛ける",
         "ホームのチームに差を付け、球場の点の入りやすさを足し引きする",
     ),
+    Material.ABSENCE: _Words(
+        "休む選手と代わりに出る選手の、1試合あたりの WAR の差を、点に直して半分だけ信じる",
+        "休む選手の代わりに出る選手との、力の差のぶんを足し引きする",
+        (Source.NPB, Source.BASEMENT),
+    ),
 }
+# 理由にだけ使う材料の呼び名。並べる順でもある
 _REFERENCE = {
-    Material.MATCHUP: _Words("今季の対戦", "点数に入れない"),
-    Material.FORM: _Words("最近の勢い", "点数に入れない"),
-    Material.BULLPEN: _Words("救援の疲れ", "点数に入れない"),
-    Material.JINX: _Words("ジンクス", "点数に入れない"),
+    Material.MATCHUP: "今季の対戦",
+    Material.FORM: "最近の勢い",
+    Material.BULLPEN: "救援の疲れ",
+    Material.JINX: "ジンクス",
 }
-_LABELS = {x: y.label for x, y in (_IN_SCORE | _REFERENCE).items()}
+_NOT_IN_SCORE = _Words("点数に入れない")
+_LABELS = PART_NAMES | _REFERENCE
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,16 +139,18 @@ def _leads(facts: Iterable[Mapping[str, object]], material: Material) -> str:
     return "\n".join(str(x["text"]) for x in facts if x["material"] == material)
 
 
-def _material(words: _Words, lead: str, runs: Json, lineup: object, **kind: object) -> Json:
+def _material(
+    label: str, words: _Words, lead: str, runs: Json, lineup: object = None, **kind: object
+) -> Json:
     return {
-        "label": words.label,
+        "label": label,
         **kind,
         "runs": runs,
         "lead": lead or words.lead,
         "rows": [],
         "lineup": lineup,
         "method": words.method,
-        "sources": _NPB,
+        "sources": [x.value for x in words.sources],
     }
 
 
@@ -155,8 +163,12 @@ def _scored(
     """点数に入れた材料。最初の行に、リーグの平均得点を含める。"""
     for material, words in _IN_SCORE.items():
         first, part = material is Material.TEAM, parts[material]
+        # 計算していない欠場を0点の行で出すと、休む選手がいないと確かめたように見える
+        if material is Material.ABSENCE and not part["home"] and not part["visitor"]:
+            continue
         start = base if first else 0
         yield _material(
+            PART_NAMES[material],
             words,
             _leads(facts, material),
             _pair(start + part["home"], start + part["visitor"]),
@@ -168,10 +180,10 @@ def _scored(
 
 def _reference(facts: Sequence[Mapping[str, object]]) -> Iterable[Json]:
     """理由にだけ使った材料。"""
-    for material, words in _REFERENCE.items():
+    for material, label in _REFERENCE.items():
         lead = _leads(facts, material)
         if lead:
-            yield _material(words, lead, _pair(0, 0), None, kind="adjust", inScore=False)
+            yield _material(label, _NOT_IN_SCORE, lead, _pair(0, 0), kind="adjust", inScore=False)
 
 
 def _prediction_writing(writing: Mapping[str, object]) -> Json:

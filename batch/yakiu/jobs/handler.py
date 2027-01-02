@@ -17,7 +17,7 @@ from yakiu.jobs.work import Answer, Desk, Event, run
 from yakiu.sources.fetch import NpbPages
 from yakiu.store.clusters import read_clusters
 from yakiu.store.connect import connect
-from yakiu.store.copies import Copies, find_bucket, put_data
+from yakiu.store.copies import Copies, find_bucket
 from yakiu.store.usage import read_usage
 from yakiu.writer import claude
 
@@ -72,9 +72,7 @@ def handler(event: Event, context: Context) -> Answer:
             ),
             open_pages=lambda limit: NpbPages(limit, time.sleep),
             copies=Copies(boto3.client("s3"), bucket) if bucket else None,
-            put_data=(lambda name, text: put_data(boto3.client("s3"), data, name, text))
-            if data
-            else None,
+            put_data=Copies(boto3.client("s3"), data).write if data else None,
             remaining=lambda: context.get_remaining_time_in_millis() / 1000,
             alert=alert,
             today=now.astimezone(ZoneInfo("Asia/Tokyo")).date(),
