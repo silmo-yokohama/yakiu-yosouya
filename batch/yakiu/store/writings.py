@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
 from yakiu.domain.estimate import Part
-from yakiu.domain.game import Side, Starter
+from yakiu.domain.game import RosterMove, Side, Starter
 from yakiu.domain.lineup import Batter
 from yakiu.domain.materials import LineupRow
 from yakiu.domain.odds import Chance
@@ -38,6 +38,8 @@ class Prediction:
     lineups: Mapping[Side, Sequence[Batter]]
     # lineups と同じ並びの、画面に出す成績
     batters: Mapping[Side, Sequence[LineupRow]]
+    # 直近に抜けた選手と、その理由、出典
+    absent: Mapping[Side, Sequence[RosterMove]]
     facts: tuple[Fact, ...]
     written: WrittenPrediction | None
     # 予想したスコアが出る確率（%）

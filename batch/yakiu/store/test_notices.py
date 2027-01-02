@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.game import GameKey, MoveKind, RosterMove, ScheduledGame, Side, Starter, Status
-from yakiu.domain.notes import Absence
+from yakiu.domain.notes import Absence, Link
 from yakiu.store.games import save_schedule
 from yakiu.store.notes import save_absence
 from yakiu.store.notices import moves_between, save_moves, save_starters, starters_on
@@ -42,7 +42,8 @@ def test_抜けた理由はその朝までに分かった分だけを同じ日�
     save_moves(
         database, [later, RosterMove(DAY, "kmm", MoveKind.REMOVED, "2", "見本 次郎", "捕手")]
     )
-    save_absence(database, Absence("1", "右ひじの張り", ()), DAY, NEXT + timedelta(days=1))
+    link = Link("見本スポーツ", "https://example.com/1", "example.com")
+    save_absence(database, Absence("1", "右ひじの張り", (link,)), DAY, NEXT + timedelta(days=1))
     # 次の日の朝には、まだ分かっていない
     assert {x.reason for x in moves_between(database, DAY, NEXT)} == {""}
     # 分かった朝も、そのあとの朝も、同じ理由を使う
@@ -54,3 +55,4 @@ def test_抜けた理由はその朝までに分かった分だけを同じ日�
             (DAY, MoveKind.REMOVED, "2"): "",
             (NEXT, MoveKind.REMOVED, "1"): "",
         }
+        assert all(x.links == ((link,) if x.reason else ()) for x in found)

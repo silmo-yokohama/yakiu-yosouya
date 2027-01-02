@@ -12,7 +12,7 @@ from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side
 from yakiu.domain.league import league_facts
 from yakiu.domain.lineup import Batter, predict_lineup
 from yakiu.domain.lineup import Matchup as Pairing
-from yakiu.domain.materials import day_text, lineup_rows, materials_of
+from yakiu.domain.materials import absent_of, day_text, lineup_rows, materials_of
 from yakiu.domain.odds import BIG_MARGIN, ScoreOdds
 from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
@@ -141,6 +141,7 @@ def _prepare(
         starters=plan.starters,
         lineups=lineups,
         batters=lineup_rows(plan, lineups, morning.past),
+        absent=absent_of(plan, morning.moves),
         facts=materials.facts,
         written=None,
     )

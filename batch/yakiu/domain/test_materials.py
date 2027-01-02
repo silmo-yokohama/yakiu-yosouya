@@ -24,6 +24,7 @@ from yakiu.domain.game import (
 from yakiu.domain.lineup import Batter
 from yakiu.domain.materials import (
     Materials,
+    absent_of,
     day_text,
     innings_text,
     lineup_rows,
@@ -233,6 +234,24 @@ def test_公示は直近1週間だけを載せる() -> None:
     assert "新しい人（投手）" in text
     assert "古い人" not in text
     assert "今日の人" not in text
+
+
+def test_抜けて戻っていない選手をチームごとに並べる() -> None:
+    def move(days: int, name: str, kind: MoveKind, team: str = "db") -> RosterMove:
+        return RosterMove(KEY.game_date - timedelta(days=days), team, kind, name, name, "投手")
+
+    gone = move(7, "抜けた人", MoveKind.REMOVED)
+    other = move(1, "相手の人", MoveKind.REMOVED, "c")
+    moves = (
+        move(8, "古い人", MoveKind.REMOVED),
+        gone,
+        move(5, "戻った人", MoveKind.REMOVED),
+        move(2, "戻った人", MoveKind.REGISTERED),
+        other,
+        move(1, "別の試合の人", MoveKind.REMOVED, "t"),
+        move(0, "今日の人", MoveKind.REMOVED),
+    )
+    assert absent_of(PLAN, moves) == {Side.HOME: (gone,), Side.VISITOR: (other,)}
 
 
 @pytest.mark.parametrize(

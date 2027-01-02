@@ -105,7 +105,7 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 - **書き換えない:** 同じ `game_id` の件があれば、何もしない。公開しない [再生](../specs/flows/replay.md) で同じ日を動かし直すときだけ、消して書き直す。本番では、消す関数が断る
 - `home_runs` と `visitor_runs` は、予想したスコア。文を外し、材料と計算だけを出した試合では空
 - `theory` は理屈の名前、`opening` は書き出し。次の予想へ渡し、同じものが続くのを防ぐ
-- `body` は、ページに出す中身を1つにまとめた JSON。得点の見込み、勝つ確率、予告先発、予測したスタメン、材料、文。形の正本は [writings.py](../../batch/yakiu/store/writings.py) の `Prediction`。文の1つずつに、使った数字の取得元が付く。取得元を [止めた](../specs/flows/stop.md) ときに、その文だけを外すため
+- `body` は、ページに出す中身を1つにまとめた JSON。得点の見込み、勝つ確率、予告先発、予測したスタメン、直近に抜けた選手と理由と出典、材料、文。形の正本は [writings.py](../../batch/yakiu/store/writings.py) の `Prediction`。文の1つずつに、使った数字の取得元が付く。取得元を [止めた](../specs/flows/stop.md) ときに、その文だけを外すため
 
 ## DAT-reviews 答え合わせ
 

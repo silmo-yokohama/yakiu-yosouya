@@ -1,5 +1,6 @@
 # 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay
 # 設計: DAT-predictions, DAT-reviews, DAT-comments
+import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -7,8 +8,9 @@ import pytest
 
 from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.estimate import Material, Part
-from yakiu.domain.game import Side, Starter
+from yakiu.domain.game import MoveKind, RosterMove, Side, Starter
 from yakiu.domain.lineup import Batter
+from yakiu.domain.notes import Link
 from yakiu.domain.odds import Chance
 from yakiu.domain.pick import Pick
 from yakiu.domain.scoring import Mark, Score
@@ -76,6 +78,7 @@ PREDICTION = Prediction(
     starters=(STARTER,),
     lineups=LINEUPS,
     batters={},
+    absent={},
     facts=(Fact("f1", "防御率1.50", NPB),),
     written=WRITTEN,
 )
@@ -90,6 +93,23 @@ def test_公開した予想は書き換えない() -> None:
         Score(3, 2), (STARTER,), LINEUPS, WRITTEN.writing.reasons
     )
     assert predicted_on(database, DAY) == {"g1": Told(Score(3, 2), timid=True)}
+
+
+def test_抜けた選手の理由と出典も予想と一緒に残る() -> None:
+    database = MemoryDatabase()
+    link = Link("見本スポーツ", "https://example.com/1", "example.com")
+    gone = RosterMove(
+        DAY, "db", MoveKind.REMOVED, "1", "見本 太郎", "投手", "右ひじの張り", (link,)
+    )
+    save_prediction(database, replace(PREDICTION, absent={Side.HOME: (gone,)}), NOW)
+    kept = json.loads(stored_on(database, DAY)["g1"].prediction)["absent"]["home"]
+    assert [(x["name"], x["reason"], x["links"]) for x in kept] == [
+        (
+            "見本 太郎",
+            "右ひじの張り",
+            [{"name": "見本スポーツ", "url": "https://example.com/1", "site": "example.com"}],
+        )
+    ]
 
 
 def test_本番では公開した予想を消せない() -> None:
