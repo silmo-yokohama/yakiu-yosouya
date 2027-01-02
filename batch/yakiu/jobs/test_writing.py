@@ -158,7 +158,6 @@ def test_最後の回で時間が足りなければ採点だけを残す() -> No
     assert write_reviews(short, RESULTS[:1], last_try=False).left
     assert not reviewed_since(database, DAY)
     assert write_reviews(short, RESULTS[:1], last_try=True).bare
-    assert short.pen.misses == {"答え合わせ: 時間が足りない": 1}
     assert reviewed_since(database, DAY)
 
 

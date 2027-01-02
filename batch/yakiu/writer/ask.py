@@ -2,7 +2,6 @@
 # 設計: ARC-services, ARC-guards
 """Claude API に、決めた形の返事を1回頼む。使った額を、そのたびに残す。"""
 
-from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import uuid4
@@ -51,15 +50,14 @@ class Pen:
     ledger: Ledger
     main: str = MAIN_MODEL
     light: str = LIGHT_MODEL
-    # 書き直しと失敗のわけと、その回数。文の中身は入れない
-    misses: Counter[str] = field(default_factory=Counter)
+    # 書いた文が確かめを通らなかった回ごとの、頼みごとと、直す所の種類
+    misses: list[tuple[str, frozenset[str]]] = field(default_factory=list)
 
     def level(self) -> Level:
         """止める線に届いていたら、例外にする。"""
         level = self.ledger.level()
         if level is Level.STOPPED:
             message = "AI の文に使った額が、止める線に届いた"
-            self.misses["額が止める線に届いた"] += 1
             raise StoppedWritingError(message)
         return level
 
@@ -108,17 +106,17 @@ def ask[Reply](pen: Pen, question: Question[Reply]) -> Reply:
     except (APIStatusError, WorkloadIdentityError) as error:
         # 断られた呼び出しと、合札をもらえずに呼べなかったものには、額がかからない
         record(NOTHING)
-        raise _unusable(pen, question, type(error).__name__) from error
+        raise UnusableReplyError(_why(question, type(error).__name__)) from error
     except (APIConnectionError, ValueError, TypeError, AttributeError) as error:
         if isinstance(error.__cause__, NoIdentityError):
             record(NOTHING)
-            raise _unusable(pen, question, "身分証をもらえない") from error
+            raise UnusableReplyError(_why(question, "身分証をもらえない")) from error
         # 返事が途中で切れたか、形に合わない。形の違う返事を SDK が読むと、型の例外になる。
         # 使った量を読めないので、仮の額のままにする
-        raise _unusable(pen, question, type(error).__name__) from error
+        raise UnusableReplyError(_why(question, type(error).__name__)) from error
     record(tokens)
     if message.stop_reason != "end_turn" or message.parsed_output is None:
-        raise _unusable(pen, question, str(message.stop_reason))
+        raise UnusableReplyError(_why(question, str(message.stop_reason)))
     return message.parsed_output
 
 
@@ -127,7 +125,6 @@ def _most_tokens(question: Question[object]) -> int:
     return len((question.role + question.text).encode()) + 4_000
 
 
-def _unusable(pen: Pen, question: Question[object], reason: str) -> UnusableReplyError:
+def _why(question: Question[object], reason: str) -> str:
     # 返事の中身は書かない。記録に残るため
-    pen.misses[f"{question.purpose}: 返事を使えない（{reason}）"] += 1
-    return UnusableReplyError(f"{question.purpose}の返事を使えない（{reason}）")
+    return f"{question.purpose}の返事を使えない（{reason}）"

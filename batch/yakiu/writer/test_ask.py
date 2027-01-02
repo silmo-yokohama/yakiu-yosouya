@@ -85,9 +85,8 @@ def test_80ドルを超えた日は軽いモデルで書く() -> None:
 def test_止める線に届いていたら呼ばない() -> None:
     claude = ScriptedClaude()
     with pytest.raises(StoppedWritingError):
-        ask(pen := Pen(claude.client, Book(Level.STOPPED)), QUESTION)
+        ask(Pen(claude.client, Book(Level.STOPPED)), QUESTION)
     assert not claude.calls
-    assert pen.misses.total() == 1
 
 
 @pytest.mark.parametrize("stop", ["refusal", "schema_enforcement_failed", "max_tokens"])
@@ -96,9 +95,8 @@ def test_最後まで書けていない返事は使わず額は残す(stop: str)
     book = Book()
     reply = claude_reply({"type": "text", "text": text}, stop=stop)
     with pytest.raises(UnusableReplyError, match=stop):
-        ask(pen := Pen(ScriptedClaude(reply).client, book), QUESTION)
+        ask(Pen(ScriptedClaude(reply).client, book), QUESTION)
     assert len(book.calls) == 1
-    assert pen.misses == {f"{QUESTION.purpose}: 返事を使えない（{stop}）": 1}
 
 
 @pytest.mark.parametrize(

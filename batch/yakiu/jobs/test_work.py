@@ -35,6 +35,7 @@ class Office:
         copies: Shelf | None = None,
     ) -> None:
         self.alerts: list[str] = []
+        self.notes: list[str] = []
         self.data: dict[str, str] = {}
         self.pages: list[str] = []
         self.limits: list[int] = []
@@ -49,6 +50,7 @@ class Office:
             put_data=self.data.__setitem__,
             remaining=lambda: 1800,
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
+            note=self.notes.append,
             today=today,
             now=lambda: datetime(2031, 5, 3, 2, tzinfo=UTC),
         )
@@ -239,14 +241,17 @@ def test_試しに書かせるのは検証環境だけで置き場がなけれ�
     assert office.claude_calls == 0
 
 
-def test_試した結果は数と額だけを返す(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_試した結果は日付と数と額だけを返しわけは中の記録に残す(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     done = Done(written=["g1"], bare={"g2": "見本の理由"})
 
     def write(
         studio: Studio, _copies: object, put: Callable[[str], None], **_options: object
     ) -> Shown:
         put("{}")
-        studio.pen.misses["予想: 長さ"] += 2
+        for found in ({"長さ", "色の印"}, {"長さ"}):
+            studio.pen.misses.append(("予想", frozenset(found)))
         return Shown(date(2031, 5, 3), done, Done(), Done())
 
     monkeypatch.setattr(work, "preview", write)
@@ -256,6 +261,9 @@ def test_試した結果は数と額だけを返す(monkeypatch: pytest.MonkeyPa
     assert answer["試した日"] == "2031-05-03"
     counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 0}
     assert answer["予想"] == counts
-    assert answer["書き直しと失敗のわけ"] == {"予想: 長さ": 2}
+    assert answer["確かめを通らなかった回数"] == 2
     assert answer["今月の額（ドル）"] == 0
     assert "見本の理由" not in str(answer)
+    assert "長さ" not in str(answer)
+    (note,) = office.notes
+    assert json.loads(note) == {"わけ": {"予想: 長さ": 2, "予想: 色の印": 1, "見本の理由": 1}}

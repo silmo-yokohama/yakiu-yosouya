@@ -3,6 +3,7 @@
 """Lambda に頼める仕事。返すものは、公開の記録（GitHub の Actions）に出てもよいものだけにする。"""
 
 import json
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -54,6 +55,8 @@ class Desk:
     remaining: Callable[[], float]
     # 件名と中身を、メールで知らせる
     alert: Callable[[str, str], None]
+    # AWS の中の記録に1行残す
+    note: Callable[[str], None]
     today: date
     now: Callable[[], datetime]
 
@@ -145,7 +148,7 @@ def _claude(desk: Desk, _: Event) -> Answer:
 
 
 def _preview(desk: Desk, _: Event) -> Answer:
-    """昨季の数試合を書かせ、検証環境のページに渡す。返すのは数と額だけ。"""
+    """昨季の数試合を書かせ、検証環境のページに渡す。返すのは日付と数と額だけ。"""
     if desk.gate.here is not Place.STAGING:
         message = "試しに書かせるのは検証環境だけ"
         raise PermissionError(message)
@@ -162,6 +165,10 @@ def _preview(desk: Desk, _: Event) -> Answer:
     done = preview(studio, desk.copies, lambda text: put_data(SITE_FILE, text), here=desk.gate.here)
     after = spent_in_month(database, used_on).total
     kinds = {"予想": done.predictions, "答え合わせ": done.reviews, "一言": done.comments}
+    why = [f"{purpose}: {x}" for purpose, found in pen.misses for x in sorted(found)]
+    why += [y for x in kinds.values() for y in x.bare.values()]
+    # 返事は公開の記録に出るので、わけは AWS の中の記録にだけ残す
+    desk.note(json.dumps({"わけ": Counter(why)}, ensure_ascii=False))
     return {
         "試した日": done.day.isoformat(),
         **{
@@ -173,8 +180,7 @@ def _preview(desk: Desk, _: Event) -> Answer:
             }
             for name, x in kinds.items()
         },
-        # 種類と回数だけ。文の中身は、公開の記録に出さない
-        "書き直しと失敗のわけ": dict(pen.misses.most_common()),
+        "確かめを通らなかった回数": len(pen.misses),
         "額（ドル）": (after - before) / DOLLAR,
         "今月の額（ドル）": after / DOLLAR,
     }

@@ -203,7 +203,6 @@ def write_reviews(studio: Studio, results: Sequence[GameRecord], *, last_try: bo
             if last_try:
                 # 採点に AI は要らない。次の回がないので、採点だけでも出す
                 done.bare[game_id] = "時間が足りない"
-                studio.pen.misses["答え合わせ: 時間が足りない"] += 1
                 save_review(studio.database, Review(game_id, day, mark, None), studio.now())
             else:
                 done.left.append(game_id)

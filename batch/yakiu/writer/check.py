@@ -17,7 +17,7 @@ from yakiu.writer.style import Miss, Passage, Problem, style_problems, tidy
 TRIES = 3
 # 50ドルに早く届いたときと、80ドルを超えたときは、書き直しを1回までにする（PRC-budget）
 CAREFUL_TRIES = 2
-# 材料と食い違う文の種類
+# 数字の合わない回に数える種類（ARC-guards）。ほかは、口調や長さと同じ回数まで書き直せる
 _WRONG = frozenset({Miss.NUMBER, Miss.UNKNOWN_FACT, Miss.MISMATCH})
 # 続けてこの回数、数字が合わなければ、文を外す
 MISMATCHES = 2
@@ -103,8 +103,8 @@ def write[Draft](pen: Pen, task: Task[Draft]) -> Checked[Draft]:
             passages, problems = _by_checker(pen, task, draft, passages)
         if not problems:
             return Checked(draft, _by_place(passages))
-        kinds = {x.miss for x in problems}
-        pen.misses.update(f"{task.purpose}: {x}" for x in kinds)
+        kinds = frozenset(x.miss for x in problems)
+        pen.misses.append((task.purpose, kinds))
         wrong = bool(kinds & _WRONG)
         missed = missed + 1 if wrong else 0
         most = TRIES if pen.level() is Level.NORMAL else CAREFUL_TRIES
