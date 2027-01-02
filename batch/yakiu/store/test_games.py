@@ -7,10 +7,12 @@ from datetime import timedelta
 import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
-from yakiu.domain.game import GameRecord, ScheduledGame, Status
+from yakiu.domain.game import Competition, GameRecord, ScheduledGame, Status
 from yakiu.sources.npb_box import read_box
 from yakiu.store.database import Cursor, Value
 from yakiu.store.games import (
+    FinalScore,
+    final_scores,
     finished_between,
     games_on,
     last_day,
@@ -97,3 +99,14 @@ def test_日程を取ってある最後の日はその日を含む() -> None:
     assert last_day(database, DAY - timedelta(days=1)) is None
     assert last_day(database, DAY) == DAY
     assert last_day(database, NEXT) == DAY
+
+
+def test_記録を残し終えたその年の試合だけの得点を返す() -> None:
+    database = MemoryDatabase()
+    save_schedule(database, [ROW])
+    assert final_scores(database, DAY.year) == {}
+    save_game(database, GAME)
+    assert final_scores(database, DAY.year) == {
+        GAME.key.game_id: FinalScore(Competition.REGULAR, home_runs=1, visitor_runs=0)
+    }
+    assert final_scores(database, DAY.year - 1) == {}

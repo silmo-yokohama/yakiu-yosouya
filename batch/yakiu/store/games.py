@@ -4,6 +4,7 @@
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import date
 
 from yakiu.domain.game import (
@@ -161,6 +162,30 @@ def unsettled(database: Database, until: date) -> Mapping[GameKey, Status]:
         )
         rows = cursor.fetchall()
     return {_key(row[:4]): Status(str(row[4])) for row in rows}
+
+
+@dataclass(frozen=True, slots=True)
+class FinalScore:
+    """成立した試合の種類と得点。"""
+
+    competition: Competition
+    home_runs: int
+    visitor_runs: int
+
+
+def final_scores(database: Database, season: int) -> Mapping[str, FinalScore]:
+    """その年の、記録を残し終えた試合。試合の番号から引く。"""
+    with transaction(database) as cursor:
+        cursor.execute(
+            "SELECT game_id, competition, home_runs, visitor_runs FROM games "
+            "WHERE season = %s AND ended_on IS NOT NULL",
+            (season,),
+        )
+        rows = cursor.fetchall()
+    return {
+        str(row[0]): FinalScore(Competition(str(row[1])), _int(row[2]), _int(row[3]))
+        for row in rows
+    }
 
 
 def games_on(database: Database, day: date) -> tuple[tuple[GameKey, str], ...]:

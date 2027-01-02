@@ -3,7 +3,7 @@
 import pytest
 
 from yakiu.domain.game import HITS, NOT_AT_BAT, WALKS, Kind
-from yakiu.domain.pairing import RecordError
+from yakiu.domain.pairing import RecordError, UnknownResultError
 from yakiu.sources.npb_result import read_result
 
 # 書き方、結果、方向、打点、打数に数えるか、安打か
@@ -53,3 +53,9 @@ def test_全部の種類の結果を確かめてある() -> None:
 def test_知らない書き方は失敗する(text: str) -> None:
     with pytest.raises(RecordError):
         read_result(text)
+
+
+def test_知らない書き方は10文字までしか持ち出さない() -> None:
+    with pytest.raises(UnknownResultError) as caught:
+        read_result("見本の長い書き方がここに続く")
+    assert caught.value.word == "見本の長い書き方がこ"

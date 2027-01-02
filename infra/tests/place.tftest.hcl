@@ -65,6 +65,11 @@ run "staging_uses_only_staging_roles" {
     condition     = !contains(keys(aws_s3_bucket.main), "copies")
     error_message = "両方で使うバケットは、本番と一緒に1つだけ作る"
   }
+
+  assert {
+    condition     = !contains(keys(aws_lambda_function.batch.environment[0].variables), "COPIES_BUCKET")
+    error_message = "検証環境のプログラムに、写しの置き場を渡している"
+  }
 }
 
 run "production_uses_only_production_roles" {
@@ -92,6 +97,11 @@ run "production_uses_only_production_roles" {
   assert {
     condition     = aws_lambda_function.batch.environment[0].variables.CLUSTER_IDS == "/yakiu/prod/cluster-id/"
     error_message = "本番のプログラムに、番号を読む所を正しく渡していない"
+  }
+
+  assert {
+    condition     = contains(keys(aws_lambda_function.batch.environment[0].variables), "COPIES_BUCKET")
+    error_message = "本番のプログラムに、写しの置き場を渡していない"
   }
 }
 

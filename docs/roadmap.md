@@ -32,7 +32,7 @@
 | T1   | 土台。リポジトリ、文書、自動の検査、AI レビュー、AI の権限           | [#1](https://github.com/silmo-yokohama/yakiu-yosouya/issues/1)   | 計画の OK                                         | main                                           | 計画で済み。計画に名前のない部品だけ、マージの前に要る         | 完了   |
 | T2   | 記録の取り込みと、データの形。過去の日を動かし直す仕組み             | [#2](https://github.com/silmo-yokohama/yakiu-yosouya/issues/2)   | T1                                                | main                                           | データの形は、マージの前に要る                                 | 完了   |
 | T3   | AWS 一式を、検証環境と本番の2つ                                      | [#3](https://github.com/silmo-yokohama/yakiu-yosouya/issues/3)   | T1、AI に貸す役割                                 | main（AWS の構成は main からしか当てられない） | 承認を1回押す                                                  | 作業中 |
-| T4   | 昨季の打席の記録を、一度だけ本番に集める                             | [#4](https://github.com/silmo-yokohama/yakiu-yosouya/issues/4)   | T2、T3                                            | main（本番で動かせるのは main だけ）           | 計画で済み                                                     |        |
+| T4   | 昨季の打席の記録を、一度だけ本番に集める                             | [#4](https://github.com/silmo-yokohama/yakiu-yosouya/issues/4)   | T2、T3。請求で止まるかの試しは待たない            | main（本番で動かせるのは main だけ）           | 計画で済み                                                     | 作業中 |
 | T5   | 計算。得点の見込み、勝つ確率、スコアの振り方、スタメンの予測、採点   | [#5](https://github.com/silmo-yokohama/yakiu-yosouya/issues/5)   | T2。確かめるには T4                               | `release/v1`                                   | 計算の決まりを仕様書から変えるときだけ要る                     | 作業中 |
 | T6   | 画面。カンプD の全部                                                 | [#6](https://github.com/silmo-yokohama/yakiu-yosouya/issues/6)   | T1                                                | main                                           | 公開の前に、実物を1回                                          | 完了   |
 | T7   | 文章。予想、言い訳、ファンの反応、一言コメントと、毎朝の調べ物と反省 | [#7](https://github.com/silmo-yokohama/yakiu-yosouya/issues/7)   | T5、API クレジット                                | `release/v1`                                   | 型と口調の見本を、検証の結果と一緒に1回                        |        |
@@ -121,5 +121,6 @@
 - **予定タスクへの、前の日の結果の住所の渡し方:** 住所をリポジトリへ書かない形を選ぶ。決める時期: T7
 - **取り込みが止まった日の公示の拾い方:** 今は前の日の1枚だけを読むので、止まった日の登録と抹消は抜ける。決める時期: T8
 - **過去の年の順位予想の残し方:** 今はその年の1ページだけを作る。次の年に前の年のページを残す作りが要る。決める時期: T9
+- **検証環境への、集めた記録の渡し方:** ページの写しを読ませて作り直すか、本番が書き出した記録を読ませる。どちらも AWS の権限を足す。決める時期: 検証の前
 - **軽いモデルで書いた文章を使うか:** 決める時期: 検証の結果を見たとき。SilMo さんが決める
 - **問い合わせのフォームの作り:** 外から呼べる入口を作らない約束と両立する形を選ぶ。画面には「準備中」と出してある。決める時期: T11 の前。外のサービスを足すなら、SilMo さんの OK が要る
