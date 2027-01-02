@@ -17,7 +17,7 @@ from yakiu.sources.page import PageError
 from yakiu.store.duels import load_years
 from yakiu.store.switches import set_enabled
 
-SEASON = Season(2031, range(5, 6), 2, DAY)
+SEASON = Season(2031, range(5, 6), 3, DAY)
 
 
 class World:
@@ -31,8 +31,10 @@ class World:
         rows = [
             schedule_row(DAY, 1, (2, 1), decided=("見本", "架空")),
             schedule_row(DAY + timedelta(days=1), 2, (0, 3), decided=("架空", "見本")),
+            # 引き分けは責任投手がいない。失敗にせず、誰にも数えない
+            schedule_row(DAY + timedelta(days=2), 3, (1, 1)),
             # 公式戦のあとの試合は数えない
-            schedule_row(DAY + timedelta(days=2), 3, (1, 0), decided=("見本", "架空")),
+            schedule_row(DAY + timedelta(days=3), 4, (1, 0), decided=("見本", "架空")),
         ]
         self.site = {schedule_path(DAY): schedule_html(*rows)}
         for (name, team), pitcher in zip(TEAMS.items(), ("見本 太郎", "架空 一郎"), strict=True):
