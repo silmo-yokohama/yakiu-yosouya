@@ -1,4 +1,4 @@
-# 仕様: PRC-notes, PRC-morning
+# 仕様: PRC-notes, PRC-morning, PRC-replay
 # 設計: ARC-notes, DAT-absences, DAT-stories, DAT-kpts
 """朝の予定タスクが書いた離脱の理由、試合の因縁、KPT を受け取り、データベースに残す。"""
 

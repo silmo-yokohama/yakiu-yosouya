@@ -1,4 +1,4 @@
-# 仕様: PRC-notes, PRC-morning
+# 仕様: PRC-notes, PRC-morning, PRC-replay
 # 設計: ARC-notes
 # 架空の見本。選手、番号、報道は、どれも作り物
 import json
@@ -71,6 +71,14 @@ def test_再生では因縁だけを受け取る() -> None:
     (move,) = moves_between(database, DAY, MORNING)
     assert not move.reason
     assert without_kpt(database) == {"g1": DAY}
+
+
+def test_再生で別の日のファイルや置かれていない朝は因縁を残さない() -> None:
+    database = _database()
+    receive_stories(database, MORNING, {"g3"}, _reply(DAY.isoformat()))
+    receive_stories(database, MORNING, {"g3"}, lambda _host, _path: Reply(404, b""))
+    receive_stories(database, MORNING, {"g3"}, lambda _host, _path: Reply(200, b"{"))
+    assert stories_of(database, "g3", MORNING) == ()
 
 
 def test_別の日のファイルや置かれていない朝は何も残さず続ける() -> None:
