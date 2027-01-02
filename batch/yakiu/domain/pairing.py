@@ -13,6 +13,14 @@ class RecordError(ValueError):
     """記録の数字のつじつまが合わない。この試合は残さない。"""
 
 
+class UnknownResultError(RecordError):
+    """打席の結果の書き方を知らない。"""
+
+    def __init__(self, word: str) -> None:
+        super().__init__(f"打席の結果の書き方を知らない: {word}")
+        self.word = word
+
+
 @dataclass(frozen=True, slots=True)
 class Cell:
     """打撃成績の表の、打席1つぶんのます。"""

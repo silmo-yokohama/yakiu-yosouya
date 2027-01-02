@@ -61,4 +61,8 @@ class NpbPages:
         if status != OK:
             message = f"{path} が {status} を返した"
             raise FetchError(message)
-        return body.decode("utf-8")
+        try:
+            return body.decode("utf-8")
+        except UnicodeDecodeError as error:
+            message = f"{path} の文字を読めない"
+            raise FetchError(message) from error

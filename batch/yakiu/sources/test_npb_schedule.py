@@ -6,10 +6,11 @@ import pytest
 
 from tests.samples import DAY, TEAMS, empty_row, schedule_html, schedule_row
 from yakiu.domain.game import ScheduledGame, Status
-from yakiu.sources.npb_schedule import read_schedule, schedule_path
+from yakiu.sources.npb_schedule import read_month, read_schedule, schedule_path
 from yakiu.sources.page import PageError
 
 NEXT = DAY + timedelta(days=1)
+LATER = DAY + timedelta(days=2)
 
 
 def read(html: str, day: date = DAY) -> tuple[ScheduledGame, ...]:
@@ -24,6 +25,12 @@ def test_その日の試合だけを読む() -> None:
     )
     assert (game.home_runs, game.visitor_runs) == (2, 1)
     assert schedule_path(DAY) == "/games/2031/schedule_05_detail.html"
+
+
+def test_月の試合を日付の順に全部読む() -> None:
+    html = schedule_html(schedule_row(DAY, 4, (2, 1)), empty_row(NEXT), schedule_row(LATER, 5))
+    games = read_month(html, DAY.replace(day=1), teams=TEAMS)
+    assert [(game.key.game_date, game.key.round_no) for game in games] == [(DAY, 4), (LATER, 5)]
 
 
 def test_ダブルヘッダーは2試合になる() -> None:

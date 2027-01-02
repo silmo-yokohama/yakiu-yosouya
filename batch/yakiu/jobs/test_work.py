@@ -1,14 +1,19 @@
-# 仕様: PRC-budget, PRC-stop, PRC-trouble
+# 仕様: PRC-backfill, PRC-budget, PRC-stop, PRC-trouble
 # 設計: ARC-services, ARC-guards
+from collections.abc import Callable
 from datetime import date
 
 import pytest
 
 from tests.samples import MemoryDatabase
 from yakiu.domain.usage import Place, Usage
+from yakiu.jobs import work
+from yakiu.jobs.backfill import Library, Progress, Shelf
 from yakiu.jobs.gate import Gate, OverBudgetError
+from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.work import Desk, UnknownJobError, run
 from yakiu.sources.fetch import FetchError
+from yakiu.store.database import Database
 
 
 class Office:
@@ -19,18 +24,25 @@ class Office:
         here: Place = Place.PRODUCTION,
         page: str | None = "架空の見本",
         today: date = date(2031, 5, 3),
+        copies: Shelf | None = None,
     ) -> None:
         self.alerts: list[str] = []
         self.pages: list[str] = []
+        self.limits: list[int] = []
         self.page = page
         database = MemoryDatabase()
         used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(4e-7, 1)}
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database),
-            fetch=self.fetch,
+            open_pages=self.open_pages,
+            copies=copies,
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
             today=today,
         )
+
+    def open_pages(self, limit: int) -> Callable[[str], str]:
+        self.limits.append(limit)
+        return self.fetch
 
     def fetch(self, path: str) -> str:
         self.pages.append(path)
@@ -72,7 +84,7 @@ def test_スイッチの向きがはっきりしなければ変えない() -> No
 def test_ページは1枚だけ読み中身を返さない() -> None:
     office = Office()
     assert run(office.desk, {"job": "probe"}) == {"文字の数": 5}
-    assert len(office.pages) == 1
+    assert (office.limits, len(office.pages)) == ([1], 1)
 
 
 @pytest.mark.parametrize(
@@ -92,10 +104,11 @@ def test_試合のない月はその年の試合のある月のページを読�
     assert office.pages == [f"/games/2031/schedule_{month}_detail.html"]
 
 
-def test_検証環境からは取得元を読みに行かない() -> None:
+@pytest.mark.parametrize("job", ["probe", "backfill"])
+def test_検証環境からは取得元を読みに行かない(job: str) -> None:
     office = Office(Place.STAGING)
     with pytest.raises(PermissionError):
-        run(office.desk, {"job": "probe"})
+        run(office.desk, {"job": job})
     assert office.pages == []
 
 
@@ -112,3 +125,64 @@ def test_知らない仕事は知らせて止まる() -> None:
     with pytest.raises(UnknownJobError):
         run(office.desk, {"job": "morning"})
     assert len(office.alerts) == 1
+
+
+def test_写しの置き場がなければ記録を集め始めない() -> None:
+    office = Office()
+    with pytest.raises(RuntimeError, match="写しの置き場"):
+        run(office.desk, {"job": "backfill"})
+    assert office.pages == []
+
+
+class EmptyShelf:
+    """何も置いていない置き場。"""
+
+    def read(self, _: str) -> str | None:
+        return None
+
+    def write(self, _name: str, _text: str) -> None:
+        return
+
+
+def test_記録集めは数と読めない言葉だけを返し理由はメールで知らせる(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def collect(_database: Database, _library: Library, outcome: Outcome) -> Progress:
+        outcome.saved.append("見本1")
+        outcome.waiting["見本2"] = "続きあり"
+        outcome.rejected["見本3"] = ("得点が合わない（3 と 2）",)
+        outcome.unknown_words.add("右中？")
+        return Progress(left=9, left_in_first_part=4, differing=["見本4"])
+
+    monkeypatch.setattr(work, "collect", collect)
+    office = Office(copies=EmptyShelf())
+    assert run(office.desk, {"job": "backfill"}) == {
+        "取ったページ": 0,
+        "残した試合": 1,
+        "残せない試合": 2,
+        "読めない言葉": ["右中？"],
+        "7月5日までの残り": 4,
+        "全部の残り": 9,
+        "公式の結果と合わない試合": 1,
+    }
+    assert office.alerts == [
+        "残せない試合があった（prod） 見本2: 続きあり\n見本3: 得点が合わない（3 と 2）",
+        "公式の結果と合わない試合（prod） 見本4",
+    ]
+
+
+def test_記録集めが途中で止まってもそれまでに残せなかった試合を知らせる(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def collect(_database: Database, _library: Library, outcome: Outcome) -> Progress:
+        outcome.rejected["見本1"] = ("打点が合わない",)
+        message = "断られた"
+        raise FetchError(message)
+
+    monkeypatch.setattr(work, "collect", collect)
+    office = Office(copies=EmptyShelf())
+    with pytest.raises(FetchError):
+        run(office.desk, {"job": "backfill"})
+    first, second = office.alerts
+    assert first == "残せない試合があった（prod） 見本1: 打点が合わない"
+    assert "更新に失敗した（prod）" in second

@@ -7,7 +7,7 @@
 import re
 
 from yakiu.domain.game import Kind
-from yakiu.domain.pairing import RecordError
+from yakiu.domain.pairing import UnknownResultError
 
 # 打球の方向。左中と右中は間、線は線ぎわ
 _WHERE = "左中|右中|左線|右線|投|捕|一|二|三|遊|左|中|右"
@@ -55,6 +55,5 @@ def read_result(text: str) -> tuple[Kind, str, int]:
         return _WHOLE[body], "", rbi
     found = _CELL.fullmatch(body)
     if rbi is None or not found or found["how"] not in _BATTED:
-        message = f"打席の結果の書き方を知らない: {text[:10]}"
-        raise RecordError(message)
+        raise UnknownResultError(text[:10])
     return _BATTED[found["how"]], found["where"], rbi

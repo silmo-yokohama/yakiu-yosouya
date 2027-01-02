@@ -1,4 +1,4 @@
-# 仕様: PRC-budget
+# 仕様: PRC-backfill, PRC-budget, PRC-stop
 # 設計: ARC-services, ARC-guards
 # プログラムを手で1回動かす。main から動かすと本番、release/ で始まるブランチから動かすと検証環境
 name: Jobs
@@ -9,16 +9,37 @@ on:
       job:
         description: >-
           usage は使った量を見る。stops は止める仕掛けをわざと超えさせる。build はページを組み立てる。
-          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）
+          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）。
+          backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
+          npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるときは SilMo さんの承認を待つ
         type: choice
-        options: [usage, stops, build, probe]
+        options: [usage, stops, build, probe, backfill, npb-on, npb-off]
         required: true
 
 permissions: {}
 
 jobs:
+  # 本番で取り込みを入れるときだけ、SilMo さんの承認を待つ。切るほうは待たせない
+  approve:
+    if: github.ref == 'refs/heads/main' && inputs.job == 'npb-on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: aws-apply
+    outputs:
+      attempt: ${{ steps.approved.outputs.attempt }}
+    steps:
+      - id: approved
+        run: echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
+
+  # 承認の環境を付けると借りられる役割が変わるので、承認の job とは分ける。
+  # この job だけを再実行すると前の回の承認が残っているので、今の回の承認だけを通す
   run:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+    needs: approve
+    if: >-
+      !cancelled()
+      && (needs.approve.result == 'skipped'
+        || (needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt))
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -43,6 +64,8 @@ jobs:
         run: |
           case "${JOB}" in
             stops) infra/ci/check-stops.sh "${PLACE}" ;;
+            npb-on) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":true}' ;;
+            npb-off) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":false}' ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
             *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;
           esac

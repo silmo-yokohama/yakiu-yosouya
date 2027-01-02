@@ -9,7 +9,7 @@ from datetime import date, datetime, timedelta
 from yakiu.domain.checks import against_schedule, problems
 from yakiu.domain.ended import ended_on
 from yakiu.domain.game import ScheduledGame, Status
-from yakiu.domain.pairing import RecordError
+from yakiu.domain.pairing import RecordError, UnknownResultError
 from yakiu.domain.teams import TEAMS
 from yakiu.sources.npb_box import NotFinishedError, box_path, read_box
 from yakiu.sources.npb_moves import moves_path, read_moves
@@ -58,6 +58,8 @@ class Outcome:
     rejected: dict[str, Sequence[str]] = field(default_factory=dict)
     # 日数を過ぎても残せず、もう取り直さない試合。人が見る
     given_up: list[str] = field(default_factory=list)
+    # 読めなかった打席の結果の書き方。読める言葉に足すかを決める材料
+    unknown_words: set[str] = field(default_factory=set)
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,20 +123,20 @@ def take_results(tools: Tools, now: datetime, outcome: Outcome) -> None:
         elif key.game_date == today and row.status is Status.SCHEDULED and row.home_runs is None:
             outcome.waiting[key.game_id] = "まだ始まっていない"
         else:
-            _take_game(tools, row, outcome, now=now, before=before)
+            take_game(tools, row, outcome, ended=ended_on(key.game_date, now, before))
 
 
-def _take_game(
-    tools: Tools, row: ScheduledGame, outcome: Outcome, *, now: datetime, before: Status
-) -> None:
+def take_game(tools: Tools, row: ScheduledGame, outcome: Outcome, *, ended: date) -> None:
+    """1試合を取り、数字が全部合ったときだけ残す。終わった日は、呼ぶ側が決める（DAT-games）。"""
     key = row.key
-    done = ended_on(key.game_date, now, before)
     try:
-        game = read_box(tools.page(box_path(key)), ended_on=done, teams=tools.teams)
+        game = read_box(tools.page(box_path(key)), ended_on=ended, teams=tools.teams)
     except NotFinishedError as error:
         outcome.waiting[key.game_id] = str(error)
         return
     except RecordError as error:
+        if isinstance(error, UnknownResultError):
+            outcome.unknown_words.add(error.word)
         outcome.rejected[key.game_id] = (str(error),)
         return
     found = (*problems(game), *against_schedule(game, row))
