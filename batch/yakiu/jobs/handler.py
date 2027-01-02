@@ -75,6 +75,7 @@ def handler(event: Event, context: Context) -> Answer:
             put_data=Copies(boto3.client("s3"), data).write if data else None,
             remaining=lambda: context.get_remaining_time_in_millis() / 1000,
             alert=alert,
+            note=print,
             today=now.astimezone(ZoneInfo("Asia/Tokyo")).date(),
             now=lambda: datetime.now(UTC),
         ),

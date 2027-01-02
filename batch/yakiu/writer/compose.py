@@ -33,7 +33,9 @@ from yakiu.writer.style import (
     FAN_LIMIT,
     PREDICTION_LIMIT,
     RESULT_LIMIT,
+    Miss,
     Passage,
+    Problem,
     length,
 )
 
@@ -258,35 +260,37 @@ def _prediction_passages(draft: PredictionDraft) -> tuple[Passage, ...]:
 
 def _prediction_problems(
     draft: PredictionDraft, found: Passages, brief: PredictionBrief
-) -> Iterator[str]:
+) -> Iterator[Problem]:
     if min(draft.home_runs, draft.visitor_runs) < 0:
-        yield "得点が0より小さい"
+        yield Problem(Miss.PICK, "得点が0より小さい")
         return
-    yield from pick_problems(_pick(draft, draft.reason.text), brief.chance, brief.edges)
+    for text in pick_problems(_pick(draft, draft.reason.text), brief.chance, brief.edges):
+        yield Problem(Miss.PICK, text)
     total = sum(length(x.text) for x in found.values() if x.place.startswith(_COUNTED))
     if total > PREDICTION_LIMIT:
-        yield f"sections と closing が、合わせて{total}字ある。{PREDICTION_LIMIT}字までにする"
+        text = f"sections と closing が、合わせて{total}字ある。{PREDICTION_LIMIT}字までにする"
+        yield Problem(Miss.LENGTH, text)
     if not draft.theory.strip():
-        yield "theory が空"
+        yield Problem(Miss.EMPTY, "theory が空")
     if draft.theory.strip() in brief.today.theories:
-        yield f"theory の「{draft.theory}」は、もう使った"
+        yield Problem(Miss.REPEATED, f"theory の「{draft.theory}」は、もう使った")
     if not draft.reasons or not draft.sections:
-        yield "reasons か sections が空"
+        yield Problem(Miss.EMPTY, "reasons か sections が空")
     yield from _evidence_problems(draft, brief)
 
 
-def _evidence_problems(draft: PredictionDraft, brief: PredictionBrief) -> Iterator[str]:
+def _evidence_problems(draft: PredictionDraft, brief: PredictionBrief) -> Iterator[Problem]:
     """理由の有利なほうと図が、根拠に挙げた材料と合わない所。"""
     facts = {x.fact_id: x for x in brief.facts}
     for i, reason in enumerate(draft.reasons):
         sides = {facts[x].favors for x in reason.facts if x in facts}
         if not reason.facts:
-            yield f"reasons{i}: 根拠の材料がない"
+            yield Problem(Miss.EVIDENCE, f"reasons{i}: 根拠の材料がない")
         elif sides and _side(reason.favors) not in sides:
-            yield f"reasons{i}: 有利なほうが、根拠の材料と合わない"
+            yield Problem(Miss.EVIDENCE, f"reasons{i}: 有利なほうが、根拠の材料と合わない")
     for i, section in enumerate(draft.sections):
         if section.figure and (section.figure not in facts or not facts[section.figure].figure):
-            yield f"sections{i}: 材料「{section.figure}」に図はない"
+            yield Problem(Miss.EVIDENCE, f"sections{i}: 材料「{section.figure}」に図はない")
 
 
 def _side(favors: str) -> Side | None:
@@ -378,7 +382,7 @@ def review(pen: Pen, brief: ResultBrief) -> ResultWriting:
             facts=brief.facts,
             known=lambda _: known,
             passages=_result_passages,
-            problems=lambda draft, _: () if draft.points else ("points が空",),
+            problems=lambda draft, _: () if draft.points else (Problem(Miss.EMPTY, "points が空"),),
         ),
     )
     found = checked.passages
@@ -434,9 +438,10 @@ def comment(pen: Pen, brief: CommentBrief) -> Line:
     return _line(checked.passages["comment"], brief.facts)
 
 
-def _comment_problems(passage: Passage, brief: CommentBrief) -> Iterator[str]:
+def _comment_problems(passage: Passage, brief: CommentBrief) -> Iterator[Problem]:
     if not amounts(passage.text):
-        yield "comment: 根拠になる数字がない"
+        yield Problem(Miss.EVIDENCE, "comment: 根拠になる数字がない")
     decided = any(_DECIDED in x.text for x in brief.facts if x.fact_id in passage.cited)
     if _DECIDED_WORDS.search(passage.text) and not decided:
-        yield f"comment: 根拠の材料に「{_DECIDED}」とないのに、決まったと書いている"
+        text = f"comment: 根拠の材料に「{_DECIDED}」とないのに、決まったと書いている"
+        yield Problem(Miss.DECIDED, text)

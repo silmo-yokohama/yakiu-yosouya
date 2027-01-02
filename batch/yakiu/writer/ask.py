@@ -2,7 +2,7 @@
 # 設計: ARC-services, ARC-guards
 """Claude API に、決めた形の返事を1回頼む。使った額を、そのたびに残す。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import uuid4
 
@@ -50,6 +50,8 @@ class Pen:
     ledger: Ledger
     main: str = MAIN_MODEL
     light: str = LIGHT_MODEL
+    # 書いた文が確かめを通らなかった回ごとの、頼みごとと、直す所の種類
+    misses: list[tuple[str, frozenset[str]]] = field(default_factory=list)
 
     def level(self) -> Level:
         """止める線に届いていたら、例外にする。"""
