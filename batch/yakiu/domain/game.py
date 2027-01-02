@@ -62,6 +62,8 @@ PLAYED = (Status.FINAL, Status.CALLED)
 OPEN = (Status.SCHEDULED, Status.SUSPENDED)
 # 1つの回のアウトの数
 OUTS_PER_INNING = 3
+# 延長に入る前までの回の数
+REGULATION = 9
 
 
 class Kind(StrEnum):

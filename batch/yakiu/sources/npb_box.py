@@ -8,6 +8,7 @@ from datetime import date
 
 from yakiu.domain.game import (
     OUTS_PER_INNING,
+    REGULATION,
     BattingLine,
     Competition,
     Decision,
@@ -25,7 +26,6 @@ from yakiu.sources.npb_paths import game_path
 from yakiu.sources.npb_result import read_result
 from yakiu.sources.page import Node, PageError, number, parse, player_id
 
-REGULATION = 9
 BATTING_HEAD = ["", "守備", "選手", "打数", "得点", "安打", "打点", "盗塁"]
 PITCHING_HEAD = [
     *("", "投手", "投球数", "打者", "投球回", "安打", "本塁打", "四球", "死球", "三振"),
