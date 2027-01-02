@@ -76,7 +76,7 @@ data "aws_iam_policy_document" "batch" {
     content {
       sid       = "ReadCopies"
       actions   = ["s3:GetObject", "s3:ListBucket"]
-      resources = ["arn:aws:s3:::${local.copies_prefix}*"]
+      resources = ["arn:aws:s3:::${local.copies_base}*"]
 
       # 同じ名前で始まる、よそのアカウントの置き場には届かせない
       condition {

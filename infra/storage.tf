@@ -2,7 +2,7 @@
 # 設計: ARC-services, ARC-pages
 
 locals {
-  copies_prefix = "yakiu-shared-copies-"
+  copies_base = "yakiu-shared-copies-"
   # 本番の写しの置き場の名前。名前の終わりは作ったときに決まるので、検証環境の下に書いて渡す
   copies_name = "${local.parameters["stg"]}copies-bucket"
 
@@ -16,7 +16,7 @@ locals {
       data = "${local.name}-data-"
     },
     # 取得したページの写し。書くのは本番だけなので、本番と一緒に1つだけ作る
-    var.place == "prod" ? { copies = local.copies_prefix } : {},
+    var.place == "prod" ? { copies = local.copies_base } : {},
   )
 }
 
