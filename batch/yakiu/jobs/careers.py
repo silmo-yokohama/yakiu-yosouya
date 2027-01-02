@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 from yakiu.domain.careers import Career
 from yakiu.jobs.ingest import Tools
-from yakiu.sources.fetch import FetchError, PageLimitError
+from yakiu.sources.fetch import NOT_FOUND, FetchError, PageLimitError
 from yakiu.sources.npb_paths import player_path
 from yakiu.sources.npb_players import read_player
 from yakiu.sources.page import PageError
@@ -18,7 +18,6 @@ from yakiu.store.database import Database
 PLAYERS_A_DAY = 20
 # 読めなかった選手を、もう一度読むまでの日数
 RETRY_DAYS = 7
-NOT_FOUND = 404
 
 
 def collect_careers(

@@ -21,7 +21,7 @@ from yakiu.domain.pitches import (
     worth_going_on,
 )
 from yakiu.domain.source import Source
-from yakiu.sources.fetch import REFUSALS, FetchError, PageLimitError
+from yakiu.sources.fetch import NOT_FOUND, REFUSALS, FetchError, PageLimitError
 from yakiu.sources.page import PageError
 from yakiu.sources.robots import ROBOTS_PATH, Rule, is_allowed, rules_of
 from yakiu.sources.sportsnavi import (
@@ -39,8 +39,6 @@ from yakiu.store.switches import is_enabled
 
 # 1日に読む枚数の上限（PRC-pitches）。robots.txt と日程も数える
 PAGES_A_DAY = 20
-# robots.txt がないサイトは、何も断っていないと見る（RFC 9309）
-NOT_FOUND = 404
 _SOURCE = Source.SPORTSNAVI
 
 
@@ -122,6 +120,7 @@ class _Reader:
         try:
             text = self._take(ROBOTS_PATH)
         except FetchError as error:
+            # robots.txt がないサイトは、何も断っていないと見る（RFC 9309）
             if error.status != NOT_FOUND and error.location != NOT_FOUND_PAGE:
                 raise self._stop_for(ROBOTS_PATH, error) from error
             text = ""
