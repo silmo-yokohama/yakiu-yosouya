@@ -78,7 +78,7 @@ def loaded_of(game: GameRecord) -> tuple[Loaded, ...]:
     runs = {(x.side, x.inning): x.runs for x in game.innings}
     found = (
         _loaded(plays, runs.get(half, 0), _outs_of(game, *half))
-        for half, plays in _halves(game).items()
+        for half, plays in halves_of(game).items()
     )
     return tuple(x for x in found if x)
 
@@ -100,7 +100,7 @@ def walked_off(game: GameRecord) -> bool:
     )
 
 
-def _halves(game: GameRecord) -> Mapping[tuple[Side, int], tuple[PlateAppearance, ...]]:
+def halves_of(game: GameRecord) -> Mapping[tuple[Side, int], tuple[PlateAppearance, ...]]:
     """攻撃の回ごとの打席。"""
     plays = sorted(game.plays, key=lambda x: (x.side, x.seq))
     return {half: tuple(x) for half, x in groupby(plays, key=lambda x: (x.side, x.inning))}
@@ -170,7 +170,7 @@ def moment_texts(game: GameRecord) -> Iterator[str]:
             f"{_half(x.side, x.inning)}に{team_name(game, x.side)}が{x.runs}点を取って{x.what}{end}"
             f"。スコアは {x.home}-{x.visitor}"
         )
-    yield from _deciding_text(game, turns, names)
+    yield from _deciding_text(game, names)
     for scene in loaded_of(game):
         outs = f"{scene.outs}死" if scene.outs else "無死"
         head = f"{team_name(game, scene.side)}は{_half(scene.side, scene.inning)}に{outs}満塁"
@@ -182,27 +182,32 @@ def moment_texts(game: GameRecord) -> Iterator[str]:
         )
 
 
-def _deciding_text(
-    game: GameRecord, turns: tuple[Turn, ...], names: Mapping[str, str]
-) -> Iterator[str]:
-    """勝ったチームが、最後にリードを奪った打席。打席の記録だけで決まる回に限る。"""
+def deciding_play(game: GameRecord) -> PlateAppearance | None:
+    """勝ったチームが、最後にリードを奪った打席。打席の記録だけで決まらなければ空。"""
     winner = leader(game.home_runs or 0, game.visitor_runs or 0)
     # 勝ち負けの付いた試合で最後に形が変わった回は、勝ったチームがリードを奪った回になる
+    turns = turns_of(game)
     last = turns[-1] if turns else None
     if last is None or last.side is not winner:
-        return
-    plays = _halves(game).get((last.side, last.inning), ())
+        return None
+    plays = halves_of(game).get((last.side, last.inning), ())
     if sum(x.rbi for x in plays) != last.runs:
-        return
+        return None
     need = last.runs - abs(last.home - last.visitor) + 1
-    for count, play in enumerate(plays, 1):
-        if sum(x.rbi for x in plays[:count]) >= need:
-            yield (
-                f"決勝点は{_half(last.side, last.inning)}、{team_name(game, last.side)}の"
-                f"{names.get(play.batter_id, '')}の{'サヨナラの' if walked_off(game) else ''}"
-                f"{_WORDS.get(play.kind, '打席')}（打点{play.rbi}点）"
-            )
-            return
+    return next(
+        (play for count, play in enumerate(plays, 1) if sum(x.rbi for x in plays[:count]) >= need),
+        None,
+    )
+
+
+def _deciding_text(game: GameRecord, names: Mapping[str, str]) -> Iterator[str]:
+    play = deciding_play(game)
+    if play:
+        yield (
+            f"決勝点は{_half(play.side, play.inning)}、{team_name(game, play.side)}の"
+            f"{names.get(play.batter_id, '')}の{'サヨナラの' if walked_off(game) else ''}"
+            f"{_WORDS.get(play.kind, '打席')}（打点{play.rbi}点）"
+        )
 
 
 def _half(side: Side, inning: int) -> str:

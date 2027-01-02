@@ -6,7 +6,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import httpx2
 from anthropic import Anthropic
@@ -352,3 +352,41 @@ sqlite3.register_converter(
     "DATE", lambda raw: datetime.fromisoformat(raw.decode()).replace(tzinfo=UTC).date()
 )
 sqlite3.register_converter("BOOLEAN", lambda raw: raw == b"1")
+
+
+def navi_week_html(day: date, *games: tuple[int, str, str]) -> str:
+    """架空の、スポーツナビの1週間の日程。試合は day の日だけ。番号と、2球団の短い呼び名。"""
+    rows = "".join(
+        f"""<tr>{{head}}<td><div class="bb-scheduleTable__homeName">
+<a href="/t/1">{home}</a></div>
+<a href="/npb/game/{number}/index">見本</a>
+<div class="bb-scheduleTable__awayName"><a href="/t/2">{visitor}</a></div></td></tr>"""
+        for number, home, visitor in games
+    )
+    monday = day - timedelta(days=day.weekday())
+    bodies = ""
+    for one in (monday + timedelta(days=x) for x in range(7)):
+        head = f"<th>{one.month}月{one.day}日（見）</th>"
+        body = rows.replace("{head}", head, 1).replace("{head}", "") if one == day else ""
+        bodies += f"<tbody>{body or f'<tr>{head}<td>試合はありません</td></tr>'}</tbody>"
+    other = '<!-- 架空の見本 --><a href="/npb/game/999/index">見本</a>'
+    return f'{other}<table id="wk_sche">{bodies}</table>'
+
+
+def navi_at_bat_html(
+    batter: str, pitcher: str, *pitches: tuple[str, str], last: str = "見本", bottom: bool = False
+) -> str:
+    """架空の、スポーツナビの1打席のページ。pitches は球種と球速、last は最後の球の結果。
+
+    裏の回は、打者が左に来る。
+    """
+    rows = "".join(
+        f"<tr>{_cells([i, i + 40, kind, speed, last if i == len(pitches) else 'ボール'])}</tr>"
+        for i, (kind, speed) in enumerate(pitches, 1)
+    )
+    people = [("投手", pitcher), ("打者", batter)][:: -1 if bottom else 1]
+    heads = "".join(f'<th colspan="2">{x}</th>' for x, _ in people)
+    names = "".join(f'<td><a href="/p/1">{x}</a></td><td>右</td>' for _, x in people)
+    return f"""<!-- 架空の見本 --><table><tr><th>見本</th></tr></table>
+<table id="gm_rslt"><tr>{heads}</tr><tr>{names}</tr></table>
+<table><tr><th colspan="2">投球数</th>{_cells(["球種", "球速", "結果"], "th")}</tr>{rows}</table>"""

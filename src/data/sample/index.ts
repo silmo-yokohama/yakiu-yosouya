@@ -100,6 +100,6 @@ export function sampleSite(scene: Scene): Loaded {
         through === null ? null : { writtenOn: through, finished },
       ),
     },
-    switches: { npb: scene !== "stopped", basement: true },
+    switches: { npb: scene !== "stopped", basement: true, sportsnavi: true },
   };
 }

@@ -51,10 +51,10 @@ def take_notes(day: date, opener: Opener) -> bytes | None:
     """day の朝のファイルを取る。まだないか、つながらなければ空。"""
     path = f"/silmo-yokohama/yakiu-yosouya/{NOTES_BRANCH}/notes/{day.isoformat()}.json"
     try:
-        status, body = opener(NOTES_HOST, path)
+        reply = opener(NOTES_HOST, path)
     except (OSError, HTTPException):
         return None
-    return body if status == OK else None
+    return reply.body if reply.status == OK else None
 
 
 def read_notes(

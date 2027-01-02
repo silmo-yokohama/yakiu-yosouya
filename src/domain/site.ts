@@ -10,7 +10,7 @@ export type IsoDate = string;
 export type IsoMinute = string;
 
 /** 止めるスイッチのある取得元（DAT-switches） */
-export type Source = "npb" | "basement";
+export type Source = "npb" | "basement" | "sportsnavi";
 
 export type Side = "home" | "visitor";
 

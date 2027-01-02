@@ -14,7 +14,11 @@ def test_件がなければ止まっている() -> None:
 def test_取得元ごとに入れて切れる() -> None:
     database = MemoryDatabase()
     set_enabled(database, Source.NPB, enabled=True)
-    assert switches_of(database) == {Source.NPB: True, Source.BASEMENT: False}
+    assert switches_of(database) == {
+        Source.NPB: True,
+        Source.BASEMENT: False,
+        Source.SPORTSNAVI: False,
+    }
     assert is_enabled(database, Source.NPB)
     assert not is_enabled(database, Source.BASEMENT)
     set_enabled(database, Source.NPB, enabled=False)
