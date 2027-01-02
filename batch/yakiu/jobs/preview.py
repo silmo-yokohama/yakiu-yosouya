@@ -1,5 +1,5 @@
 # 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop, PRC-budget
-# 設計: ARC-services, ARC-pages, DAT-aside
+# 設計: ARC-services, ARC-pages, ARC-notes, DAT-aside, DAT-stories
 """昨季の1日分の試合を書かせ、検証環境のページで見られるようにする。公開はしない。
 
 動かすたびに1日ずつ増え、前に書かせた日は、過去の答え合わせからたどれる。
@@ -19,6 +19,7 @@ from yakiu.jobs.backfill import LAST_SEASON, CopiesOnly, Shelf, restore
 from yakiu.jobs.backfill import Season as Collected
 from yakiu.jobs.duels import collect_duels
 from yakiu.jobs.ingest import Outcome
+from yakiu.jobs.notes import receive_stories
 from yakiu.jobs.replay import replay
 from yakiu.jobs.routine import request_text
 from yakiu.jobs.site import Comment, Season, game_of, site_text, standings_of
@@ -30,10 +31,11 @@ from yakiu.jobs.writing import (
     write_predictions,
     write_reviews,
 )
+from yakiu.sources.fetch import Opener, open_page
 from yakiu.store.aside import put_back, set_aside
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.database import Database
-from yakiu.store.games import finished_between
+from yakiu.store.games import finished_between, games_on
 from yakiu.store.switches import switches_of
 from yakiu.store.writings import comments_between, stored_on
 
@@ -71,6 +73,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     more: bool = False,
     season: Collected = LAST_SEASON,
     teams: Mapping[str, str] = TEAMS,
+    opener: Opener = open_page,
 ) -> Shown:
     """朝の予想から夜の答え合わせまでを書き、前に書いた日と一緒に画面に渡す。
 
@@ -89,6 +92,8 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     take_aside(lambda: collect_awards(database, page), lambda _why: None)
     opening = rows[0].key.game_date
     day = _playable(database, opening, rows[-1].key.game_date, wanted)
+    # その日の朝に調べた形のファイルがあれば、因縁を話に使う。取得元のページは読まない
+    receive_stories(database, day, {key.game_id for key, _ in games_on(database, day)}, opener)
     whole = replay(database, day, since=opening)
     past = whole.morning.past
     # 先発が分からない試合は、記録を残せなかった試合なので選ばない

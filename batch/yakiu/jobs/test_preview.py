@@ -13,7 +13,7 @@ import pytest
 from tests.samples import DAY, TEAMS, MemoryDatabase, ScriptedClaude, home_win, schedule_html
 from tests.samples import schedule_row as row
 from yakiu.domain.game import MoveKind, RosterMove
-from yakiu.domain.notes import Absence, Link, Story
+from yakiu.domain.notes import Absence, Link
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.jobs.awards import AWARD_YEARS
@@ -23,12 +23,12 @@ from yakiu.jobs.ingest import StoppedError
 from yakiu.jobs.preview import NOTICE, Shown, preview
 from yakiu.jobs.test_writing import CLEAN, PREDICTION
 from yakiu.jobs.writing import Studio
-from yakiu.sources.fetch import NPB_HOST
+from yakiu.sources.fetch import NPB_HOST, Reply
 from yakiu.sources.npb_awards import awards_path
 from yakiu.sources.npb_schedule import schedule_path
 from yakiu.sources.sportsnavi import week_path
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
-from yakiu.store.notes import save_absence, save_stories
+from yakiu.store.notes import save_absence
 from yakiu.store.notices import save_moves
 from yakiu.store.pages import Page, State, save_page
 from yakiu.store.spending import book_for
@@ -93,6 +93,8 @@ class World:
         save_absence(self.database, Absence(gone[0].player_id, "右ひじの張り", LINKS), DAY, DAY)
         self.put: list[str] = []
         self.asked: list[str] = []
+        # その日の朝のファイル。ふだんの再生にはない
+        self.notes = Reply(404, b"")
         self.claude = ScriptedClaude()
 
     def _keep(self, name: str, text: str) -> None:
@@ -119,6 +121,7 @@ class World:
             more=more,
             season=Season(2031, range(5, 6), GAMES, DAY),
             teams={name: CODES[code] for name, code in TEAMS.items()},
+            opener=lambda _host, _path: self.notes,
         )
 
 
@@ -151,10 +154,16 @@ def _save_pitches(database: MemoryDatabase, day: date) -> None:
         save_page(database, Source.SPORTSNAVI, path, day, Page(State.READ, json.dumps(each)))
 
 
-def _with_story(database: MemoryDatabase, day: date) -> Mapping[str, object]:
-    """その日の試合に因縁を1つ残し、それを話した予想の返事を返す。"""
-    game_id = f"{day.isoformat()}-db-c-04"
-    save_stories(database, game_id, [Story(game_id, "架空の見本は、古巣との対決", LINKS)], day)
+def _with_story(world: World, day: date) -> Mapping[str, object]:
+    """その日の朝のファイルに因縁を1つ置き、それを話した予想の返事を返す。"""
+    links = [{"name": x.name, "url": x.url} for x in LINKS]
+    story = {
+        "gameId": f"{day.isoformat()}-db-c-04",
+        "fact": "架空の見本は、古巣との対決",
+        "links": links,
+    }
+    body = {"date": day.isoformat(), "absences": [], "stories": [story], "kpt": []}
+    world.notes = Reply(200, json.dumps(body).encode())
     told = {"title": "古巣", "body": "燃えんわけないやろ", "facts": ["f21"], "figure": ""}
     return {**WITH_FIGURES, "sections": [*SECTIONS, told]}
 
@@ -164,7 +173,7 @@ def test_記録のそろった最後の日を書いて画面のデータにす�
     day = DAY + timedelta(days=GAMES - 2)
     _save_pitches(world.database, day)
     extra = {"extra": {"text": "架空の見本の138kmや", "facts": ["f1"]}}
-    first = _with_story(world.database, day)
+    first = _with_story(world, day)
     done = world.preview(first, *REPLIES[1:4], extra, CLEAN, *REPLIES[4:])
     assert done.day == day
     assert [len(x.written) for x in (done.predictions, done.reviews, done.comments)] == [1, 1, 2]
