@@ -1,6 +1,5 @@
 # 設計: ARC-guards, ARC-overview
 # AWS の構成を、検証環境、本番の順に当てる。手順は docs/operations/runbook.md
-# 全部消すときと、新しいサービスを使い始めるときだけ、SilMo さんが承認を押すまで待つ
 name: Infra
 run-name: ${{ inputs.mode == 'delete' && format('{0} を全部消す', inputs.place) || 'AWS の構成を当てる' }}
 

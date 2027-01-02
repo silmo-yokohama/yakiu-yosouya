@@ -495,13 +495,21 @@ describe("infra.yml の承認の仕掛け", () => {
     expect(applying).toContain(
       "APPROVED: ${{ needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt }}",
     );
-    expect(applying).toContain(
-      "if: inputs.mode == 'delete' && env.APPROVED != 'true'",
-    );
     for (const place of ["stg", "prod"])
       expect(applying).toContain(
         `APPROVED_SERVICES: \${{ env.APPROVED == 'true' && needs.look.outputs.${place} || '' }}\n        run: infra/ci/apply.sh ${place} apply\n`,
       );
+  });
+
+  it("消すときは、今の回の承認がなければ、役割を借りる前に止まる", () => {
+    const guard = applying.search(
+      / {8}if: inputs\.mode == 'delete' && env\.APPROVED != 'true'\n {8}run: \|\n {10}echo .+\n {10}exit 1\n/,
+    );
+    expect(guard).toBeGreaterThan(-1);
+    expect(applying.indexOf("infra/ci/login.sh")).toBeGreaterThan(guard);
+    expect(applying.indexOf('apply.sh "${PLACE}" delete')).toBeGreaterThan(
+      guard,
+    );
   });
 
   it("見る job と当てる job は、同じ環境で、今の main を取る", () => {
@@ -514,9 +522,13 @@ describe("infra.yml の承認の仕掛け", () => {
     expect(workflow.match(/actions\/checkout/g)).toHaveLength(1);
   });
 
-  it("消すときは、打った言葉を最初に確かめる", () => {
-    expect(look.split("    steps:\n")[1]).toMatch(
-      /^ {6}- name: 消すときの確かめ\n {8}if: inputs.mode == 'delete'\n/,
+  it("消すときは、打った言葉を最初に確かめ、違えば止まる", () => {
+    const first = look.split("    steps:\n")[1]?.split(/\n {6}(?=[-#])/)[0];
+    expect(first).toMatch(
+      /^ {6}- name: 消すときの確かめ\n {8}if: inputs\.mode == 'delete'\n/,
+    );
+    expect(first).toMatch(
+      / {10}if \[ "\$\{CONFIRM\}" != "\$\{PLACE\} を消す" \]; then\n {12}echo .+\n {12}exit 1\n {10}fi$/,
     );
   });
 });
