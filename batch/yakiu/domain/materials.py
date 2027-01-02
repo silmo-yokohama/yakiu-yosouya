@@ -42,6 +42,8 @@ FORM_GAMES = 10
 # これより少ない打数や試合からは、調子やジンクスを言わない。1本、1勝で大きく振れるため
 HOT_AT_BATS = 10
 FACED_AT_BATS = 5
+# その相手に1回投げただけでは、相性とは言わない
+VERSUS_OUTINGS = 2
 JINX_GAMES = 5
 SHOWN_BATTERS = 3
 # 公示を材料に載せる日数
@@ -269,7 +271,25 @@ def _starter_facts(
     if not starter.player_id:
         yield _Finding(f"{who}: 今季の登板なし")
         return
-    yield _Finding(f"{who}: {_season_text([line for _, line in _outings(starter, games)])}")
+    season = _outings(starter, games)
+    yield _Finding(
+        f"{who}: 今季{_pitching_text([x for _, x in season])}"
+        if season
+        else f"{who}: 今季の登板なし"
+    )
+    opponent = plan.key.team_of(starter.side.other)
+    met: list[PitchingLine] = []
+    others: list[PitchingLine] = []
+    for game, line in season:
+        # 今季の途中で移った投手が、今日の相手で投げた試合は、相手との成績に入れない
+        faced = game.key.side_of(opponent) is line.side.other
+        (met if faced else others).append(line)
+    if len(met) >= VERSUS_OUTINGS:
+        era = _era(others)
+        yield _Finding(
+            f"{who}の今季の{_name(opponent)}戦: {_pitching_text(met)}"
+            + (f"。ほかの相手には防御率{era}" if era else "")
+        )
     outings = _outings(starter, every)
     recent = [(game, line) for game, line in outings if line.line_no == 1][-STARTER_GAMES:]
     if recent:
@@ -287,14 +307,12 @@ def _starter_facts(
         yield _Finding(f"{who}: 前の登板から中{rest}日")
 
 
-def _season_text(rows: Sequence[PitchingLine]) -> str:
-    """今季の成績。"""
-    if not rows:
-        return "今季の登板なし"
+def _pitching_text(rows: Sequence[PitchingLine]) -> str:
+    """投げた試合を合わせた成績。"""
     wins, losses = (sum(x.decision is y for x in rows) for y in (Decision.WIN, Decision.LOSS))
     era = _era(rows)
     return (
-        f"今季{len(rows)}試合に登板、{wins}勝{losses}敗、{innings_text(sum(x.outs for x in rows))}"
+        f"{len(rows)}試合に登板、{wins}勝{losses}敗、{innings_text(sum(x.outs for x in rows))}"
         + (f"、防御率{era}" if era else "")
         + f"、{sum(x.strikeouts for x in rows)}奪三振"
     )

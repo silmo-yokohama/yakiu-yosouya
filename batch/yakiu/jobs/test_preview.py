@@ -100,8 +100,8 @@ REVIEW = {
 WITH_FIGURES = {
     **PREDICTION,
     "sections": [
-        {"title": "打線", "body": "先発に合っとる", "facts": ["f9"], "figure": "f9"},
-        {"title": "勢い", "body": "ここまで負けなしや", "facts": ["f15"], "figure": "f15"},
+        {"title": "打線", "body": "先発に合っとる", "facts": ["f10"], "figure": "f10"},
+        {"title": "勢い", "body": "ここまで負けなしや", "facts": ["f17"], "figure": "f17"},
     ],
 }
 CENTRAL = {"comment": {"text": "DeNA、4勝0敗は草", "facts": ["f1"]}}
