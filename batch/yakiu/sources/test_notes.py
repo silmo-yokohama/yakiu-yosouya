@@ -26,7 +26,9 @@ KPT: dict[str, object] = {
 
 def _read(body: object) -> Notes:
     text = json.dumps(body, ensure_ascii=False).encode()
-    return read_notes(text, DAY, players={"90000001", "90000002"}, games={GAME})
+    notes = read_notes(text, DAY, players={"90000001", "90000002"}, games={GAME})
+    assert notes is not None
+    return notes
 
 
 def _file(absences: object = (), kpt: object = (), day: str = "2031-05-04") -> dict[str, object]:
@@ -34,7 +36,10 @@ def _file(absences: object = (), kpt: object = (), day: str = "2031-05-04") -> d
 
 
 def test_決めた形の理由と反省を読む() -> None:
-    links = tuple(Link(x["name"], x["url"]) for x in LINKS)
+    links = (
+        Link("架空新聞", "https://news.example.com/a?id=1", "news.example.com"),
+        Link("見本スポーツ", "https://www.example.org/b", "example.org"),
+    )
     assert _read(_file([ABSENCE], [KPT])) == Notes(
         (Absence("90000001", "右ひじの張り", links),),
         (Kpt(GAME, ("先発の読み",), (), (Try("救援の疲れを重く見る", TryState.TRYING),)),),
@@ -48,6 +53,7 @@ def _padded(size: int) -> bytes:
 
 def test_大きさの上限ちょうどなら読む() -> None:
     notes = read_notes(_padded(200_000), DAY, players={"90000001"}, games=set())
+    assert notes is not None
     assert len(notes.absences) == 1
 
 
@@ -79,7 +85,21 @@ def test_大きさの上限ちょうどなら読む() -> None:
     ],
 )
 def test_ファイルの形が違えば何も受け取らない(body: bytes) -> None:
-    assert read_notes(body, DAY, players={"90000001"}, games=set()) == Notes(dropped=1)
+    assert read_notes(body, DAY, players={"90000001"}, games=set()) is None
+
+
+def test_調べ物も反省もない日のファイルは読めたと返す() -> None:
+    assert _read(_file()) == Notes()
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [("news.example.com", "sports.example.com"), ("example.com", "badexample.com")],
+)
+def test_片方がもう片方の下にない入口は別のサイトと数える(one: str, other: str) -> None:
+    links = [{"name": "x", "url": f"https://{x}/a"} for x in (one, other)]
+    (absence,) = _read(_file([{**ABSENCE, "links": links}])).absences
+    assert [x.site for x in absence.links] == [one, other]
 
 
 @pytest.mark.parametrize(

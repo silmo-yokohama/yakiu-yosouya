@@ -10,8 +10,11 @@ from enum import StrEnum
 class Link:
     """出典。"""
 
+    # 報道の名前。AI が書いたもので、住所と合うとは限らない
     name: str
     url: str
+    # 住所から取った、サイトの入口の名前。先頭の www. は除く
+    site: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +52,7 @@ class Kpt:
 
 @dataclass(frozen=True, slots=True)
 class Notes:
-    """1日ぶんの調べ物と反省。dropped は、形が合わずに捨てた数。"""
+    """1日ぶんの調べ物と反省。dropped は、捨てた選手と試合の数。"""
 
     absences: tuple[Absence, ...] = ()
     kpts: tuple[Kpt, ...] = ()

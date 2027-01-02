@@ -15,7 +15,7 @@ from itertools import combinations
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
 
-# 1日ぶんのファイルの大きさ。超えたら読まない
+# 大きさ、長さ、数の線は、ARC-notes の表のとおり
 MAX_BYTES = 200_000
 FACT_LETTERS = 60
 NAME_LETTERS = 30
@@ -43,18 +43,21 @@ class _ShapeError(ValueError):
 
 def read_notes(
     body: bytes, day: date, *, players: Collection[str], games: Collection[str]
-) -> Notes:
-    """day の朝に書かれたファイルを読む。players と games は、調べるように頼んだ選手と試合。"""
+) -> Notes | None:
+    """day の朝に書かれたファイルを読む。ファイルごと捨てたら空。
+
+    players と games は、調べるように頼んだ選手と試合。
+    """
     if len(body) > MAX_BYTES:
-        return Notes(dropped=1)
+        return None
     try:
         # 深い入れ子は RecursionError になる
         whole = _table(json.loads(body), {"date", "absences", "kpt"})
         if whole["date"] != day.isoformat():
-            return Notes(dropped=1)
+            return None
         absence_rows, kpt_rows = _list(whole["absences"]), _list(whole["kpt"])
     except (ValueError, RecursionError):
-        return Notes(dropped=1)
+        return None
     absences = {x.player_id: x for x in _each(absence_rows, lambda row: _absence(row, players))}
     kpts = {x.game_id: x for x in _each(kpt_rows, lambda row: _kpt(row, games))}
     return Notes(
@@ -76,7 +79,8 @@ def _each[T](rows: list[object], read: Callable[[object], T]) -> Iterator[T]:
 def _absence(row: object, players: Collection[str]) -> Absence:
     one = _table(row, {"playerId", "fact", "links"})
     links = tuple(_link(x) for x in _list(one["links"], MAX_LINKS))
-    if not any(_apart(_host(x.url), _host(y.url)) for x, y in combinations(links, 2)):
+    # 報道2か所で一致したときだけ、事実として書く（PRC-notes）
+    if not any(_apart(x.site, y.site) for x, y in combinations(links, 2)):
         message = "出典が2か所ない"
         raise _ShapeError(message)
     return Absence(_known(one["playerId"], players), _text(one["fact"], FACT_LETTERS), links)
@@ -85,18 +89,15 @@ def _absence(row: object, players: Collection[str]) -> Absence:
 def _link(row: object) -> Link:
     one = _table(row, {"name", "url"})
     url = _text(one["url"], URL_LETTERS)
-    if not _URL.fullmatch(url):
+    found = _URL.fullmatch(url)
+    if found is None:
         message = "住所の形が違う"
         raise _ShapeError(message)
-    return Link(_text(one["name"], NAME_LETTERS), url)
-
-
-def _host(url: str) -> str:
-    return url.removeprefix("https://").split("/")[0].removeprefix("www.")
+    return Link(_text(one["name"], NAME_LETTERS), url, found[1].removeprefix("www."))
 
 
 def _apart(one: str, other: str) -> bool:
-    """別々の報道元か。m.example.com と example.com は、同じ報道元の別の入口と見る。"""
+    """片方の入口の名前が、もう片方の下にないか。同じ会社の、並びの入口までは見分けない。"""
     return not (f".{one}".endswith(f".{other}") or f".{other}".endswith(f".{one}"))
 
 
