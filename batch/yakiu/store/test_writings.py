@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-writing
 # 設計: DAT-predictions, DAT-reviews, DAT-comments
 import json
 from dataclasses import replace
@@ -36,6 +36,7 @@ from yakiu.store.writings import (
     predicted_on,
     reading_of,
     review_openings,
+    review_texts,
     reviewed_since,
     save_comment,
     save_prediction,
@@ -165,9 +166,12 @@ def test_答え合わせは残し直すと新しい方になる() -> None:
     database = MemoryDatabase()
     save_review(database, Review("g1", DAY, Mark.MISS, None), NOW)
     assert review_openings(database, DAY, DAY) == ()
+    assert review_texts(database, DAY) == ()
     writing = ResultWriting(LINE, (), Line("すまん\n外れた", NPB), LINE, LINE)
     save_review(database, Review("g1", DAY, Mark.MISS, writing), NOW)
     assert review_openings(database, DAY, DAY) == ("すまん",)
+    assert review_texts(database, DAY) == ("すまん\n外れた",)
+    assert review_texts(database, DAY + timedelta(days=1)) == ()
     assert reviewed_since(database, DAY) == {"g1"}
     assert reviewed_since(database, DAY + timedelta(days=1)) == frozenset()
 
