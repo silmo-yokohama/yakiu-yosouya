@@ -1,0 +1,256 @@
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-writing, PRC-pick
+# 設計: ARC-guards
+"""架空の試合と、決めた順に返す架空の Claude API で、確かめて書き直すまでの流れを見る。"""
+
+from copy import deepcopy
+
+import pytest
+
+from tests.samples import HOME, VISITOR, ScriptedClaude
+from yakiu.domain.estimate import Material
+from yakiu.domain.game import Side
+from yakiu.domain.odds import Chance
+from yakiu.domain.scoring import Mark, Score
+from yakiu.domain.source import Source
+from yakiu.domain.spend import Level
+from yakiu.domain.writing import Fact, Line, Stat, WrittenPrediction
+from yakiu.writer.ask import Pen, UnusableReplyError
+from yakiu.writer.check import DroppedWritingError
+from yakiu.writer.compose import (
+    CommentBrief,
+    Matchup,
+    PredictionBrief,
+    ResultBrief,
+    Today,
+    comment,
+    predict,
+    review,
+)
+from yakiu.writer.test_ask import Book
+
+NPB = frozenset({Source.NPB})
+FIGURE = Stat("直近3試合の防御率", "1.50")
+FACTS = (
+    Fact("f1", f"{HOME}の先発は直近3試合の防御率1.50", NPB, Side.HOME, FIGURE),
+    Fact("f2", f"{VISITOR}は直近10試合で7勝3敗", NPB, Side.VISITOR),
+    Fact("f3", f"{VISITOR}の守りの指標は4位", frozenset({Source.BASEMENT})),
+)
+MATCHUP = Matchup("5月3日", HOME, VISITOR, "港町球場")
+BRIEF = PredictionBrief(
+    MATCHUP,
+    Chance(54, 42, 4),
+    FACTS,
+    {Material.FORM: Side.VISITOR},
+    Today(theories=("先発の勢い理論",), openings=("きょうは荒れる",)),
+)
+CLEAN: dict[str, object] = {"mismatches": [], "fixes": []}
+
+
+def _cited(text: str, *facts: str) -> dict[str, object]:
+    return {"text": text, "facts": list(facts)}
+
+
+def _draft(**changed: object) -> dict[str, object]:
+    draft: dict[str, object] = {
+        "home_runs": 3,
+        "visitor_runs": 2,
+        "used": [],
+        "basis": [],
+        "reason": _cited(""),
+        "theory": "港風理論",
+        "teaser": _cited("先発が抑えて逃げ切るやろ。", "f1"),
+        "say": _cited("3-2で港町や\nたぶんな"),
+        "reasons": [
+            {"favors": "home", "title": "先発がええ", "note": "防御率1.50って何", "facts": ["f1"]}
+        ],
+        "sections": [
+            {"title": "先発", "body": "*防御率1.50* やぞ", "facts": ["f1"], "figure": "f1"}
+        ],
+        "closing": _cited("3-2で港町の勝ち"),
+        "risk": _cited("7回に2点取られたら終わり"),
+        "fan_home": _cited("3-2とか胃が痛いわ"),
+        "fan_visitor": _cited("7勝3敗やぞ、なめんな", "f2"),
+    }
+    return {**deepcopy(draft), **changed}
+
+
+def _predict(
+    *replies: object, level: Level = Level.NORMAL
+) -> tuple[WrittenPrediction, ScriptedClaude]:
+    claude = ScriptedClaude(*replies)
+    return predict(Pen(claude.client, Book(level)), BRIEF), claude
+
+
+def _sent(claude: ScriptedClaude, index: int) -> str:
+    return str(claude.calls[index]["messages"])
+
+
+WRONG = _draft(teaser=_cited("防御率1.05やぞ", "f1"))
+
+
+def test_確かめの済んだ予想と文を返す() -> None:
+    written, claude = _predict(_draft(), CLEAN)
+    assert written.pick.score == Score(home=3, visitor=2)
+    assert written.why is None
+    writing = written.writing
+    assert writing.teaser == Line("先発が抑えて逃げ切るやろ", NPB)
+    assert writing.reasons[0].favors is Side.HOME
+    assert writing.sections[0].figure == FIGURE
+    # 根拠を挙げていない文は、どの取得元を止めても消える
+    assert writing.closing.sources == {Source.NPB, Source.BASEMENT}
+    assert len(claude.calls) == 2
+
+
+def test_続けて使わない理屈と書き出しを渡す() -> None:
+    _, claude = _predict(_draft(), CLEAN)
+    assert "先発の勢い理論" in _sent(claude, 0)
+    assert "きょうは荒れる" in _sent(claude, 0)
+
+
+def test_役割の文は試合で変わらず控えを残す() -> None:
+    _, claude = _predict(WRONG, _draft(), CLEAN)
+    assert claude.calls[0]["system"] == claude.calls[1]["system"]
+    assert "ephemeral" in str(claude.calls[0]["system"])
+
+
+def test_数字が合わなければ直す所を伝えて書き直させる() -> None:
+    written, claude = _predict(WRONG, _draft(), CLEAN)
+    assert written.writing.teaser.text == "先発が抑えて逃げ切るやろ"
+    assert "teaser: 「1.05」が、根拠に挙げた材料にない" in _sent(claude, 1)
+
+
+def test_2回続けて数字が合わなければ文を外す() -> None:
+    with pytest.raises(DroppedWritingError, match="2回書いて、数字"):
+        _predict(WRONG, WRONG)
+
+
+def test_別のAIが見つけた食い違いも数字の合わない回に数える() -> None:
+    found = {"mismatches": [{"place": "teaser", "why": "別の投手の数字"}], "fixes": []}
+    with pytest.raises(DroppedWritingError, match="2回書いて、数字"):
+        _predict(_draft(), found, WRONG)
+
+
+def test_口調だけなら3回目まで書き直せる() -> None:
+    rude = _draft(say=_cited("勝つンゴ"))
+    written, _ = _predict(rude, rude, _draft(), CLEAN)
+    assert written.writing.say.text == "3-2で港町や\nたぶんな"
+    with pytest.raises(DroppedWritingError, match="3回書いて、決まり"):
+        _predict(rude, rude, rude)
+
+
+def test_使いすぎの日は書き直しを1回までにする() -> None:
+    rude = _draft(say=_cited("勝つンゴ"))
+    with pytest.raises(DroppedWritingError, match="2回書いて"):
+        _predict(rude, rude, level=Level.CAREFUL)
+
+
+def test_別のAIの口調の直しを当てる() -> None:
+    fixes = [{"place": "say", "before": "たぶんな", "after": "知らんけど"}]
+    written, _ = _predict(_draft(), {"mismatches": [], "fixes": fixes})
+    assert written.writing.say.text == "3-2で港町や\n知らんけど"
+
+
+@pytest.mark.parametrize(
+    ("before", "after"), [("たぶんな", "防御率9.99"), ("ない言葉", "知らんけど")]
+)
+def test_直しで崩れるか当てられなければ書き直させる(before: str, after: str) -> None:
+    fixes = [{"place": "say", "before": before, "after": after}]
+    _, claude = _predict(_draft(), {"mismatches": [], "fixes": fixes}, _draft(), CLEAN)
+    assert len(claude.calls) == 4
+
+
+@pytest.mark.parametrize(
+    ("changed", "found"),
+    [
+        ({"theory": "先発の勢い理論"}, "もう使った"),
+        ({"theory": " "}, "theory が空"),
+        ({"home_runs": 2, "visitor_runs": 3}, "計算と逆にできない"),
+        ({"home_runs": 5, "visitor_runs": 0}, "スコアを振った理由がない"),
+        ({"home_runs": -1}, "得点が0より小さい"),
+        ({"reasons": []}, "reasons か sections が空"),
+        ({"closing": _cited("あ" * 800)}, "合わせて"),
+        (
+            {"reasons": [{"favors": "visitor", "title": "x", "note": "x", "facts": ["f1"]}]},
+            "有利なほうが、根拠の材料と合わない",
+        ),
+        (
+            {"reasons": [{"favors": "home", "title": "x", "note": "x", "facts": []}]},
+            "根拠の材料がない",
+        ),
+        (
+            {"sections": [{"title": "x", "body": "x", "facts": ["f2"], "figure": "f2"}]},
+            "図はない",
+        ),
+        ({"say": _cited("勝つわ", "f9")}, "材料「f9」はない"),
+    ],
+)
+def test_決まりに合わない予想は書き直させる(changed: dict[str, object], found: str) -> None:
+    _, claude = _predict(_draft(**changed), _draft(), CLEAN)
+    assert found in _sent(claude, 1)
+
+
+def test_振った予想にはわけを付けて返す() -> None:
+    swung = _draft(
+        home_runs=4,
+        visitor_runs=0,
+        basis=["starter"],
+        reason=_cited("防御率1.50なら完封やろ", "f1"),
+        say=_cited("完封や"),
+        closing=_cited("4-0や"),
+        fan_home=_cited("4-0は夢見すぎ"),
+    )
+    written, _ = _predict(swung, CLEAN)
+    assert written.why == Line("防御率1.50なら完封やろ", NPB)
+    assert written.pick.reason == "防御率1.50なら完封やろ"
+
+
+def test_AIが使えなければすぐにあきらめる() -> None:
+    with pytest.raises(UnusableReplyError):
+        _predict(TimeoutError("x"))
+
+
+RESULT = ResultBrief(MATCHUP, Score(home=3, visitor=2), Score(home=1, visitor=6), Mark.MISS, FACTS)
+
+
+def _result(**changed: object) -> dict[str, object]:
+    return {
+        "headline": _cited("すまん、外した"),
+        "points": [{"label": "先発の読みは外れ", "hit": False, "facts": ["f1"]}],
+        "body": _cited("外れや\n1-6は草\n*5点差* って何"),
+        "fan_home": _cited("1-6はつらい"),
+        "fan_visitor": _cited("6点取ったぞ"),
+        **changed,
+    }
+
+
+def test_答え合わせを結果の数字と突き合わせて返す() -> None:
+    claude = ScriptedClaude(_result(body=_cited("1-7で負け")), _result(), CLEAN)
+    writing = review(Pen(claude.client, Book()), RESULT)
+    assert writing.headline.text == "すまん、外した"
+    assert not writing.points[0].hit
+    assert "「7」が" in _sent(claude, 1)
+    assert "勝敗もスコアも外れ" in _sent(claude, 0)
+    assert "points0×" in _sent(claude, 2)
+
+
+def test_言い訳は500字まで() -> None:
+    claude = ScriptedClaude(_result(body=_cited("あ" * 501)), _result(), CLEAN)
+    review(Pen(claude.client, Book()), RESULT)
+    assert "500字まで" in _sent(claude, 1)
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("山里が強い", "数字がない"),
+        ("7勝3敗で優勝は決まったわ", "まだ決まっていない"),
+        (f"7勝3敗{'あ' * 80}", "80字まで"),
+    ],
+)
+def test_一言は数字を入れ決まったと早まらない(text: str, found: str) -> None:
+    good = {"comment": _cited("山里、7勝3敗は強すぎやろ", "f2")}
+    claude = ScriptedClaude({"comment": _cited(text, "f2")}, good, CLEAN)
+    written = comment(Pen(claude.client, Book()), CommentBrief("セ・リーグ", FACTS, ("前の話",)))
+    assert written == Line("山里、7勝3敗は強すぎやろ", NPB)
+    assert found in _sent(claude, 1)
+    assert "前の話" in _sent(claude, 0)

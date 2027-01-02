@@ -3,7 +3,8 @@
 import pytest
 
 from tests.samples import MemoryDatabase
-from yakiu.store.switches import Source, is_enabled, set_enabled
+from yakiu.domain.source import Source
+from yakiu.store.switches import is_enabled, set_enabled
 
 
 def test_件がなければ止まっている() -> None:

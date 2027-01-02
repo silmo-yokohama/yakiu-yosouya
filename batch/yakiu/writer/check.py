@@ -1,0 +1,157 @@
+# 仕様: PRC-morning, PRC-results, PRC-writing
+# 設計: ARC-guards
+"""書かせた文を、プログラムと別の AI で確かめ、合うまで書き直させる。"""
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+
+from yakiu.domain.spend import Level
+from yakiu.domain.writing import Fact
+from yakiu.writer.ask import NoWritingError, Pen, Question, ask
+from yakiu.writer.numbers import unknown_numbers
+from yakiu.writer.prompts import CHECKER_ROLE, checker_text, retry_text
+from yakiu.writer.style import Passage, style_problems, tidy
+
+# 最初の1回を入れた、書く回数
+TRIES = 3
+# 使いすぎの日は、書き直しを1回までにする（PRC-budget）
+CAREFUL_TRIES = 2
+# 続けてこの回数、数字が合わなければ、文を外す
+MISMATCHES = 2
+
+
+class DroppedWritingError(NoWritingError):
+    """書き直しても、確かめを通らなかった。"""
+
+
+@dataclass(frozen=True, slots=True)
+class Finding:
+    """確かめ役が見つけた、材料と食い違う所。"""
+
+    place: str
+    why: str
+
+
+@dataclass(frozen=True, slots=True)
+class Fix:
+    """口調の直し。before は、文の中にそのままある言葉。"""
+
+    place: str
+    before: str
+    after: str
+
+
+@dataclass(frozen=True, slots=True)
+class Report:
+    """確かめ役の返事。"""
+
+    mismatches: tuple[Finding, ...]
+    fixes: tuple[Fix, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Task[Draft]:
+    """書かせる文の1まとまり。"""
+
+    purpose: str
+    role: str
+    text: str
+    shape: type[Draft]
+    facts: tuple[Fact, ...]
+    # どの文にも書いてよい、試合の名前や決めたスコア
+    known: Callable[[Draft], Sequence[str]]
+    passages: Callable[[Draft], Sequence[Passage]]
+    # 数字と口調のほかの、決まりに合わない所
+    problems: Callable[[Draft], Sequence[str]]
+
+
+@dataclass(frozen=True, slots=True)
+class Checked[Draft]:
+    """確かめの済んだ文。texts は、場所ごとの直したあとの文。"""
+
+    draft: Draft
+    texts: Mapping[str, str]
+
+
+@dataclass(frozen=True, slots=True)
+class _Verdict:
+    numbers: tuple[str, ...]
+    others: tuple[str, ...]
+
+    @property
+    def good(self) -> bool:
+        return not (self.numbers or self.others)
+
+
+def write[Draft](pen: Pen, task: Task[Draft]) -> Checked[Draft]:
+    """書かせて、確かめる。数字が2回続けて合わないか、書く回数を使い切ったら、例外にする。"""
+    text = task.text
+    missed = 0
+    tried = 0
+    while True:
+        tried += 1
+        draft = ask(pen, Question(task.purpose, task.role, text, task.shape, "medium"))
+        passages = tuple(replace(x, text=tidy(x.text)) for x in task.passages(draft))
+        verdict = _by_program(task, draft, passages)
+        if verdict.good:
+            passages, verdict = _by_checker(pen, task, draft, passages)
+        if verdict.good:
+            return Checked(draft, {x.place: x.text for x in passages})
+        missed = missed + 1 if verdict.numbers else 0
+        most = TRIES if pen.level() is Level.NORMAL else CAREFUL_TRIES
+        if missed >= MISMATCHES or tried >= most:
+            kind = "数字が材料と合わない" if verdict.numbers else "決まりに合わない"
+            message = f"{task.purpose}の文を外した。{tried}回書いて、{kind}"
+            raise DroppedWritingError(message)
+        text = retry_text(task.text, passages, [*verdict.numbers, *verdict.others])
+
+
+def number_problems(
+    passages: Sequence[Passage], facts: Sequence[Fact], known: Sequence[str]
+) -> tuple[str, ...]:
+    """文ごとに、根拠に挙げた材料だけと突き合わせる。ほかの材料の数字と偶然合っても通さない。"""
+    texts = {fact.fact_id: fact.text for fact in facts}
+    found: list[str] = []
+    for one in passages:
+        found += [f"{one.place}: 材料「{x}」はない" for x in one.cited if x not in texts]
+        have = [*known, *(texts[x] for x in one.cited if x in texts)]
+        found += [
+            f"{one.place}: 「{number}」が、根拠に挙げた材料にない"
+            for number in unknown_numbers(one.text, have, guess=one.guess)
+        ]
+    return tuple(found)
+
+
+def _by_program[Draft](task: Task[Draft], draft: Draft, passages: Sequence[Passage]) -> _Verdict:
+    return _Verdict(
+        number_problems(passages, task.facts, task.known(draft)),
+        (*style_problems(passages), *task.problems(draft)),
+    )
+
+
+def _by_checker[Draft](
+    pen: Pen, task: Task[Draft], draft: Draft, passages: tuple[Passage, ...]
+) -> tuple[tuple[Passage, ...], _Verdict]:
+    text = checker_text(passages, task.facts, task.known(draft))
+    purpose = f"{task.purpose}の確かめ"
+    report = ask(pen, Question(purpose, CHECKER_ROLE, text, Report, "low"))
+    if report.mismatches:
+        return passages, _Verdict(tuple(f"{x.place}: {x.why}" for x in report.mismatches), ())
+    fixed, left = apply_fixes(passages, report.fixes)
+    # 直したせいで数字や長さが崩れていないかを、もう一度見る
+    verdict = _by_program(task, draft, fixed)
+    return fixed, _Verdict(verdict.numbers, (*verdict.others, *left))
+
+
+def apply_fixes(
+    passages: Sequence[Passage], fixes: Sequence[Fix]
+) -> tuple[tuple[Passage, ...], tuple[str, ...]]:
+    """直した文と、場所が1つに決まらず直せなかった所。"""
+    texts = {x.place: x.text for x in passages}
+    left: list[str] = []
+    for fix in fixes:
+        if fix.before and texts.get(fix.place, "").count(fix.before) == 1:
+            texts[fix.place] = tidy(texts[fix.place].replace(fix.before, fix.after))
+        else:
+            left.append(f"{fix.place}: 「{fix.before}」を「{fix.after}」の向きで直す")
+    return tuple(replace(x, text=texts[x.place]) for x in passages), tuple(left)

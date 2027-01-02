@@ -1,0 +1,125 @@
+# 仕様: PRC-budget, PRC-morning
+# 設計: ARC-services, ARC-guards
+"""Claude API に、決めた形の返事を1回頼む。使った額を、そのたびに残す。"""
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal, Protocol
+
+from anthropic import APIConnectionError, APIStatusError
+
+from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Level, Tokens, cost_of
+
+if TYPE_CHECKING:
+    from anthropic import Anthropic
+
+# 考える分も入る。足りないと、返事が途中で切れる
+MAX_TOKENS = 16_000
+# つなぎの既定（60秒）では、長い文を書き終わらない
+TIMEOUT_SECONDS = 300
+
+type Effort = Literal["low", "medium", "high"]
+
+
+class NoWritingError(RuntimeError):
+    """文を出せない。材料と計算だけを出す。"""
+
+
+class StoppedWritingError(NoWritingError):
+    """使った額が、止める線に届いた。"""
+
+
+class UnusableReplyError(NoWritingError):
+    """返事が、決めた形にならなかった。"""
+
+
+@dataclass(frozen=True, slots=True)
+class Call:
+    """残す記録。1回の呼び出しで1件。"""
+
+    message_id: str
+    # 何のための呼び出しか。例: 予想、予想の確かめ
+    purpose: str
+    model: str
+    tokens: Tokens
+    cost: int
+
+
+class Ledger(Protocol):
+    """使った額の帳簿。"""
+
+    def level(self) -> Level: ...
+    def record(self, call: Call) -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class Pen:
+    """文を書く道具。"""
+
+    client: "Anthropic"
+    ledger: Ledger
+    main: str = MAIN_MODEL
+    light: str = LIGHT_MODEL
+
+    def level(self) -> Level:
+        """止める線に届いていたら、例外にする。"""
+        level = self.ledger.level()
+        if level is Level.STOPPED:
+            message = "AI の文に使った額が、止める線に届いた"
+            raise StoppedWritingError(message)
+        return level
+
+
+@dataclass(frozen=True, slots=True)
+class Question[Reply]:
+    """頼みごと。role はどの試合でも同じ文にする。控えが効いて、入力の額が下がるため。"""
+
+    purpose: str
+    role: str
+    text: str
+    shape: type[Reply]
+    effort: Effort
+
+
+def ask[Reply](pen: Pen, question: Question[Reply]) -> Reply:
+    """1回だけ頼む。呼ぶ前に額の線を見て、返ってきたらすぐに額を残す。"""
+    model = pen.light if pen.level() is Level.LIGHT else pen.main
+    try:
+        message = pen.client.with_options(timeout=TIMEOUT_SECONDS).messages.parse(
+            model=model,
+            max_tokens=MAX_TOKENS,
+            system=[
+                {"type": "text", "text": question.role, "cache_control": {"type": "ephemeral"}}
+            ],
+            messages=[{"role": "user", "content": question.text}],
+            output_config={"effort": question.effort},
+            output_format=question.shape,
+        )
+    except APIStatusError as error:
+        # 断られた呼び出しには、額がかからない
+        raise UnusableReplyError(_why(question, type(error).__name__)) from error
+    except (APIConnectionError, ValueError) as error:
+        # 返事が途中で切れたか、形に合わない。使った量を読めないので、いちばん多い額で数える
+        most = Tokens(0, _most_tokens(question), 0, MAX_TOKENS)
+        pen.ledger.record(Call("", question.purpose, model, most, cost_of(model, most)))
+        raise UnusableReplyError(_why(question, type(error).__name__)) from error
+    used = message.usage
+    tokens = Tokens(
+        fresh=used.input_tokens,
+        cache_write=used.cache_creation_input_tokens or 0,
+        cached=used.cache_read_input_tokens or 0,
+        output=used.output_tokens,
+    )
+    pen.ledger.record(Call(message.id, question.purpose, model, tokens, cost_of(model, tokens)))
+    if message.stop_reason != "end_turn" or message.parsed_output is None:
+        raise UnusableReplyError(_why(question, str(message.stop_reason)))
+    return message.parsed_output
+
+
+def _most_tokens(question: Question[object]) -> int:
+    """1トークンは1バイトより短くならない。形の説明の分は、多めの決まった数で足す。"""
+    return len((question.role + question.text).encode()) + 4_000
+
+
+def _why(question: Question[object], reason: str) -> str:
+    # 返事の中身は書かない。記録に残るため
+    return f"{question.purpose}の返事を使えない（{reason}）"

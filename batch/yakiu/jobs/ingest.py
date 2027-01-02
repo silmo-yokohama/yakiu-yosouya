@@ -10,6 +10,7 @@ from yakiu.domain.checks import against_schedule, problems
 from yakiu.domain.ended import ended_on
 from yakiu.domain.game import ScheduledGame, Status
 from yakiu.domain.pairing import RecordError, UnknownResultError
+from yakiu.domain.source import Source
 from yakiu.domain.teams import TEAMS
 from yakiu.sources.npb_box import NotFinishedError, box_path, read_box
 from yakiu.sources.npb_moves import moves_path, read_moves
@@ -18,7 +19,7 @@ from yakiu.sources.npb_starters import STARTERS_PATH, read_starters
 from yakiu.store.database import Database
 from yakiu.store.games import last_day, save_game, save_schedule, unsettled
 from yakiu.store.notices import save_moves, save_starters
-from yakiu.store.switches import Source, is_enabled
+from yakiu.store.switches import is_enabled
 
 # さかのぼって試合を拾う日数。残せない試合を取り直すのも、この日数まで（DAT-games）
 CATCH_UP_DAYS = 14

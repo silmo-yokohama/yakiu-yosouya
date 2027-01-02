@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win, schedule_html, schedule_row
+from yakiu.domain.source import Source
 from yakiu.jobs.backfill import (
     LAST_SEASON,
     PAGES_A_DAY,
@@ -20,7 +21,7 @@ from yakiu.jobs.backfill import (
 from yakiu.jobs.ingest import Outcome, StoppedError
 from yakiu.sources.fetch import FetchError
 from yakiu.store.games import final_scores, finished_between
-from yakiu.store.switches import Source, set_enabled
+from yakiu.store.switches import set_enabled
 
 TODAY = date(2032, 1, 10)
 SCHEDULE = "/games/2031/schedule_05_detail.html"

@@ -6,13 +6,14 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 
+from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import LAST_SEASON, Library, Shelf, collect, tell_new_problems
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.sources.npb_schedule import schedule_path
 from yakiu.store.migrate import migrate
-from yakiu.store.switches import Source, is_enabled, set_enabled
+from yakiu.store.switches import is_enabled, set_enabled
 from yakiu.writer.claude import check
 
 # 1軍の試合がある月。オープン戦から日本シリーズまで
