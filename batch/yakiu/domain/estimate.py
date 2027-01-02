@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from yakiu.domain.game import Side
+from yakiu.domain.game import REGULATION, Side
 
 # 先発の投球回がこれに足りないぶんは、リーグ平均とみなす
 FULL_INNINGS = 100
@@ -12,8 +12,6 @@ FULL_INNINGS = 100
 RUNS_PER_WAR = 10
 # ホームのチームに足す得点
 HOME_RUNS = 0.2
-# 試合の回の数
-INNINGS = 9
 # 先発の力の、リーグ平均
 AVERAGE_INDEX = 100.0
 
@@ -179,10 +177,10 @@ def estimate(
 
 def _relief_share(team: TeamSheet) -> float:
     """先発が降りたあとの回の割合。"""
-    return 1 - min(team.starter_innings, INNINGS) / INNINGS
+    return 1 - min(team.starter_innings, REGULATION) / REGULATION
 
 
 def _off_starter(base: float, team: TeamSheet) -> float:
     """その先発が投げている間に、相手が平均より何点多く取るか。"""
     better = team.starter_index / AVERAGE_INDEX - 1
-    return base * better * min(team.starter_innings, INNINGS) / INNINGS
+    return base * better * min(team.starter_innings, REGULATION) / REGULATION

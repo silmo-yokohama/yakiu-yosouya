@@ -8,6 +8,7 @@
 
 from collections.abc import Sequence
 
+from yakiu.domain.feats import FEAT_LABEL
 from yakiu.domain.game import Side
 from yakiu.domain.materials import VERSUS_THIN
 from yakiu.domain.odds import BIG_MARGIN
@@ -111,6 +112,16 @@ hit は、材料から当たったと言えるときだけ true
 - body: 答え合わせ。{RESULT_LIMIT}字以内。300字くらいがちょうどよい。予想のどこが当たり、\
 どこが外れたかを照らし合わせる。\
 外したときは、理屈より先に外したと認める。先発が予告と変わったときは、そのことに触れる
+- body では、試合を左右した場面を1つ選び、どこが分かれ目だったかを話す。\
+材料にある、先制、同点、勝ち越し、逆転、\
+決勝点、サヨナラ、満塁、救援の失点から選ぶ。好機を逃したほうを責めず、抑えたほうも立てる。\
+例:「無死満塁のチャンス、あそこ決められんかったのが痛かったな」「まぁ凌いだ投手がようやっとるわ」。\
+例の文をそのまま写さない
+- 材料に「{FEAT_LABEL.strip()}」があれば、\
+body か fan_home、fan_visitor で、いちばん珍しいものに触れる
+- 先発の、試合前までの相手との成績があれば、そのとおりだったか裏切られたかに触れてよい。\
+この試合は、その成績に入っていない
+- アウトの数は「無死」か「1死」「2死」と書く
 - fan_home、fan_visitor: 結果を見たファンの一言。60字まで。両方を同じくらいの長さにし、\
 この試合の数字か場面を1つ入れる。相手をけなさない
 - 書き出しを「もう使った書き出し」と変える

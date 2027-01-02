@@ -226,6 +226,7 @@ def write_reviews(
                 DayPlan(game.key, game.place, reading.starters),
                 reading.lineups,
                 reading.reasons,
+                reading.facts,
             ),
             review_openings(studio.database, day - MEMORY, day),
         )

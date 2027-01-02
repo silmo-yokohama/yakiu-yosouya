@@ -269,7 +269,7 @@ def _starter_facts(
     every: Sequence[GameRecord],
 ) -> Iterator[_Finding]:
     """games は今季の公式戦。直近の先発と中何日かは、every の全部の試合から数える。"""
-    who = f"{_name(plan.key.team_of(starter.side))}の先発 {starter.name}"
+    who = starter_head(plan.key.team_of(starter.side), starter.name)
     if not starter.player_id:
         yield _Finding(f"{who}: 今季の登板なし")
         return
@@ -289,7 +289,7 @@ def _starter_facts(
     if len(met) >= VERSUS_OUTINGS:
         era = _era(others)
         yield _Finding(
-            f"{who}の今季の{_name(opponent)}戦: {_pitching_text(met)}"
+            f"{versus_head(plan, starter)}: {_pitching_text(met)}"
             + (f"。ほかの相手には{_innings(others)}で防御率{era}" if era else "")
         )
     outings = _outings(starter, every)
@@ -307,6 +307,17 @@ def _starter_facts(
     if outings:
         rest = (plan.key.game_date - outings[-1][0].key.game_date).days - 1
         yield _Finding(f"{who}: 前の登板から中{rest}日")
+
+
+def starter_head(team: str, name: str) -> str:
+    """先発の材料の書き出し。"""
+    return f"{_name(team)}の先発 {name}"
+
+
+def versus_head(plan: DayPlan, starter: Starter) -> str:
+    """先発と相手チームの相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
+    own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
+    return f"{starter_head(own, starter.name)}の今季の{_name(opponent)}戦"
 
 
 def _innings(rows: Iterable[PitchingLine]) -> str:

@@ -90,7 +90,7 @@ def test_公開した予想は書き換えない() -> None:
     assert save_prediction(database, PREDICTION, NOW)
     assert not save_prediction(database, other, NOW)
     assert reading_of(database, "g1") == Reading(
-        Score(3, 2), (STARTER,), LINEUPS, WRITTEN.writing.reasons
+        Score(3, 2), (STARTER,), LINEUPS, WRITTEN.writing.reasons, PREDICTION.facts
     )
     assert predicted_on(database, DAY) == {"g1": Told(Score(3, 2), timid=True)}
 
@@ -129,7 +129,7 @@ def test_再生ではその日の分を消してから書き直す() -> None:
     clear_day(database, Place.STAGING, DAY)
     assert reviewed_since(database, DAY) == frozenset()
     assert save_prediction(database, replace(PREDICTION, written=None), NOW)
-    assert reading_of(database, "g1") == Reading(None, (STARTER,), LINEUPS, ())
+    assert reading_of(database, "g1") == Reading(None, (STARTER,), LINEUPS, (), PREDICTION.facts)
 
 
 def test_書き出すのはその日の予想で答え合わせがまだなら空になる() -> None:

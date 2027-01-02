@@ -54,6 +54,8 @@ class Reading:
     starters: tuple[Starter, ...]
     lineups: Mapping[Side, Sequence[Batter]]
     reasons: tuple[Reason, ...]
+    # 予想に使った材料。番号は、予想の中のもの
+    facts: tuple[Fact, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,6 +180,10 @@ def reading_of(database: Database, game_id: str) -> Reading | None:
                 sources=frozenset(Source(y) for y in x["sources"]),
             )
             for x in (written["writing"]["reasons"] if written else ())
+        ),
+        facts=tuple(
+            Fact(x["fact_id"], x["text"], frozenset(Source(y) for y in x["sources"]))
+            for x in body["facts"]
         ),
     )
 
