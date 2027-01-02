@@ -3,7 +3,9 @@
 from collections.abc import Callable
 from datetime import date
 
+import httpx2
 import pytest
+from anthropic import Anthropic
 
 from tests.samples import MemoryDatabase
 from yakiu.domain.usage import Place, Usage
@@ -14,6 +16,20 @@ from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.work import Desk, UnknownJobError, run
 from yakiu.sources.fetch import FetchError
 from yakiu.store.database import Database
+
+CLAUDE_REPLY = httpx2.Response(
+    200,
+    json={
+        "id": "msg_sample",
+        "type": "message",
+        "role": "assistant",
+        "model": "sample",
+        "content": [{"type": "text", "text": "架空の見本"}],
+        "stop_reason": "end_turn",
+        "stop_sequence": None,
+        "usage": {"input_tokens": 20, "output_tokens": 5},
+    },
+)
 
 
 class Office:
@@ -34,10 +50,9 @@ class Office:
         database = MemoryDatabase()
         used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(4e-7, 1)}
         self.desk = Desk(
-            gate=Gate(here, lambda: used, lambda: database),
+            gate=Gate(here, lambda: used, lambda: database, self.connect_claude),
             open_pages=self.open_pages,
             copies=copies,
-            ask_claude=self.ask_claude,
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
             today=today,
         )
@@ -46,9 +61,10 @@ class Office:
         self.limits.append(limit)
         return self.fetch
 
-    def ask_claude(self) -> tuple[int, int]:
+    def connect_claude(self) -> Anthropic:
         self.claude_calls += 1
-        return 20, 5
+        http = httpx2.Client(transport=httpx2.MockTransport(lambda _: CLAUDE_REPLY))
+        return Anthropic(api_key="sample", http_client=http)
 
     def fetch(self, path: str) -> str:
         self.pages.append(path)

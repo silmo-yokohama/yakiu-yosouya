@@ -13,6 +13,7 @@ from yakiu.jobs.ingest import Outcome
 from yakiu.sources.npb_schedule import schedule_path
 from yakiu.store.migrate import migrate
 from yakiu.store.switches import Source, is_enabled, set_enabled
+from yakiu.writer.claude import check
 
 # 1軍の試合がある月。オープン戦から日本シリーズまで
 FIRST_MONTH = 3
@@ -37,8 +38,6 @@ class Desk:
     open_pages: Callable[[int], Callable[[str], str]]
     # 取得したページの写しの置き場。本番にだけある
     copies: Shelf | None
-    # Claude API を1回呼び、入れた量と出た量（トークン）を返す
-    ask_claude: Callable[[], tuple[int, int]]
     # 件名と中身を、メールで知らせる
     alert: Callable[[str, str], None]
     today: date
@@ -112,9 +111,8 @@ def _backfill(desk: Desk, _: Event) -> Answer:
 
 def _claude(desk: Desk, _: Event) -> Answer:
     """鍵なしで Claude API を呼べるかを見る。返った文は返さない。"""
-    desk.gate.check()
-    given, written = desk.ask_claude()
-    return {"入れた量": given, "出た量": written}
+    usage = check(desk.gate.open_claude()).usage
+    return {"入れた量": usage.input_tokens, "出た量": usage.output_tokens}
 
 
 JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {

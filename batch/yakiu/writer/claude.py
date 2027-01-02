@@ -9,10 +9,13 @@ from typing import TYPE_CHECKING
 from anthropic import Anthropic, WorkloadIdentityCredentials
 
 if TYPE_CHECKING:
+    import httpx2
     from anthropic.types import Message
     from types_boto3_ssm import SSMClient
     from types_boto3_sts import STSClient
 
+API_URL = "https://api.anthropic.com"
+# 身分証の宛先。infra/programs.tf の ClaudeApi の条件と同じ値にする。違うと AWS が身分証を出さない
 AUDIENCE = "https://api.anthropic.com"
 # 受け取ってすぐ合札に替えるので、短くする
 TOKEN_SECONDS = 300
@@ -47,7 +50,9 @@ def read_ids(ssm: "SSMClient", name: str) -> ClaudeIds:
     )
 
 
-def connect(sts: "STSClient", ids: ClaudeIds) -> Anthropic:
+def connect(sts: "STSClient", ids: ClaudeIds, http: "httpx2.Client | None" = None) -> Anthropic:
+    """http は、テストで外へ出さないために差し替える。"""
+
     def identity() -> str:
         # 同じ身分証は1回しか使えないので、呼ばれるたびに新しくもらう
         return sts.get_web_identity_token(
@@ -61,8 +66,10 @@ def connect(sts: "STSClient", ids: ClaudeIds) -> Anthropic:
             organization_id=ids.organization,
             service_account_id=ids.account,
             workspace_id=ids.workspace,
+            http_client=http,
         ),
-        base_url=AUDIENCE,
+        base_url=API_URL,
+        http_client=http,
         timeout=TIMEOUT_SECONDS,
         # 失敗しても自動でやり直さない（PRC-budget）
         max_retries=0,
