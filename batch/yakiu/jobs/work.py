@@ -20,6 +20,7 @@ from yakiu.jobs.duels import collect_duels
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.sources.npb_schedule import schedule_path
+from yakiu.store.duels import load_ledger
 from yakiu.store.migrate import migrate
 from yakiu.store.switches import Source, is_enabled, set_enabled
 from yakiu.writer.claude import check
@@ -121,6 +122,7 @@ def _backfill(desk: Desk, _: Event) -> Answer:
         "公式の結果と合わない試合": len(done.differing),
         "相手別の勝敗の残りの年": years_left,
         "表彰の残りの年": awards_left,
+        "勝ち負けの合わない投手": sum(not x.sure for x in load_ledger(database).years),
     }
 
 

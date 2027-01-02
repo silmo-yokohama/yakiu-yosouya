@@ -32,7 +32,7 @@ def collect_duels(
     teams: Mapping[str, str] = TEAMS,
 ) -> int:
     """まだ残していない年を、古い年から集める。今日の枚数に届いたら終わり、残りの年の数を返す。"""
-    tools = Tools(database, page, lambda _path, _html: None, teams)
+    tools = Tools.from_library(database, page, teams)
     done = {x.season for x in load_ledger(database).years}
     left = [x for x in years if x.year not in done]
     return collect_years(

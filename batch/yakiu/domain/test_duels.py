@@ -131,6 +131,16 @@ def test_合計の合わない年があるか勝ち負けが少なければ話�
     assert _text(Ledger((_won(2031),), (_year(2031),))) is None
 
 
+def test_球団を移った投手はその年にいた球団の試合だけを数える() -> None:
+    moved = (PitcherYear(2031, "c", "見本 太郎", sure=True), _year(2032))
+    before = _game(2031, (2, 1), "見本 太郎", "相手 投手", home="c")
+    # 移る前の年に今の球団で勝ったのは、同じ名前の別の人とみる
+    ledger = Ledger((before, before, _won(2031), _lost(2032)), moved)
+    text = _text(ledger)
+    assert text
+    assert text.endswith("2031年は2勝0敗、2032年は0勝1敗")
+
+
 def test_昨季の試しでは短い名前をその年の一覧から直す() -> None:
     now = Ledger(LEDGER.games, (*LEDGER.years, _year(2033)))
     assert _text(now, name="見本")

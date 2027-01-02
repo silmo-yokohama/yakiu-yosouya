@@ -5,6 +5,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
+from typing import Self
 
 from yakiu.domain.checks import against_schedule, problems
 from yakiu.domain.ended import ended_on
@@ -38,6 +39,13 @@ class Tools:
     # 取ったページを、公開しない置き場に残す
     keep: Callable[[str, str], None]
     teams: Mapping[str, str] = field(default_factory=lambda: TEAMS)
+
+    @classmethod
+    def from_library(
+        cls, database: Database, page: Callable[[str], str], teams: Mapping[str, str] = TEAMS
+    ) -> Self:
+        """記録集めに使う。写しは page の側（Library）が残すので、ここでは二重に残さない。"""
+        return cls(database, page, lambda _path, _html: None, teams)
 
     def page(self, path: str) -> str:
         """1枚を取って残す。スイッチは1枚ごとに見るので、途中で切っても次の1枚から止まる。"""

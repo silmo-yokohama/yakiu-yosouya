@@ -8,15 +8,19 @@ import pytest
 from anthropic import Anthropic
 
 from tests.samples import MemoryDatabase, claude_reply
+from yakiu.domain.duels import Ledger, PitcherYear
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
-from yakiu.jobs.backfill import Library, Progress, SeasonError, Shelf
+from yakiu.jobs.awards import AWARD_YEARS
+from yakiu.jobs.backfill import PAGES_A_DAY, Library, Progress, SeasonError, Shelf
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.work import Desk, UnknownJobError, run
 from yakiu.sources.fetch import FetchError
 from yakiu.sources.page import PageError
 from yakiu.store.database import Database
+from yakiu.store.duels import save_season
+from yakiu.store.switches import Source, set_enabled
 
 
 class Office:
@@ -180,6 +184,8 @@ def test_記録集めは数と読めない言葉だけを返し理由はメー�
     monkeypatch.setattr(work, "collect_duels", lambda _database, _page: 2)
     monkeypatch.setattr(work, "collect_awards", lambda _database, _page: 1)
     office = Office(copies=EmptyShelf())
+    years = tuple(PitcherYear(2030, "kmm", x, sure=x == "見本 太郎") for x in ("見本 太郎", "見本"))
+    save_season(office.desk.gate.open(), Ledger((), years))
     assert run(office.desk, {"job": "backfill"}) == {
         "取ったページ": 0,
         "残した試合": 1,
@@ -190,6 +196,7 @@ def test_記録集めは数と読めない言葉だけを返し理由はメー�
         "公式の結果と合わない試合": 1,
         "相手別の勝敗の残りの年": 2,
         "表彰の残りの年": 1,
+        "勝ち負けの合わない投手": 1,
     }
     assert office.alerts == [
         "残せない試合があった（prod） 見本2: 続きあり\n見本3: 得点が合わない（3 と 2）",
@@ -235,6 +242,23 @@ def test_話に使う分を読めなくても試合の記録は集める(
         f"相手別の勝敗を読めない（prod） {error}",
         f"表彰を読めない（prod） {error}",
     ]
+
+
+def test_前の年の分で枚数を使い切った日も失敗にしない(monkeypatch: pytest.MonkeyPatch) -> None:
+    def duels(_database: Database, page: Callable[[str], str]) -> int:
+        for number in range(PAGES_A_DAY):
+            page(f"/{number}")
+        return 2
+
+    monkeypatch.setattr(work, "collect_duels", duels)
+    office = Office(copies=EmptyShelf())
+    set_enabled(office.desk.gate.open(), Source.NPB, enabled=True)
+    answer = run(office.desk, {"job": "backfill"})
+    assert isinstance(answer, dict)
+    assert (answer["取ったページ"], len(office.pages)) == (PAGES_A_DAY, PAGES_A_DAY)
+    assert (answer["全部の残り"], answer["7月5日までの残り"]) == (858, None)
+    assert answer["表彰の残りの年"] == len(AWARD_YEARS)
+    assert office.alerts == []
 
 
 def test_話に使う分を試合より先に集める(monkeypatch: pytest.MonkeyPatch) -> None:

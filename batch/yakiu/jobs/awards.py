@@ -22,7 +22,7 @@ def collect_awards(
     database: Database, page: Callable[[str], str], years: Sequence[int] = AWARD_YEARS
 ) -> int:
     """まだ残していない年を集める。今日の枚数に届いたら終わり、残りの年の数を返す。"""
-    tools = Tools(database, page, lambda _path, _html: None)
+    tools = Tools.from_library(database, page)
     done = {x.season for x in load_awards(database)}
     left = [x for x in years if x not in done]
     return collect_years(
