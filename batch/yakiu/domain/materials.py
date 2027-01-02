@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 
 from yakiu.domain.awards import Award, awards_text
+from yakiu.domain.careers import Career, years_at
 from yakiu.domain.duels import Ledger, duel_text, ground_text, meeting_text, standing
 from yakiu.domain.estimate import Material
 from yakiu.domain.forecast import Forecast
@@ -130,6 +131,8 @@ class Earlier:
     awards: tuple[Award, ...] = ()
     # すぐ前の年の、全部の投手の登板。先発に絞るのは、材料を作るとき
     outings: tuple[Outing, ...] = ()
+    # 選手の番号から引く
+    careers: Mapping[str, Career] = field(default_factory=dict)
 
 
 NOTHING_EARLIER = Earlier()
@@ -159,12 +162,14 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
                 *_last_year_facts(plan, starter, earlier.outings),
                 *_duel_facts(plan, starter, earlier.ledger),
                 *_starter_awards(plan, starter, earlier.awards),
+                *_starter_career(plan, starter, earlier.careers),
                 *_faced_facts(starter, batters, games),
             )
         )
     for side in Side:
         found += _hot_facts(plan.key.team_of(side), lineups.get(side, ()), every)
         found += _batter_awards(plan, side, lineups.get(side, ()), earlier.awards)
+        found += _batter_careers(plan, side, lineups.get(side, ()), earlier.careers)
     for material, one in (
         (Material.MATCHUP, _meeting(plan, games)),
         (Material.MATCHUP, _old_meeting(plan, earlier.ledger)),
@@ -361,6 +366,11 @@ def starter_head(team: str, name: str) -> str:
     return f"{_name(team)}の先発 {name}"
 
 
+def _batter_head(team: str, name: str) -> str:
+    """打者の材料の書き出し。"""
+    return f"{_name(team)}の{name}"
+
+
 def _own_and_rival(plan: DayPlan, starter: Starter) -> tuple[str, str]:
     """先発のチームと、その相手。"""
     return plan.key.team_of(starter.side), plan.key.team_of(starter.side.other)
@@ -411,10 +421,39 @@ def _batter_awards(
     plan: DayPlan, side: Side, batters: Sequence[Batter], awards: Sequence[Award]
 ) -> Iterator[_Finding]:
     """予測したスタメンの中の、賞を受けた選手。"""
-    team = _name(plan.key.team_of(side))
+    team = plan.key.team_of(side)
     for batter in batters:
         if text := awards_text(awards, plan.key.game_date.year, batter.player_id):
-            yield _Finding(f"{team}の{batter.name}の表彰歴: {text}")
+            yield _Finding(f"{_batter_head(team, batter.name)}の表彰歴: {text}")
+
+
+def _starter_career(
+    plan: DayPlan, starter: Starter, careers: Mapping[str, Career]
+) -> Iterator[_Finding]:
+    career = careers.get(starter.player_id or "")
+    if career is None:
+        return
+    who = starter_head(plan.key.team_of(starter.side), starter.name)
+    if career.draft:
+        yield _Finding(f"{who}のドラフト: {career.draft}")
+    yield from _old_club(plan, starter.side, who, career)
+
+
+def _batter_careers(
+    plan: DayPlan, side: Side, batters: Sequence[Batter], careers: Mapping[str, Career]
+) -> Iterator[_Finding]:
+    """予測したスタメンの中の、今日の相手が古巣の選手。"""
+    team = plan.key.team_of(side)
+    for batter in batters:
+        if career := careers.get(batter.player_id):
+            yield from _old_club(plan, side, _batter_head(team, batter.name), career)
+
+
+def _old_club(plan: DayPlan, side: Side, who: str, career: Career) -> Iterator[_Finding]:
+    opponent = plan.key.team_of(side.other)
+    if years := years_at(career, opponent, plan.key.game_date.year):
+        rival = _name(opponent)
+        yield _Finding(f"{who}の古巣: 今日の相手の{rival}。1軍の成績がある年は{years}")
 
 
 def _old_meeting(plan: DayPlan, ledger: Ledger) -> _Finding | None:

@@ -1,5 +1,5 @@
-# 仕様: PRC-standings, PRC-estimate
-# 設計: DAT-games
+# 仕様: PRC-standings, PRC-estimate, PRC-materials
+# 設計: DAT-games, DAT-careers
 """球団の記号と名前、リーグ。記号は NPB公式の住所で使われている英小文字。"""
 
 from collections.abc import Mapping
@@ -36,6 +36,15 @@ SHORT_NAMES: Mapping[str, str] = {
     "m": "ロッテ",
     "e": "楽天",
 }
+
+
+def team_of_club(club: str) -> str | None:
+    """選手の経歴に出る球団の書き方（「千葉ロッテ」など）から、記号を引く。
+
+    「横浜」のような前の名前は、いまの球団とみる。いまの12球団にないか、1つに決まらなければ空。
+    """
+    found = [team for name, team in TEAMS.items() if club and club in name]
+    return found[0] if len(found) == 1 else None
 
 
 class League(StrEnum):

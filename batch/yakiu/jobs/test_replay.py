@@ -5,11 +5,13 @@ from datetime import date, timedelta
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
 from yakiu.domain.awards import Award
+from yakiu.domain.careers import Career, ClubYear
 from yakiu.domain.duels import Ledger, PitcherYear
 from yakiu.domain.game import GameRecord, MoveKind, Outing, RosterMove, Side, Starter
 from yakiu.jobs.replay import replay
 from yakiu.sources.npb_box import read_box
 from yakiu.store.awards import save_awards
+from yakiu.store.careers import save_career
 from yakiu.store.duels import save_season
 from yakiu.store.games import save_game
 from yakiu.store.notices import save_moves, save_starters
@@ -48,18 +50,21 @@ def test_その日より後の記録を使わない() -> None:
     assert found.problems == {}
 
 
-def test_前の年までの試合の結果と表彰と登板を朝の材料に入れる() -> None:
+def test_前の年までの試合の結果と表彰と登板と経歴を朝の材料に入れる() -> None:
     database, _ = filled()
     ledger = Ledger((), (PitcherYear(DAY.year - 1, "kmm", "見本 太郎", sure=True),))
     award = Award(DAY.year - 1, "1", "見本賞")
     save_season(database, ledger)
     save_awards(database, [award])
+    career = Career("1", "", (ClubYear(DAY.year - 1, "読売"),), DAY)
+    save_career(database, career)
     old = game(0)
     key = replace(old.key, game_date=DAY.replace(year=DAY.year - 1))
     save_game(database, replace(old, key=key, ended_on=key.game_date))
     found = replay(database, DAY, since=SINCE).morning.earlier
     rivals = {Side.HOME: key.visitor, Side.VISITOR: key.home}
     assert (found.ledger, found.awards) == (ledger, (award,))
+    assert found.careers == {"1": career}
     assert found.outings
     assert set(found.outings) == {
         Outing(key.game_date.year, rivals[x.side], x) for x in old.pitching

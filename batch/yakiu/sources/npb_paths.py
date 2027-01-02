@@ -30,6 +30,10 @@ def read_game_path(path: str) -> GameKey | None:
     return GameKey(day, found[4], found[5], int(found[6]))
 
 
+def player_path(player_id: str) -> str:
+    return f"/bis/players/{player_id}.html"
+
+
 def read_player_path(path: str) -> str | None:
     """住所から選手の番号を取る。選手のページの住所でなければ空。"""
     found = _PLAYER.fullmatch(path)
