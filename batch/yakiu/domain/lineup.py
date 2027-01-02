@@ -74,8 +74,13 @@ def _games_of(team: str, past: Iterable[GameRecord]) -> list[_Game]:
 
 def removed_players(moves: Iterable[RosterMove]) -> frozenset[str]:
     """抹消されたままの選手。そのあと登録し直された選手は入れない。"""
-    last = {move.player_id: move.kind for move in sorted(moves, key=lambda x: x.move_date)}
-    return frozenset(player for player, kind in last.items() if kind is MoveKind.REMOVED)
+    return frozenset(x.player_id for x in still_out(moves))
+
+
+def still_out(moves: Iterable[RosterMove]) -> tuple[RosterMove, ...]:
+    """抜けたままの選手の、最後の抹消。"""
+    last = {x.player_id: x for x in sorted(moves, key=lambda x: x.move_date)}
+    return tuple(x for x in last.values() if x.kind is MoveKind.REMOVED)
 
 
 def _started(games: Iterable[_Game], player: str) -> int:

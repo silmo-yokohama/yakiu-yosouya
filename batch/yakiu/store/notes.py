@@ -7,7 +7,7 @@ from dataclasses import asdict
 from datetime import date
 
 from yakiu.domain.game import RosterMove
-from yakiu.domain.materials import still_out
+from yakiu.domain.lineup import still_out
 from yakiu.domain.notes import Absence, Kpt
 from yakiu.store.database import Database, transaction
 from yakiu.store.notices import moves_between
