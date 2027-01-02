@@ -23,7 +23,7 @@ from yakiu.sources.fetch import NPB_HOST
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.spending import book_for
 from yakiu.store.switches import set_enabled
-from yakiu.store.writings import stored_on
+from yakiu.store.writings import comments_between, stored_on
 from yakiu.writer.ask import Pen
 
 GAMES = 5
@@ -201,7 +201,7 @@ def test_もう一度動かすと同じ日を書き直す() -> None:
 def test_1回の長さを超えたら残りを次の回に回し続きだけを書く() -> None:
     world = World()
     # 予想を書き始めたあとに、この回の分を使い切る
-    clock = chain([1800, 1800, 1700], repeat(1600))
+    clock = chain([1800, 1800, 1700], repeat(1500))
     first = world.preview(WITH_FIGURES, CLEAN, clock=clock)
     day = str(DAY + timedelta(days=GAMES - 2))
     assert len(first.predictions.written) == 1
@@ -219,10 +219,20 @@ def test_1回の長さを超えたら残りを次の回に回し続きだけを�
 def test_答え合わせを始めたあとに回の長さを超えても文を残す() -> None:
     world = World()
     # 答え合わせを始めると決めた直後に、この回の分を使い切る
-    clock = chain([1800] * 4, repeat(1600))
+    clock = chain([1800] * 5, repeat(1500))
     done = world.preview(WITH_FIGURES, CLEAN, REVIEW, CLEAN, clock=clock)
     assert [len(x.written) for x in (done.predictions, done.reviews)] == [1, 1]
     assert len(done.comments.left) == 2
+
+
+def test_続きでは済んでいないリーグの一言だけを書く() -> None:
+    world = World()
+    day = DAY + timedelta(days=GAMES - 2)
+    world.preview(WITH_FIGURES, CLEAN, REVIEW, CLEAN, CENTRAL, CLEAN, TimeoutError("x"))
+    done = world.preview(PACIFIC, CLEAN, more=True)
+    assert done.comments.written == ["pacific"]
+    told = comments_between(world.database, "central", day, day + timedelta(days=1))
+    assert told == ("DeNA、4勝0敗は草",)
 
 
 def test_文を書けなくても計算と材料を渡す() -> None:

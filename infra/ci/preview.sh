@@ -11,10 +11,13 @@ here="$(dirname "$0")"
 # 空のまま続きを頼むと、前の回と違う日を選ぶことがある
 [ "$3" = false ] || [ -n "$2" ] || { echo "続きから書くときは、日を入れる"; exit 1; }
 day="$2" more="$3"
-# 返事を失ったときに、いつまでも待たない。1試合の書き直しが重なる長さより長くする
-export WAIT_SECONDS=900
-# 1日は多くて6試合。1回に1つしか進まなくても、予想、答え合わせ、2つの一言が終わる回数
-for _ in {1..14}; do
+# 返事を失ったときに、いつまでも待たない。プログラムが打ち切られる1800秒（infra/programs.tf の timeout）より長くし、
+# 動いているうちにこのジョブが終わって、入れ替えと重なることがないようにする
+export WAIT_SECONDS=1860
+# 新しい回を始めてよい秒数。最後の回の待ちと、ページの組み立て（300秒まで）を足しても、
+# ジョブの上限の60分（jobs.yml の timeout-minutes）に収まる長さ
+last_start="${LAST_START_SECONDS:-1200}"
+while ((SECONDS < last_start)); do
   told="$("${here}/invoke.sh" "$1" batch "{\"job\":\"preview\",\"day\":\"${day}\",\"more\":${more}}")" || { echo "${told}"; exit 1; }
   echo "${told}"
   # 途中までの分も、失敗したときに見られるようにする

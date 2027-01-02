@@ -35,7 +35,7 @@ from yakiu.store.writings import clear_day, comments_between, stored_on
 
 # 1回の中で、新しく書き始めてよい秒数。
 # 長く待つうちに返事を受け取れないことがあるので、短く切り、続きを頼んでもらう
-TURN_SECONDS = 120
+TURN_SECONDS = 240
 NOTICE = "昨季の試合で、試しに書かせた予想です。まだ公開していません"
 # 毎日の更新の時刻。その日に動いていれば、この時刻に出た
 _MORNING = time(11, tzinfo=ZoneInfo("Asia/Tokyo"))
@@ -86,7 +86,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     if studio.remaining() < SPARE_SECONDS:
         message = "記録を作り直すだけで時間を使った。もう一度動かすと、続きから始まる"
         raise TimeoutError(message)
-    whole_time = _at(studio, day, _NIGHT)
+    whole_time = studio
     studio = _one_turn(studio)
     if not more:
         clear_day(database, here, day)
@@ -100,13 +100,12 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         message = "1試合も予想を残せなかった"
         raise RuntimeError(message)
     night = _at(studio, day, _NIGHT)
-    reviews = Done()
-    for game_id, game in results.items():
-        if night.remaining() < SPARE_SECONDS:
-            reviews.left.append(game_id)
-        else:
-            # 書くと決めた試合に、この回の区切りを当てると、文のない採点だけが残ってしまう
-            reviews.add(write_reviews(whole_time, (game,), last_try=True))
+    reviews = write_reviews(
+        _at(whole_time, day, _NIGHT),
+        tuple(results.values()),
+        last_try=True,
+        turn=night.remaining,
+    )
     games = (*past, *whole.results)
     told = _comments(database, day)
     orders = {x: y for x, y in _ORDERS.items() if x not in told}

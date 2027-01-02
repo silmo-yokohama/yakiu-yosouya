@@ -46,7 +46,8 @@ jobs:
   run:
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # preview の待ちが収まる長さ（infra/ci/preview.sh）
+    timeout-minutes: 60
     permissions:
       contents: read
       id-token: write
