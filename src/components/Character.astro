@@ -40,7 +40,7 @@ const who = team ? `${TEAMS[team].name}のファン` : "予想屋";
   aria-label={`${FACE_NAMES[face]}${who}`}
 >
   {layersOf(PICTURES, face, team).map((src) => (
-    <img src={src} alt="" {...headSize} loading="lazy" decoding="async" />
+    <img src={src} alt="" {...headSize} />
   ))}
 </span>
 
