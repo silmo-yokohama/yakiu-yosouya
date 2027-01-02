@@ -6,9 +6,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
+from yakiu.domain.awards import Award
 from yakiu.domain.checks import problems
 from yakiu.domain.duels import Ledger
 from yakiu.domain.game import DayPlan, GameRecord, RosterMove
+from yakiu.store.awards import load_awards
 from yakiu.store.database import Database
 from yakiu.store.duels import load_ledger
 from yakiu.store.games import finished_between, games_on
@@ -27,6 +29,8 @@ class Morning:
     moves: tuple[RosterMove, ...]
     # 前の年までの試合の結果。この日の年より前の分だけを、話に使う
     ledger: Ledger = field(default_factory=Ledger)
+    # 選手の表彰歴。同じく、この日の年より前の分だけを使う
+    awards: tuple[Award, ...] = ()
 
 
 def morning_of(database: Database, day: date, *, since: date) -> Morning:
@@ -41,6 +45,7 @@ def morning_of(database: Database, day: date, *, since: date) -> Morning:
         past=finished_between(database, since, day),
         moves=moves_between(database, since, day),
         ledger=load_ledger(database),
+        awards=load_awards(database),
     )
 
 
