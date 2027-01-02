@@ -37,6 +37,12 @@ def test_材料にある数字は通す(text: str) -> None:
     assert not unknown_numbers(text, FACTS)
 
 
+def test_投球回の端数はほかの数の裏付けにしない() -> None:
+    facts = ("DeNA戦: 3試合に登板、3勝0敗、19回と3分の2、防御率1.37",)
+    assert not unknown_numbers("19回と3分の2で防御率1.37や", facts)
+    assert unknown_numbers("2勝しとる。19回と3分の1", facts) == ["2勝", "3分の1"]
+
+
 @pytest.mark.parametrize(
     ("text", "number"),
     [

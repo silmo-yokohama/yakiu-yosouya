@@ -134,6 +134,32 @@ def test_先発の今季と直近と中何日かを書く() -> None:
     assert "中6日" in text
 
 
+def test_先発の今日の相手との成績は2試合から書く() -> None:
+    others = (record(1, "db", "t", (5, 4)), record(8, "db", "c", (1, 0)))
+    versus = "DeNAの先発 先発甲の今季の広島戦"
+    assert versus not in _texts(_materials(*others))
+    found = _materials(*others, record(15, "c", "db", (2, 3), starters=("先発乙", "先発甲")))
+    # 広島戦は12回で自責点2、阪神戦は6回で自責点4
+    (fact,) = (x for x in found.facts if versus in x.text)
+    assert "2試合に登板、0勝0敗、12回、防御率1.50" in fact.text
+    assert fact.text.endswith("ほかの相手には6回で防御率6.00")
+    assert (fact.favors, fact.material) == (None, Material.STARTER)
+
+
+def test_ビジターの先発も書きほかの相手に投げていなければ比べない() -> None:
+    (fact,) = (
+        x
+        for x in _materials(*(record(y, "db", "c", (1, 0)) for y in (1, 8))).facts
+        if "広島の先発 先発乙の今季のDeNA戦: 2試合に登板" in x.text
+    )
+    assert "ほかの相手" not in fact.text
+
+
+def test_今日の相手にいたころの登板は相手との成績に数えない() -> None:
+    before = [record(x, "c", "t", (1, 0)) for x in (1, 8)]
+    assert "先発甲の今季の広島戦" not in _texts(_materials(*before))
+
+
 def test_まだ投げていない先発は数字を作らない() -> None:
     assert "広島の先発 先発乙: 今季の登板なし" in _texts(_materials())
 
