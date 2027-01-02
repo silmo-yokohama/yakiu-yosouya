@@ -1,5 +1,5 @@
 # 仕様: PRC-backfill, PRC-budget, PRC-stop, PRC-trouble
-# 設計: ARC-services, ARC-guards
+# 設計: ARC-services, ARC-guards, ARC-notes
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime
@@ -19,7 +19,7 @@ from yakiu.jobs.work import Desk, UnknownJobError, run
 from yakiu.jobs.writing import Done, Studio
 from yakiu.sources.fetch import FetchError
 from yakiu.sources.npb_box import read_box
-from yakiu.store.copies import SITE_FILE, SWITCHES_FILE
+from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import last_day, save_game
 
@@ -92,10 +92,13 @@ def test_スイッチを入れて切れる() -> None:
     office = Office()
     on = {"job": "switch", "source": "npb", "enabled": True}
     assert run(office.desk, on) == {"npb": True}
+    assert ROUTINE_FILE not in office.data
     assert run(office.desk, {**on, "enabled": False}) == {"npb": False}
     # 本番の記録は残し、書き出し済みの数字が次の組み立てで外れるようにする
     assert json.loads(office.data[SWITCHES_FILE])["npb"] is False
     assert SITE_FILE not in office.data
+    # 予定タスクに渡す分は、すぐ空にする
+    assert office.data[ROUTINE_FILE] == ""
 
 
 def test_検証環境で切ると写した記録と画面のデータも消える() -> None:
@@ -247,9 +250,9 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     done = Done(written=["g1"], bare={"g2": "見本の理由"})
 
     def write(
-        studio: Studio, _copies: object, put: Callable[[str], None], **_options: object
+        studio: Studio, _copies: object, put: Callable[[str, str], None], **_options: object
     ) -> Shown:
-        put("{}")
+        put(SITE_FILE, "{}")
         for found in ({"長さ", "色の印"}, {"長さ"}):
             studio.pen.misses.append(("予想", frozenset(found)))
         return Shown(date(2031, 5, 3), done, Done(), Done())

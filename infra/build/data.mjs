@@ -1,13 +1,14 @@
-// 仕様: PRC-trouble
-// 設計: ARC-services, ARC-pages
+// 仕様: PRC-trouble, PRC-notes
+// 設計: ARC-services, ARC-pages, ARC-notes
 // ページに出すデータを取る。S3 とのやりとりは read で受け取り、AWS につながずに試せるようにする
 import { createHash } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Python の側（batch/yakiu/store/copies.py）も、この2つの名前で置く
+// Python の側（batch/yakiu/store/copies.py）も、この3つの名前で置く
 const SITE_FILE = "site.json";
 const SWITCHES_FILE = "switches.json";
+const ROUTINE_FILE = "routine.json";
 
 async function readIfAny(read, name) {
   try {
@@ -37,4 +38,12 @@ export async function takeData(read, folder) {
   const file = join(folder, `site-${mark}.json`);
   writeFileSync(file, text);
   return file;
+}
+
+/** 次の朝の予定タスクが読むファイルを、組み立てたページの中に置く。なければ何も置かず、前の回の分は publish が消す */
+export async function takeRoutine(read, out) {
+  const text = await readIfAny(read, ROUTINE_FILE);
+  if (text === "") return;
+  mkdirSync(join(out, "routine"), { recursive: true });
+  writeFileSync(join(out, "routine", "request.json"), text);
 }

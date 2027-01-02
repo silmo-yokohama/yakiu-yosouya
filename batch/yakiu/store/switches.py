@@ -14,6 +14,11 @@ def is_enabled(database: Database, source: Source) -> bool:
     return len(rows) == 1 and rows[0][0] is True
 
 
+def switches_of(database: Database) -> dict[Source, bool]:
+    """全部の取得元のスイッチ。"""
+    return {x: is_enabled(database, x) for x in Source}
+
+
 def set_enabled(database: Database, source: Source, *, enabled: bool) -> None:
     with transaction(database) as cursor:
         cursor.execute(

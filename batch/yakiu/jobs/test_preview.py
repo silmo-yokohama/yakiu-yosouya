@@ -1,5 +1,5 @@
-# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-stop
-# 設計: ARC-pages, DAT-predictions, DAT-reviews, DAT-comments
+# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop
+# 設計: ARC-pages, ARC-notes, DAT-predictions, DAT-reviews, DAT-comments
 """架空の写しと架空の Claude API で、画面に渡すデータができるまでを見る。"""
 
 import json
@@ -18,6 +18,7 @@ from yakiu.jobs.preview import NOTICE, Shown, preview
 from yakiu.jobs.test_writing import CLEAN, PREDICTION
 from yakiu.jobs.writing import Studio
 from yakiu.sources.fetch import NPB_HOST
+from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.spending import book_for
 from yakiu.store.switches import set_enabled
 from yakiu.store.writings import stored_on
@@ -61,6 +62,10 @@ class World:
         self.database = MemoryDatabase()
         set_enabled(self.database, Source.NPB, enabled=enabled)
         self.put: list[str] = []
+        self.asked: list[str] = []
+
+    def _keep(self, name: str, text: str) -> None:
+        {SITE_FILE: self.put, ROUTINE_FILE: self.asked}[name].append(text)
 
     def preview(self, *replies: object, copies: Copies | None = None, left: float = 1800) -> Shown:
         pen = Pen(ScriptedClaude(*replies).client, book_for(self.database, Place.STAGING, DAY))
@@ -68,7 +73,7 @@ class World:
         return preview(
             Studio(self.database, pen, lambda: left, lambda: now),
             copies or Copies(),
-            self.put.append,
+            self._keep,
             here=Place.STAGING,
             season=Season(2031, range(5, 6), GAMES, DAY),
             teams={name: CODES[code] for name, code in TEAMS.items()},
@@ -108,6 +113,15 @@ def test_記録のそろった最後の日を書いて画面のデータにす�
     assert game["result"]["updatedAt"] == "2031-05-06T22:00"
     assert game["startsAt"] == "14:00"
     assert json.loads(text) == json.loads(SAMPLE.read_text(encoding="utf-8"))
+
+
+def test_次の朝に反省を書いてもらう試合を頼む() -> None:
+    world = World()
+    world.preview(*REPLIES)
+    (asked,) = [json.loads(x) for x in world.asked]
+    assert asked["date"] == "2031-05-07"
+    assert asked["games"] == json.loads(world.put[0])["site"]["games"]
+    assert asked["players"] == []
 
 
 def test_もう一度動かすと同じ日を書き直す() -> None:

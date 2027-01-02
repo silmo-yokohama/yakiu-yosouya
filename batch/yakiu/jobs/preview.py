@@ -1,4 +1,4 @@
-# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-stop, PRC-budget
+# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop, PRC-budget
 # 設計: ARC-services, ARC-pages
 """昨季の数試合を書かせ、検証環境のページで見られるようにする。公開はしない。"""
 
@@ -8,13 +8,13 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from yakiu.domain.forecast import book_of
-from yakiu.domain.source import Source
 from yakiu.domain.teams import LEAGUE_OF, TEAMS, League
 from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import LAST_SEASON, Shelf, restore
 from yakiu.jobs.backfill import Season as Collected
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.replay import replay
+from yakiu.jobs.routine import request_text
 from yakiu.jobs.site import Comment, Season, game_of, site_text, standings_of
 from yakiu.jobs.writing import (
     SPARE_SECONDS,
@@ -24,9 +24,10 @@ from yakiu.jobs.writing import (
     write_predictions,
     write_reviews,
 )
+from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import finished_between
-from yakiu.store.switches import is_enabled
+from yakiu.store.switches import switches_of
 from yakiu.store.writings import clear_day, comments_between, stored_on
 
 NOTICE = "昨季の試合で、試しに書かせた予想です。まだ公開していません"
@@ -51,7 +52,7 @@ class Shown:
 def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで渡すため
     studio: Studio,
     shelf: Shelf,
-    put: Callable[[str], None],
+    put: Callable[[str, str], None],
     *,
     here: Place,
     season: Collected = LAST_SEASON,
@@ -88,20 +89,24 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     if not stored:
         message = "1試合も予想を残せなかった"
         raise RuntimeError(message)
+    shown = [
+        game_of(row, stored[row.key.game_id], results.get(row.key.game_id), night.now())
+        for row in rows
+        if row.key.game_id in stored
+    ]
+    switches = switches_of(database)
     put(
+        SITE_FILE,
         site_text(
             notice=NOTICE,
             today=day,
             season=Season(season.year, opening),
-            games=[
-                game_of(row, stored[row.key.game_id], results.get(row.key.game_id), night.now())
-                for row in rows
-                if row.key.game_id in stored
-            ],
+            games=shown,
             table=standings_of(games, _ORDERS, _comments(database, day), day),
-            switches={x: is_enabled(database, x) for x in Source},
-        )
+            switches=switches,
+        ),
     )
+    put(ROUTINE_FILE, request_text(database, day + timedelta(days=1), shown, switches))
     return Shown(day, predictions, reviews, comments)
 
 
