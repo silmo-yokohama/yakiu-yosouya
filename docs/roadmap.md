@@ -56,7 +56,7 @@
 
 ## 公開までの OK
 
-公開の前は、見る人も、変えて困る人もいない。そこで、次の表の変更は、1本ずつ聞かずにマージする。まとめて見てもらうのは、T11 の前の1回にし、[作る順番](#作る順番) の T11 に書いたものと、仮に決めたことを一緒に見せる。この節の OK が、共通の [ROLE-04](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-04) の、計画の OK でマージの OK を兼ねるものに当たる。OK の日と言葉は、[PR #105](https://github.com/silmo-yokohama/yakiu-yosouya/pull/105) の本文にある。
+公開の前は、見る人も、変えて困る人もいない。そこで、次の表の変更は、1本ずつ聞かずにマージする。まとめて見てもらうのは、T11 の前の1回にし、[作る順番](#作る順番) の T11 に書いたものと、仮に決めたことを一緒に見せる。この節の OK が、共通の [ROLE-04](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-04) の、計画の OK でマージの OK を兼ねるものに当たる。OK の日と言葉は、[PR #105](https://github.com/silmo-yokohama/yakiu-yosouya/pull/105) をマージしたコミットの本文に残る。
 
 **終わる時:** 合言葉を外す変更が main に入るか、T11 が「完了」になるか、早いほう。そのあとは、この節を根拠にできず、共通の [OK が要る変更](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/approval.md#ok-required) のとおり1本ずつ聞く。この節は、T11 を終える PR で消す。
 
