@@ -17,11 +17,13 @@ from yakiu.domain.notes import Absence, Link
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import Season
+from yakiu.jobs.duels import YEARS
 from yakiu.jobs.ingest import StoppedError
 from yakiu.jobs.preview import NOTICE, Shown, preview
 from yakiu.jobs.test_writing import CLEAN, PREDICTION
 from yakiu.jobs.writing import Studio
 from yakiu.sources.fetch import NPB_HOST
+from yakiu.sources.npb_schedule import schedule_path
 from yakiu.sources.sportsnavi import week_path
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.notes import save_absence
@@ -66,8 +68,11 @@ class Copies:
             if n != missing
         }
 
+        self.asked: list[str] = []
+
     def read(self, name: str) -> str | None:
-        return self.files.get(name.removeprefix(NPB_HOST))
+        self.asked.append(name.removeprefix(NPB_HOST))
+        return self.files.get(self.asked[-1])
 
     def write(self, name: str, text: str) -> None:
         raise AssertionError((name, text))
@@ -174,8 +179,10 @@ def test_選んだ日の試合を全部出す() -> None:
 
 def test_前の年のページの形が違っても予想は書く() -> None:
     copies = Copies()
-    copies.files["/games/2023/schedule_03_detail.html"] = "<p>形の違うページ</p>"
+    first = schedule_path(date(YEARS[0].year, YEARS[0].months[0], 1))
+    copies.files[first] = "<p>形の違うページ</p>"
     done = World().preview(*REPLIES, copies=copies)
+    assert first in copies.asked
     assert len(done.predictions.written) == 1
 
 
