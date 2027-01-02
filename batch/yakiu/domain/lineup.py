@@ -132,7 +132,7 @@ def predict_lineup(
 ) -> tuple[Batter, ...]:
     """野手を size 人選び、いつもの打順の順に並べる。前の試合がなければ空。
 
-    size を変えるのは、指名打者のなかった昨季の試合で試すときだけ。
+    size を変えるのは、指名打者のない試合だけ。
     """
     games = _games_of(matchup.team, past)
     if not games:

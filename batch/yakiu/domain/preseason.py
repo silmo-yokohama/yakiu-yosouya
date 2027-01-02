@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from statistics import fmean
 from typing import Protocol
 
+from yakiu.domain.dh import DH_FROM
 from yakiu.domain.percent import to_percents
 from yakiu.domain.standings import SEASON_GAMES
 from yakiu.domain.teams import League
@@ -26,8 +27,6 @@ FARM_WEIGHT = 0.12
 # 見込んだ力そのものが外れる幅。勝率の標準偏差（PRC-preseason）
 STRENGTH_ERROR = 0.037
 TRIALS = 20_000
-# セ・リーグに DH がある最初の年（PRC-preseason）
-DH_FROM = 2027
 
 
 class Dice(Protocol):

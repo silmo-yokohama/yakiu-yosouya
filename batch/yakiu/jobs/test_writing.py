@@ -6,7 +6,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from tests.records import OPENING, batting, nine, record
+from tests.records import OPENING, WITHOUT_DH, batting, nine, record
 from tests.samples import MemoryDatabase, ScriptedClaude
 from yakiu.domain.forecast import book_of
 from yakiu.domain.game import DayPlan, GameRecord, MoveKind, RosterMove, Side, Starter
@@ -131,6 +131,17 @@ def test_AIが使えない試合は材料と計算だけを残す() -> None:
     assert found
     assert found.score is None
     assert len(found.lineups[Side.HOME]) == 9
+
+
+def test_指名打者のない試合ではスタメンを8人ずつ予測する() -> None:
+    database = MemoryDatabase()
+    past = tuple(record(x, "db", "c", (5, 3), lines=LINES, opening=WITHOUT_DH) for x in range(5))
+    today = record(5, "db", "c", (1, 6), lines=LINES, opening=WITHOUT_DH)
+    morning = Morning(today.key.game_date, (_plan(today),), past, ())
+    write_predictions(_studio(database, TimeoutError("x")), morning, book_of(past, LEAGUE_OF))
+    found = reading_of(database, today.key.game_id)
+    assert found
+    assert [len(x) for x in found.lineups.values()] == [8, 8]
 
 
 def test_朝の公示で抜けた選手を予想と一緒に残す() -> None:

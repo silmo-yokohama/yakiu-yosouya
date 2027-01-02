@@ -4,10 +4,13 @@
 from collections import Counter
 from collections.abc import Iterable, Mapping
 
-from yakiu.domain.game import HITS, NOT_AT_BAT, WALKS, GameRecord, Kind
+from yakiu.domain.game import HITS, NOT_AT_BAT, WALKS, GameKey, GameRecord, Kind
 from yakiu.domain.pairing import SLOTS
 from yakiu.domain.season import COUNTED, Scale
 from yakiu.domain.teams import League
+
+# セ・リーグに指名打者がある最初の年
+DH_FROM = 2027
 
 # 打席の結果1つの、得点の値打ち。Pete Palmer の Batting Runs の係数。
 # アウトの値は固定せず、平均的な打者の合計が0になるように、その年の記録から決める
@@ -33,9 +36,14 @@ def _outs(kinds: Counter[Kind]) -> int:
     return sum(kinds[kind] for kind in OUTS)
 
 
-def is_without_dh(game: GameRecord, leagues: Mapping[str, League]) -> bool:
-    """指名打者のなかった試合か。セ・リーグの球団がホームの試合。"""
-    return leagues[game.key.home] is League.CENTRAL
+def is_without_dh(key: GameKey, leagues: Mapping[str, League]) -> bool:
+    """指名打者のない試合か。2026年までの、セ・リーグの球団がホームの試合。"""
+    return key.game_date.year < DH_FROM and leagues[key.home] is League.CENTRAL
+
+
+def fielders_of(key: GameKey, leagues: Mapping[str, League]) -> int:
+    """1チームのスタメンのうち、投手を除いた人数。"""
+    return SLOTS - is_without_dh(key, leagues)
 
 
 def dh_uplift(games: Iterable[GameRecord], leagues: Mapping[str, League]) -> float:
@@ -47,7 +55,7 @@ def dh_uplift(games: Iterable[GameRecord], leagues: Mapping[str, League]) -> flo
     hitters: Counter[Kind] = Counter()
     runs = 0
     for game in games:
-        if game.competition not in COUNTED or not is_without_dh(game, leagues):
+        if game.competition not in COUNTED or not is_without_dh(game.key, leagues):
             continue
         runs += (game.home_runs or 0) + (game.visitor_runs or 0)
         who = {(line.side, line.player_id) for line in game.pitching}
@@ -65,4 +73,4 @@ def dh_uplift(games: Iterable[GameRecord], leagues: Mapping[str, League]) -> flo
 
 def dh_scale(uplift: float, leagues: Mapping[str, League]) -> Scale:
     """昨季の得点、失点、球場の点の入りやすさを、同じ割合だけ上げる。"""
-    return lambda game: uplift if is_without_dh(game, leagues) else 1.0
+    return lambda game: uplift if is_without_dh(game.key, leagues) else 1.0

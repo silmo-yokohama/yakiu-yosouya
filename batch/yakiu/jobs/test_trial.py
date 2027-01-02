@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from tests.records import OPENING, batting, nine, play, record
+from tests.records import WITHOUT_DH, batting, nine, play, record
 from tests.samples import MemoryDatabase
 from yakiu.domain.estimate import Weights
 from yakiu.domain.forecast import SPEC_SETTINGS, Settings
@@ -13,7 +13,7 @@ from yakiu.domain.trial import LineupSummary, Span
 from yakiu.jobs.trial import try_season
 from yakiu.store.games import save_game
 
-SEASON = Span(OPENING, OPENING + timedelta(days=5))
+SEASON = Span(WITHOUT_DH, WITHOUT_DH + timedelta(days=5))
 
 
 def test_残した記録から当たりとスタメンと指名打者の上げ幅を出す() -> None:
@@ -25,13 +25,17 @@ def test_残した記録から当たりとスタメンと指名打者の上げ�
         play(Side.HOME, 3, 9, "先発甲", Kind.STRIKEOUT),
     )
     for offset in range(3):
-        save_game(database, record(offset, "t", "g", (3, 1), lines=lines, plays=plays))
-    climax = record(4, "t", "g", (0, 9), competition=Competition.CLIMAX, lines=lines)
+        save_game(
+            database, record(offset, "t", "g", (3, 1), lines=lines, plays=plays, opening=WITHOUT_DH)
+        )
+    climax = record(
+        4, "t", "g", (0, 9), competition=Competition.CLIMAX, lines=lines, opening=WITHOUT_DH
+    )
     save_game(database, climax)
     report = try_season(
         database,
         SEASON,
-        OPENING + timedelta(days=1),
+        WITHOUT_DH + timedelta(days=1),
         {"仕様書": SPEC_SETTINGS, "ホームだけ": Settings(Weights(0, 0, 0, 0))},
     )
     # 1日目は材料にだけ使い、クライマックスシリーズは数えない
@@ -43,7 +47,7 @@ def test_残した記録から当たりとスタメンと指名打者の上げ�
 
 
 def test_記録がなければ0() -> None:
-    report = try_season(MemoryDatabase(), SEASON, OPENING)
+    report = try_season(MemoryDatabase(), SEASON, WITHOUT_DH)
     assert report.by_settings["失点率で代用"].games == 0
     assert report.lineup == LineupSummary(0, 0)
     assert report.dh_uplift == 1
