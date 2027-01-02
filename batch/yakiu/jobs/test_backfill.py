@@ -111,6 +111,13 @@ def test_1日の枚数で止まり次の日に続きから取る() -> None:
     assert world.asked == [SCHEDULE, box(1), box(2), box(3)]
 
 
+def test_日程を読む前に枚数が尽きたら残りの数だけを返して終わる() -> None:
+    world = World(3)
+    world.used_today(PAGES_A_DAY)
+    assert world.collect() == Progress(3, None, [])
+    assert world.asked == []
+
+
 def test_集め終えたあとに動かしても取りに行かず記録も増えない() -> None:
     world = World(2)
     world.collect()

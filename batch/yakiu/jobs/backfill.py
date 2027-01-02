@@ -107,9 +107,9 @@ class Library:
 class Progress:
     """集め終わりまでの残り。"""
 
-    # まだ残していない試合の数。全部と、先に集める分
+    # まだ残していない試合の数。全部と、先に集める分。日程を読めなかった回は、先に集める分が空
     left: int
-    left_in_first_part: int
+    left_in_first_part: int | None
     # 残した得点か試合の種類が、日程の公式戦と合わない試合
     differing: Sequence[str]
 
@@ -120,7 +120,7 @@ def _differs(row: ScheduledGame, score: FinalScore) -> bool:
     )
 
 
-def _regular_games(tools: Tools, season: Season) -> tuple[ScheduledGame, ...]:
+def regular_games(tools: Tools, season: Season) -> tuple[ScheduledGame, ...]:
     """公式戦のうち、成立した試合。中止とノーゲームは記録がないので、ページを取らない。"""
     played: list[ScheduledGame] = []
     for month in season.months:
@@ -153,10 +153,13 @@ def collect(
 
     結果は、渡された outcome に1試合ずつ足す。途中で止まっても、残せなかった試合が分かる。
     """
-    # 写しは library が残すので、ここでは二重に残さない
-    tools = Tools(database, library.page, lambda _path, _html: None, teams)
-    rows = _regular_games(tools, season)
+    tools = Tools.from_library(database, library.page, teams)
     done = final_scores(database, season.year)
+    try:
+        rows = regular_games(tools, season)
+    except PageLimitError:
+        # 先に読む前の年の分で、今日の枚数を使い切った。日程がないので、分けた残りは数えられない
+        return Progress(season.games - len(done), None, [])
     for row in rows:
         if row.key.game_id in done:
             continue
