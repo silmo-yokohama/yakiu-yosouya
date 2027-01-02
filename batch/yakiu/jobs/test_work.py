@@ -260,7 +260,7 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
         put(SITE_FILE, "{}")
         for found in ({"長さ", "色の印"}, {"長さ"}):
             studio.pen.misses.append(("予想", frozenset(found)))
-        return Shown(date(2031, 5, 3), done, Done(), Done())
+        return Shown(date(2031, 5, 3), done, Done(), Done(), ("g2",))
 
     asked: list[object] = []
     monkeypatch.setattr(work, "preview", write)
@@ -271,6 +271,7 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 1}
     assert answer["予想"] == counts
     assert answer["残り"] == 1
+    assert answer["前の文に戻した"] == 1
     assert answer["確かめを通らなかった回数"] == 2
     assert answer["今月の額（ドル）"] == 0
     assert "見本の理由" not in str(answer)

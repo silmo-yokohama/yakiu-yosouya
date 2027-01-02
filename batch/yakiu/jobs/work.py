@@ -204,6 +204,8 @@ def _preview(desk: Desk, event: Event) -> Answer:
             }
             for name, x in kinds.items()
         },
+        # 上の数と別に数える。ここに入った試合とリーグは、ページには前の文が出る
+        "前の文に戻した": len(done.restored),
         # 0になるまで、more を付けて続きを頼む（infra/ci/preview.sh）
         "残り": sum(len(x.left) for x in kinds.values()),
         "確かめを通らなかった回数": len(pen.misses),

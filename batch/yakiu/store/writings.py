@@ -1,5 +1,5 @@
 # 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-writing
-# 設計: DAT-predictions, DAT-reviews, DAT-comments, DAT-kpts
+# 設計: DAT-predictions, DAT-reviews, DAT-comments
 """公開した予想、答え合わせ、順位表の一言を書く、読む。"""
 
 import json
@@ -14,7 +14,6 @@ from yakiu.domain.materials import LineupRow
 from yakiu.domain.odds import Chance
 from yakiu.domain.scoring import Mark, Score
 from yakiu.domain.source import Source
-from yakiu.domain.usage import Place
 from yakiu.domain.writing import Fact, Line, Reason, ResultWriting, WrittenPrediction
 from yakiu.store.database import Database, transaction
 
@@ -84,7 +83,8 @@ class Used:
     openings: tuple[str, ...]
 
 
-def _json(value: object) -> str:
+def json_text(value: object) -> str:
+    """表に残す JSON。日付と時刻は、そのまま入れ直せる文字にする。"""
     return json.dumps(value, default=_plain, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -95,18 +95,6 @@ def _plain(value: object) -> object:
     if isinstance(value, date):
         return value.isoformat()
     raise TypeError
-
-
-def clear_day(database: Database, here: Place, day: date) -> None:
-    """その日の予想、答え合わせ、反省、一言を消す。公開しない再生でだけ使う（PRC-replay）。"""
-    if here is Place.PRODUCTION:
-        message = "公開した予想は消さない"
-        raise PermissionError(message)
-    with transaction(database) as cursor:
-        cursor.execute("DELETE FROM predictions WHERE game_date = %s", (day,))
-        cursor.execute("DELETE FROM reviews WHERE game_date = %s", (day,))
-        cursor.execute("DELETE FROM kpts WHERE game_date = %s", (day,))
-        cursor.execute("DELETE FROM league_comments WHERE comment_date = %s", (day,))
 
 
 def save_prediction(database: Database, prediction: Prediction, now: datetime) -> bool:
@@ -124,15 +112,21 @@ def save_prediction(database: Database, prediction: Prediction, now: datetime) -
                 written.pick.score.home if written else None,
                 written.pick.score.visitor if written else None,
                 written.writing.theory if written else "",
-                _opening(written.writing.sections[0].body) if written else "",
-                _json(asdict(prediction)),
+                _opening(written.writing.sections[0].body if written else None),
+                json_text(asdict(prediction)),
             ),
         )
         return len(cursor.fetchall()) == 1
 
 
-def _opening(text: str) -> str:
-    return text.strip().splitlines()[0]
+def _opening(text: str | None) -> str:
+    """書き出し。文がなければ空で残す。"""
+    return text.strip().splitlines()[0] if text else ""
+
+
+def is_bare(opening: object) -> bool:
+    """残した書き出しから見て、文のない行（材料だけの予想、採点だけの答え合わせ）か。"""
+    return opening == ""
 
 
 def predicted_on(database: Database, day: date) -> Mapping[str, Told]:
@@ -199,8 +193,8 @@ def save_review(database: Database, one: Review, now: datetime) -> None:
             "mark = excluded.mark, opening = excluded.opening, body = excluded.body",
             (
                 *(one.game_id, one.game_date, now.isoformat(), one.mark.value),
-                _opening(writing.body.text) if writing else "",
-                _json(asdict(writing) if writing else None),
+                _opening(writing.body.text if writing else None),
+                json_text(asdict(writing) if writing else None),
             ),
         )
 
@@ -274,7 +268,7 @@ def save_comment(database: Database, league: str, day: date, line: Line) -> None
             "INSERT INTO league_comments (league, comment_date, body, sources) "
             "VALUES (%s, %s, %s, %s) ON CONFLICT (league, comment_date) DO UPDATE SET "
             "body = excluded.body, sources = excluded.sources",
-            (league, day, line.text, _json(line.sources)),
+            (league, day, line.text, json_text(line.sources)),
         )
 
 
