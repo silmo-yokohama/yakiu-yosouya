@@ -14,6 +14,7 @@ from datetime import date
 from itertools import combinations
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
+from yakiu.domain.periods import has_only_periods
 
 # 大きさ、長さ、数の線は、ARC-notes の表のとおり
 MAX_BYTES = 200_000
@@ -83,7 +84,16 @@ def _absence(row: object, players: Collection[str]) -> Absence:
     if not any(_apart(x.site, y.site) for x, y in combinations(links, 2)):
         message = "出典が2か所ない"
         raise _ShapeError(message)
-    return Absence(_known(one["playerId"], players), _text(one["fact"], FACT_LETTERS), links)
+    return Absence(_known(one["playerId"], players), _fact(one["fact"]), links)
+
+
+def _fact(value: object) -> str:
+    fact = _text(value, FACT_LETTERS)
+    # 成績やスコアは、プログラムの数と見分けられなくなる
+    if not has_only_periods(unicodedata.normalize("NFKC", fact)):
+        message = "日付、期間、軍のほかの数がある"
+        raise _ShapeError(message)
+    return fact
 
 
 def _link(row: object) -> Link:

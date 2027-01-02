@@ -4,7 +4,8 @@
 
 import pytest
 
-from yakiu.writer.numbers import unknown_numbers
+from yakiu.domain.periods import DASH_UNITS, PERIOD_UNITS, SCORE_DASHES, has_only_periods
+from yakiu.writer.numbers import amounts, unknown_numbers
 
 FACTS = (
     "架空投手 直近3試合で2勝1敗、防御率2.45、打率.298",
@@ -86,6 +87,55 @@ def test_スコアと日付の数を別の話に使い回せない(text: str) ->
     known = ["5月3日。予想 3-2 で港町の勝ち（港町 3点、山里 2点、1点差）"]
     assert unknown_numbers(text, known)
     assert not unknown_numbers("3対2、3点取って2点に抑える", known)
+
+
+@pytest.mark.parametrize(
+    ("reason", "wrong"),
+    [
+        ("全治3週間の見込み", "3勝しとる"),
+        ("全治3週間の見込み", "全治3日"),
+        ("全治3カ月", "3連敗"),
+        ("全治3ヵ月", "3勝しとる"),
+        ("3週で復帰", "3勝しとる"),
+        ("2軍で調整", "2連勝"),
+        ("全治2〜3週間", "2勝"),
+        ("全治2-3週間", "2-3で負け"),
+        ("全治2ー3週間", "2-3で負け"),
+        ("全治2〜3日", "2勝"),
+        ("5〜6月に復帰", "5勝"),
+        ("1〜2軍を行き来", "1勝"),
+    ],
+)
+def test_離脱の理由にある期間の数を別の話に使わせない(reason: str, wrong: str) -> None:
+    assert unknown_numbers(wrong, [reason])
+    assert not unknown_numbers(f"{reason}やて", [reason])
+
+
+@pytest.mark.parametrize("dash", [*SCORE_DASHES, "〜", "~"])
+@pytest.mark.parametrize("unit", [*PERIOD_UNITS, "ヵ月"])
+def test_受け取ってよい幅の数には必ず期間の言葉が付く(dash: str, unit: str) -> None:
+    fact = f"2{dash}3{unit}"
+    if dash not in SCORE_DASHES or unit in {*DASH_UNITS, "ヵ月"}:
+        assert has_only_periods(fact)
+        assert all(x.unit for x in amounts(fact))
+        assert unknown_numbers("2-3", [fact])
+    else:
+        # スコアと見分けられないので、受け取らない
+        assert not has_only_periods(fact)
+
+
+@pytest.mark.parametrize(
+    "after", ["日ハム勝ちや", "日曜", "日本ハム", "月曜", "軍配", "週末", "年"]
+)
+def test_スコアの後ろの言葉を日付と見てスコアを見逃さない(after: str) -> None:
+    known = ["前の登板から中4日", "5月3日。予想 3-2", "4月、3月、4軍、3軍、4週、3週、4年、3年"]
+    assert unknown_numbers(f"4-3{after}", known) == ["4-3"]
+    assert not unknown_numbers(f"3-2{after}", known)
+
+
+@pytest.mark.parametrize("month", ["か月", "カ月", "ヵ月", "ヶ月", "ケ月", "箇月"])
+def test_か月の書き方が違っても同じ期間と見る(month: str) -> None:
+    assert not unknown_numbers("3か月", [f"全治3{month}"])
 
 
 def test_率を別の言葉の数に書き替えさせない() -> None:

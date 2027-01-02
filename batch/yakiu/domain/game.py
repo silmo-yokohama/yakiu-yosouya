@@ -1,4 +1,4 @@
-# 設計: DAT-games, DAT-batting, DAT-plays, DAT-pitching, DAT-starters, DAT-moves
+# 設計: DAT-games, DAT-batting, DAT-plays, DAT-pitching, DAT-starters, DAT-moves, DAT-absences
 """試合の記録の形。取得元の書き方にも、データベースにもよらない。"""
 
 from collections.abc import Mapping
@@ -278,6 +278,8 @@ class RosterMove:
     player_id: str
     name: str
     position: str
+    # 報道で分かった、抜けた理由。まだ分からないか、登録なら空
+    reason: str = ""
 
 
 @dataclass(frozen=True, slots=True)

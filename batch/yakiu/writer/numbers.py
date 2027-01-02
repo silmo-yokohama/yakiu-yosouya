@@ -8,14 +8,18 @@ from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
+from yakiu.domain.periods import PERIOD_UNITS, SCORE_DASHES, even_periods
+
 # 数字の後ろに付く言葉。長いものから先に見る
 _UNITS = (
     # 投球回の端数。「3分の2」の2を、ほかの数の裏付けに使わせない
     *("分の1", "分の2"),
     *("奪三振", "本塁打", "ポイント", "連勝", "連敗", "打数", "安打", "打点", "失点", "得点"),
     *("試合", "球団", "打席", "盗塁", "失策", "四球", "ゲーム", "ラン"),
+    # けがの期間と所属。離脱の理由に入る数を、ほかの数の裏付けに使わせない
+    *PERIOD_UNITS,
     *("勝", "敗", "分", "点", "位", "回", "番", "人", "者", "つ", "本", "球", "割"),
-    *("日", "月", "年", "歳", "桁", "%"),
+    *("歳", "桁", "%"),
 )
 # 後ろの言葉が違っても、同じ話と見てよいもの。ほかは、数が合っていても言葉が違えば別の話と見る
 _SAME = {
@@ -26,7 +30,7 @@ _SAME = {
 _AMOUNT = re.compile(rf"([+±−-]?)(\d+(?:\.\d+)?|\.\d+)({'|'.join(_UNITS)})?")
 _COMMA = re.compile(r"(?<=\d),(?=\d{3})")
 # スコア。ホームの得点を先に書く決まりなので、並びまで比べる
-_SCORE = re.compile(r"(\d+)\s*[-−–ー対]\s*(\d+)")
+_SCORE = re.compile(rf"(\d+)\s*[{SCORE_DASHES}対]\s*(\d+)")
 _WARI = re.compile(r"(?<!\d)(\d)割(?:(\d)分)?(?:(\d)厘)?")
 # 「2点台」は、2以上3未満のどの数でもよい
 _RANGE = re.compile(r"(\d+)点台")
@@ -54,8 +58,8 @@ class Amount:
 
 
 def _plain(text: str) -> str:
-    """全角の数字と記号を、半角にそろえる。"""
-    return _COMMA.sub("", unicodedata.normalize("NFKC", text))
+    """全角の数字と記号を半角にそろえ、期間の幅を2つの数に分ける。"""
+    return _COMMA.sub("", even_periods(unicodedata.normalize("NFKC", text)))
 
 
 def amounts(text: str) -> tuple[Amount, ...]:
