@@ -131,3 +131,21 @@ it.each([
   expect(status).toBe(1);
   expect(sent).toEqual([]);
 });
+
+it("待つ長さが、プログラムの上限より長く、ジョブの上限に収まる", () => {
+  const number = (file: string, pattern: RegExp) =>
+    Number(pattern.exec(readFileSync(file, "utf8"))?.[1]);
+  const script = "infra/ci/preview.sh";
+  const wait = number(script, /WAIT_SECONDS=(\d+)/);
+  const lastStart = number(script, /LAST_START_SECONDS:-(\d+)/);
+  const limit = (name: string) =>
+    number(
+      "infra/programs.tf",
+      new RegExp(
+        `"aws_lambda_function" "${name}" \\{[^]*?\\n  timeout +=\\s*(\\d+)`,
+      ),
+    );
+  const job = number(".github/workflows/jobs.yml", /timeout-minutes: (\d+)/);
+  expect(wait).toBeGreaterThan(limit("batch"));
+  expect(lastStart + wait + limit("build")).toBeLessThan(job * 60);
+});
