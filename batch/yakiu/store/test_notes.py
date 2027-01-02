@@ -43,6 +43,13 @@ def test_分かった理由はもう調べず次に抜けたら調べ直す() ->
     assert unexplained(database, DAY, THIRD + timedelta(days=1)) == (again[1],)
 
 
+def test_昨季の朝にあとから分かった理由があってももう調べない() -> None:
+    database = MemoryDatabase()
+    save_moves(database, [_move(0, "1")])
+    save_absence(database, REASON, DAY, THIRD + timedelta(days=200))
+    assert unexplained(database, DAY, THIRD) == ()
+
+
 def test_一度残した理由は書き換えない() -> None:
     database = MemoryDatabase()
     save_absence(database, REASON, DAY, NEXT)
