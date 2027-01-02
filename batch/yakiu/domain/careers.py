@@ -28,6 +28,8 @@ class Career:
     years: tuple[ClubYear, ...]
     # ページを読んだ日。このあとの年のことは分からない
     read_on: date
+    # 読めなかった選手も、読み直す日を決めるために残す。ドラフトと年は空になる
+    readable: bool = True
 
 
 def years_at(career: Career, team: str, season: int) -> str | None:
@@ -41,9 +43,17 @@ def years_at(career: Career, team: str, season: int) -> str | None:
     runs = _runs(found)
     if not runs:
         return None
-    unknown_end = season > career.read_on.year and found[-1] >= career.read_on.year - 1
+    unknown_end = season > career.read_on.year and _stayed(career, team)
     last = f"{runs[-1][0]}年から" if unknown_end else _span(runs[-1])
     return "、".join([*(_span(x) for x in runs[:-1]), last])
+
+
+def _stayed(career: Career, team: str) -> bool:
+    """読んだときに、その球団にいたか。同じ年に2つの球団にいれば、どちらとも決めない。"""
+    latest = max((x.season for x in career.years), default=0)
+    clubs = {team_of_club(x.club) for x in career.years if x.season == latest}
+    # シーズンの前に読むと、その年の成績はまだない
+    return clubs == {team} and latest >= career.read_on.year - 1
 
 
 def _runs(seasons: Iterable[int]) -> list[list[int]]:

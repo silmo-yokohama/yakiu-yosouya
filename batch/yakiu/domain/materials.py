@@ -366,6 +366,11 @@ def starter_head(team: str, name: str) -> str:
     return f"{_name(team)}の先発 {name}"
 
 
+def _batter_head(team: str, name: str) -> str:
+    """打者の材料の書き出し。"""
+    return f"{_name(team)}の{name}"
+
+
 def _own_and_rival(plan: DayPlan, starter: Starter) -> tuple[str, str]:
     """先発のチームと、その相手。"""
     return plan.key.team_of(starter.side), plan.key.team_of(starter.side.other)
@@ -416,10 +421,10 @@ def _batter_awards(
     plan: DayPlan, side: Side, batters: Sequence[Batter], awards: Sequence[Award]
 ) -> Iterator[_Finding]:
     """予測したスタメンの中の、賞を受けた選手。"""
-    team = _name(plan.key.team_of(side))
+    team = plan.key.team_of(side)
     for batter in batters:
         if text := awards_text(awards, plan.key.game_date.year, batter.player_id):
-            yield _Finding(f"{team}の{batter.name}の表彰歴: {text}")
+            yield _Finding(f"{_batter_head(team, batter.name)}の表彰歴: {text}")
 
 
 def _starter_career(
@@ -438,10 +443,10 @@ def _batter_careers(
     plan: DayPlan, side: Side, batters: Sequence[Batter], careers: Mapping[str, Career]
 ) -> Iterator[_Finding]:
     """予測したスタメンの中の、今日の相手が古巣の選手。"""
-    team = _name(plan.key.team_of(side))
+    team = plan.key.team_of(side)
     for batter in batters:
         if career := careers.get(batter.player_id):
-            yield from _old_club(plan, side, f"{team}の{batter.name}", career)
+            yield from _old_club(plan, side, _batter_head(team, batter.name), career)
 
 
 def _old_club(plan: DayPlan, side: Side, who: str, career: Career) -> Iterator[_Finding]:

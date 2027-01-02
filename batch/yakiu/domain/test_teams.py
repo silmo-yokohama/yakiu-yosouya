@@ -1,5 +1,5 @@
-# 仕様: PRC-standings
-# 設計: DAT-games
+# 仕様: PRC-standings, PRC-materials
+# 設計: DAT-games, DAT-careers
 import re
 from collections import Counter
 from pathlib import Path

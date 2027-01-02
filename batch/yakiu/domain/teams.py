@@ -1,5 +1,5 @@
-# 仕様: PRC-standings, PRC-estimate
-# 設計: DAT-games
+# 仕様: PRC-standings, PRC-estimate, PRC-materials
+# 設計: DAT-games, DAT-careers
 """球団の記号と名前、リーグ。記号は NPB公式の住所で使われている英小文字。"""
 
 from collections.abc import Mapping

@@ -16,10 +16,10 @@ CAREER = Career(
 def test_書いたとおりに読み戻し読み直すと新しい方になる() -> None:
     database = MemoryDatabase()
     assert load_careers(database) == {}
-    rookie = Career("8", "", (), DAY)
+    unread = Career("8", "", (), DAY, readable=False)
     save_career(database, CAREER)
-    save_career(database, rookie)
-    assert load_careers(database) == {"7": CAREER, "8": rookie}
+    save_career(database, unread)
+    assert load_careers(database) == {"7": CAREER, "8": unread}
     fixed = replace(
         CAREER, draft="2020年ドラフト1位", years=CAREER.years[1:], read_on=date(2032, 4, 1)
     )
