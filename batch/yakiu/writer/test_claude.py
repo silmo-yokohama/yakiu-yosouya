@@ -10,6 +10,7 @@ import httpx2
 import pytest
 from anthropic import Anthropic, RateLimitError
 
+from tests.samples import claude_reply
 from yakiu.writer.claude import ClaudeIds, NoReplyError, check, connect, read_ids
 
 if TYPE_CHECKING:
@@ -36,22 +37,6 @@ class FakeSsm:
     def get_parameter(self, *, Name: str) -> dict[str, dict[str, str]]:  # noqa: N803
         self.names.append(Name)
         return {"Parameter": {"Value": self.value}}
-
-
-def reply(*content: dict[str, object], stop: str = "end_turn") -> httpx2.Response:
-    return httpx2.Response(
-        200,
-        json={
-            "id": "msg_sample",
-            "type": "message",
-            "role": "assistant",
-            "model": "claude-opus-5-6",
-            "content": list(content),
-            "stop_reason": stop,
-            "stop_sequence": None,
-            "usage": {"input_tokens": 20, "output_tokens": 5},
-        },
-    )
 
 
 class FakeClaude:
@@ -90,7 +75,7 @@ def test_番号が1つでも足りなければ止まる(name: str) -> None:
 
 
 def test_役割の身分証を宛先を決めてもらい合札に替えて呼ぶ() -> None:
-    fake = FakeClaude(reply({"type": "text", "text": "つながった"}))
+    fake = FakeClaude(claude_reply({"type": "text", "text": "つながった"}))
     check(fake.connect())
 
     assert [asked["Audience"] for asked in fake.sts.asked] == [["https://api.anthropic.com"]]
@@ -115,7 +100,7 @@ def test_役割の身分証を宛先を決めてもらい合札に替えて呼�
 )
 def test_中身のある文が返らなければ止まる(content: list[dict[str, object]], stop: str) -> None:
     with pytest.raises(NoReplyError, match=stop):
-        check(FakeClaude(reply(*content, stop=stop)).connect())
+        check(FakeClaude(claude_reply(*content, stop=stop)).connect())
 
 
 def test_混んでいてもやり直さずに止まる() -> None:

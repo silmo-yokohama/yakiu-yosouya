@@ -7,7 +7,7 @@ import httpx2
 import pytest
 from anthropic import Anthropic
 
-from tests.samples import MemoryDatabase
+from tests.samples import MemoryDatabase, claude_reply
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
 from yakiu.jobs.backfill import Library, Progress, Shelf
@@ -16,20 +16,6 @@ from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.work import Desk, UnknownJobError, run
 from yakiu.sources.fetch import FetchError
 from yakiu.store.database import Database
-
-CLAUDE_REPLY = httpx2.Response(
-    200,
-    json={
-        "id": "msg_sample",
-        "type": "message",
-        "role": "assistant",
-        "model": "sample",
-        "content": [{"type": "text", "text": "架空の見本"}],
-        "stop_reason": "end_turn",
-        "stop_sequence": None,
-        "usage": {"input_tokens": 20, "output_tokens": 5},
-    },
-)
 
 
 class Office:
@@ -63,7 +49,8 @@ class Office:
 
     def connect_claude(self) -> Anthropic:
         self.claude_calls += 1
-        http = httpx2.Client(transport=httpx2.MockTransport(lambda _: CLAUDE_REPLY))
+        answer = claude_reply({"type": "text", "text": "架空の見本"})
+        http = httpx2.Client(transport=httpx2.MockTransport(lambda _: answer))
         return Anthropic(api_key="sample", http_client=http)
 
     def fetch(self, path: str) -> str:
