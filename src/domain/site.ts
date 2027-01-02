@@ -36,9 +36,10 @@ export type GameStatus =
 
 export interface Batter {
   readonly name: string;
-  readonly hand: "左" | "右" | "両";
-  /** 直近5試合の打率 */
-  readonly recentAverage: number;
+  /** 取得元で分からない選手は空 */
+  readonly hand: "左" | "右" | "両" | null;
+  /** 直近5試合の打率。打数がなければ空 */
+  readonly recentAverage: number | null;
   /** 今日の相手先発との成績。例: 9打数2安打 */
   readonly versusStarter: string;
   /** 前の試合を途中で退いた選手 */
@@ -334,13 +335,14 @@ export interface Season {
 export type Switches = Readonly<Record<Source, boolean>>;
 
 export interface Site {
-  /** 架空の見本で組み立てたときに true。全部のページに見本だと出す */
-  readonly sample: boolean;
+  /** 全部のページの上に出す断り。架空の見本や、試しに書かせた予想のときに入れる */
+  readonly notice: string | null;
   /** 組み立てた日。日付で変わる所は、全部これで決める */
   readonly today: IsoDate;
   readonly season: Season;
   readonly games: readonly Game[];
   readonly standings: Standings | null;
-  readonly preseason: Preseason;
+  /** まだ公開していないときは空 */
+  readonly preseason: Preseason | null;
   readonly stopped: readonly Source[];
 }

@@ -39,44 +39,50 @@ const trial = site.games[0];
           {monthDay(season.openingDay)}の朝11時から、毎日の予想が始まる
         </small>
       </h2>
-      <RankBoard preseason={preseason} />
-      <a class="button sun" href={address}>
-        12球団の理由とキーマンを読む
-      </a>
+      {preseason && (
+        <>
+          <RankBoard preseason={preseason} />
+          <a class="button sun" href={address}>
+            12球団の理由とキーマンを読む
+          </a>
+        </>
+      )}
     </div>
   </div>
 </Stage>
 <Ad />
 <Track />
-<section class="band">
-  <div class="wrap">
-    <h2>順位を動かす12人</h2>
-    {preseason.leagues.map(({ league, teams }) => (
-      <>
-        <h3>{LEAGUE_NAMES[league]}</h3>
-        <ul>
-          {teams.map(
-            ({ team, keyPlayer }) =>
-              keyPlayer && (
-                <li>
-                  <span>
-                    <TeamTag team={team} />
-                  </span>
-                  <p>
-                    <b>{keyPlayer.name}</b>
-                    {keyPlayer.effect}
-                  </p>
-                </li>
-              ),
-          )}
-        </ul>
-      </>
-    ))}
-    <a class="button" href={address}>
-      選んだ理由を読む
-    </a>
-  </div>
-</section>
+{preseason && (
+  <section class="band">
+    <div class="wrap">
+      <h2>順位を動かす12人</h2>
+      {preseason.leagues.map(({ league, teams }) => (
+        <>
+          <h3>{LEAGUE_NAMES[league]}</h3>
+          <ul>
+            {teams.map(
+              ({ team, keyPlayer }) =>
+                keyPlayer && (
+                  <li>
+                    <span>
+                      <TeamTag team={team} />
+                    </span>
+                    <p>
+                      <b>{keyPlayer.name}</b>
+                      {keyPlayer.effect}
+                    </p>
+                  </li>
+                ),
+            )}
+          </ul>
+        </>
+      ))}
+      <a class="button" href={address}>
+        選んだ理由を読む
+      </a>
+    </div>
+  </section>
+)}
 {trial && (
   <section class="band dark">
     <div class="wrap">

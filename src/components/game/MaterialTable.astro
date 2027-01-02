@@ -89,7 +89,7 @@ const amount = (material: Material, side: Side) =>
                     </span>
                   </p>
                 )}
-                <p>{material.lead}</p>
+                <p class="lead">{material.lead}</p>
                 {material.rows.length > 0 && (
                   <CompareTable
                     home={home}
@@ -229,6 +229,9 @@ const amount = (material: Material, side: Side) =>
     padding: 10px 6px 16px;
     font-size: 15px;
     line-height: 1.65;
+  }
+  .lead {
+    white-space: pre-line;
   }
   .amounts {
     display: flex;

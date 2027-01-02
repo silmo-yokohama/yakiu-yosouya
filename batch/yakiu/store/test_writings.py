@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.samples import DAY, MemoryDatabase
+from yakiu.domain.estimate import Material, Part
 from yakiu.domain.game import Side, Starter
 from yakiu.domain.lineup import Batter
 from yakiu.domain.odds import Chance
@@ -65,12 +66,15 @@ WRITTEN = WrittenPrediction(
 PREDICTION = Prediction(
     game_id="g1",
     game_date=DAY,
-    home=3.9,
-    visitor=3.6,
+    base=3.5,
+    parts=(Part(Material.TEAM, 0.4, 0.1),),
     chance=Chance(50, 41, 9),
+    top_scores=((Score(3, 2), 5.9),),
+    big_margin=30.5,
     includes_last_season=False,
     starters=(STARTER,),
     lineups=LINEUPS,
+    batters={},
     facts=(Fact("f1", "防御率1.50", NPB),),
     written=WRITTEN,
 )

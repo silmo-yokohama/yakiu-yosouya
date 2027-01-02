@@ -2,18 +2,27 @@
 # 設計: ARC-services, ARC-guards
 """Lambda に頼める仕事。返すものは、公開の記録（GitHub の Actions）に出てもよいものだけにする。"""
 
+import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from datetime import date
+from datetime import UTC, date, datetime
 
 from yakiu.domain.source import Source
+from yakiu.domain.spend import DOLLAR
 from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import LAST_SEASON, Library, Shelf, collect, tell_new_problems
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
+from yakiu.jobs.preview import preview
+from yakiu.jobs.writing import Studio
 from yakiu.sources.npb_schedule import schedule_path
+from yakiu.store.copies import SITE_FILE, SWITCHES_FILE
+from yakiu.store.database import Database
+from yakiu.store.forget import forget_records
 from yakiu.store.migrate import migrate
+from yakiu.store.spending import book_for, spent_in_month
 from yakiu.store.switches import is_enabled, set_enabled
+from yakiu.writer.ask import Pen
 from yakiu.writer.claude import check
 
 # 1軍の試合がある月。オープン戦から日本シリーズまで
@@ -39,9 +48,14 @@ class Desk:
     open_pages: Callable[[int], Callable[[str], str]]
     # 取得したページの写しの置き場。本番にだけある
     copies: Shelf | None
+    # ページの組み立てに渡すデータを、名前を付けて置く。置き場の名前が渡っていなければ空
+    put_data: Callable[[str, str], None] | None
+    # 打ち切られるまでの秒数
+    remaining: Callable[[], float]
     # 件名と中身を、メールで知らせる
     alert: Callable[[str, str], None]
     today: date
+    now: Callable[[], datetime]
 
 
 def _migrate(desk: Desk, _: Event) -> Answer:
@@ -62,7 +76,21 @@ def _switch(desk: Desk, event: Event) -> Answer:
         raise TypeError(message)
     database = desk.gate.open()
     set_enabled(database, source, enabled=enabled)
+    if desk.put_data is not None:
+        # 書き出し済みのデータにも、次の組み立てから当たるようにする
+        now = {x.value: is_enabled(database, x) for x in Source}
+        desk.put_data(SWITCHES_FILE, json.dumps(now))
+    if source is Source.NPB and not enabled and desk.gate.here is Place.STAGING:
+        _forget_copied(desk, database)
     return {source.value: is_enabled(database, source)}
+
+
+def _forget_copied(desk: Desk, database: Database) -> None:
+    """検証環境に写した記録を、画面に渡したデータと一緒に消す（PRC-stop）。"""
+    if desk.put_data is not None:
+        # 中身を空にすると、組み立ては架空の見本に戻る
+        desk.put_data(SITE_FILE, "")
+    forget_records(database, desk.gate.here)
 
 
 def _probe(desk: Desk, _: Event) -> Answer:
@@ -116,6 +144,40 @@ def _claude(desk: Desk, _: Event) -> Answer:
     return {"入れた量": usage.input_tokens, "出た量": usage.output_tokens}
 
 
+def _preview(desk: Desk, _: Event) -> Answer:
+    """昨季の数試合を書かせ、検証環境のページに渡す。返すのは数と額だけ。"""
+    if desk.gate.here is not Place.STAGING:
+        message = "試しに書かせるのは検証環境だけ"
+        raise PermissionError(message)
+    put_data = desk.put_data
+    if desk.copies is None or put_data is None:
+        message = "写しの置き場か、データの置き場の名前が渡っていない"
+        raise RuntimeError(message)
+    database = desk.gate.open()
+    # AI の額の月の区切りは、世界標準時で見る
+    used_on = desk.now().astimezone(UTC).date()
+    before = spent_in_month(database, used_on).total
+    pen = Pen(desk.gate.open_claude(), book_for(database, desk.gate.here, used_on))
+    studio = Studio(database, pen, desk.remaining, desk.now)
+    done = preview(studio, desk.copies, lambda text: put_data(SITE_FILE, text), here=desk.gate.here)
+    after = spent_in_month(database, used_on).total
+    kinds = {"予想": done.predictions, "答え合わせ": done.reviews, "一言": done.comments}
+    return {
+        "試した日": done.day.isoformat(),
+        **{
+            name: {
+                "書けた": len(x.written),
+                "文を外した": len(x.bare),
+                "飛ばした": len(x.skipped),
+                "時間が足りない": len(x.left),
+            }
+            for name, x in kinds.items()
+        },
+        "額（ドル）": (after - before) / DOLLAR,
+        "今月の額（ドル）": after / DOLLAR,
+    }
+
+
 JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
     "migrate": _migrate,
     "usage": _usage,
@@ -123,6 +185,7 @@ JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
     "probe": _probe,
     "claude": _claude,
     "backfill": _backfill,
+    "preview": _preview,
 }
 
 

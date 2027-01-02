@@ -83,7 +83,7 @@ export function sampleSite(scene: Scene): Loaded {
   const { today, games, through, finished = false } = SETTINGS[scene];
   return {
     site: {
-      sample: true,
+      notice: "架空の見本です。中身は全部作り物です",
       today,
       season: {
         year: 2031,

@@ -17,12 +17,22 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { takeData } from "./data.mjs";
 import { publish } from "./publish.mjs";
 
 const CODE = process.env.LAMBDA_TASK_ROOT ?? process.cwd();
 // 書けるのは /tmp だけで、Astro は組み立ての途中のファイルを置き場の中に書く
 const WORK = "/tmp/site";
 const OUT = join(WORK, "dist");
+
+async function readData(Key) {
+  const Bucket = process.env.DATA_BUCKET;
+  if (!Bucket) return null;
+  const { Body } = await new S3Client({}).send(
+    new GetObjectCommand({ Bucket, Key }),
+  );
+  return Body.transformToString();
+}
 
 async function buildPages() {
   rmSync(WORK, { recursive: true, force: true });
@@ -34,6 +44,7 @@ async function buildPages() {
     else cpSync(join(CODE, name), join(WORK, name), { recursive: true });
   process.env.ASTRO_TELEMETRY_DISABLED = "1";
   process.env.HOME = "/tmp";
+  process.env.SITE_DATA = await takeData(readData, "/tmp/data");
   process.chdir(WORK);
   const { build } = await import("astro");
   // 途中のファイルの置き場は、ふつうは部品のフォルダの中で、Lambda では書けない

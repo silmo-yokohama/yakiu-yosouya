@@ -16,12 +16,14 @@ import { monthDay, phaseOf } from "../../domain/dates";
 import { rankGaps, rankSummary } from "../../domain/standings";
 import { LEAGUE_NAMES } from "../../domain/teams";
 
-export const getStaticPaths = () => [
-  { params: { year: String(loadSite().season.year) } },
-];
+export const getStaticPaths = () => {
+  const { preseason, season } = loadSite();
+  return preseason ? [{ params: { year: String(season.year) } }] : [];
+};
 
 const site = loadSite();
 const { preseason, season, standings } = site;
+if (preseason === null) throw new Error("順位予想がまだない");
 const phase = phaseOf(site);
 const opened = phase !== "before";
 const finished = phase === "after";

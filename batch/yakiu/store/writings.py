@@ -7,8 +7,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
+from yakiu.domain.estimate import Part
 from yakiu.domain.game import Side, Starter
 from yakiu.domain.lineup import Batter
+from yakiu.domain.materials import LineupRow
 from yakiu.domain.odds import Chance
 from yakiu.domain.scoring import Mark, Score
 from yakiu.domain.source import Source
@@ -23,14 +25,23 @@ class Prediction:
 
     game_id: str
     game_date: date
-    home: float
-    visitor: float
+    # リーグの平均得点と、そこに足し引きした材料。全部足すと、得点の見込みになる
+    base: float
+    parts: tuple[Part, ...]
     chance: Chance
+    # 出やすい順のスコアと、その確率（%）
+    top_scores: tuple[tuple[Score, float], ...]
+    # 4点差以上つく確率（%）
+    big_margin: float
     includes_last_season: bool
     starters: tuple[Starter, ...]
     lineups: Mapping[Side, Sequence[Batter]]
+    # lineups と同じ並びの、画面に出す成績
+    batters: Mapping[Side, Sequence[LineupRow]]
     facts: tuple[Fact, ...]
     written: WrittenPrediction | None
+    # 予想したスコアが出る確率（%）
+    own_odds: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,13 +94,14 @@ def _plain(value: object) -> object:
 
 
 def clear_day(database: Database, here: Place, day: date) -> None:
-    """その日の予想と答え合わせを消す。公開しない再生でだけ使う（PRC-replay）。"""
+    """その日の予想、答え合わせ、一言を消す。公開しない再生でだけ使う（PRC-replay）。"""
     if here is Place.PRODUCTION:
         message = "公開した予想は消さない"
         raise PermissionError(message)
     with transaction(database) as cursor:
         cursor.execute("DELETE FROM predictions WHERE game_date = %s", (day,))
         cursor.execute("DELETE FROM reviews WHERE game_date = %s", (day,))
+        cursor.execute("DELETE FROM league_comments WHERE comment_date = %s", (day,))
 
 
 def save_prediction(database: Database, prediction: Prediction, now: datetime) -> bool:
@@ -182,6 +194,42 @@ def save_review(database: Database, one: Review, now: datetime) -> None:
                 _json(asdict(writing) if writing else None),
             ),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Stored:
+    """ページに書き出す1試合ぶん。中身は、残したときの JSON のまま。"""
+
+    predicted_at: datetime
+    prediction: str
+    # 採点がまだなら空
+    reviewed_at: datetime | None
+    review: str | None
+
+
+def stored_on(database: Database, day: date) -> Mapping[str, Stored]:
+    """その日の試合の、残した予想と答え合わせ。試合の番号から引く。"""
+    with transaction(database) as cursor:
+        cursor.execute(
+            "SELECT p.game_id, p.published_at, p.body, r.published_at, r.body FROM predictions p "
+            "LEFT JOIN reviews r ON r.game_id = p.game_id WHERE p.game_date = %s "
+            "ORDER BY p.game_id",
+            (day,),
+        )
+        rows = cursor.fetchall()
+    return {
+        str(x[0]): Stored(
+            _time(x[1]),
+            str(x[2]),
+            _time(x[3]) if x[3] is not None else None,
+            str(x[4]) if x[4] is not None else None,
+        )
+        for x in rows
+    }
+
+
+def _time(value: object) -> datetime:
+    return value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
 
 
 def reviewed_since(database: Database, first: date) -> frozenset[str]:

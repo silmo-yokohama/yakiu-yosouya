@@ -12,8 +12,8 @@ from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side
 from yakiu.domain.league import league_facts
 from yakiu.domain.lineup import Batter, predict_lineup
 from yakiu.domain.lineup import Matchup as Pairing
-from yakiu.domain.materials import day_text, materials_of
-from yakiu.domain.odds import BIG_MARGIN
+from yakiu.domain.materials import day_text, lineup_rows, materials_of
+from yakiu.domain.odds import BIG_MARGIN, ScoreOdds
 from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
 from yakiu.domain.scoring import grade, score_of
@@ -103,7 +103,7 @@ def write_predictions(studio: Studio, morning: Morning, book: Book) -> Done:
         if found is None:
             done.skipped.append(game_id)
             continue
-        prediction, brief = found
+        prediction, brief, odds = found
         used = used_since(studio.database, morning.day - MEMORY, morning.day)
         today = Today(_notes(len(morning.plans), told), used.theories, used.openings)
         written = None
@@ -114,13 +114,15 @@ def write_predictions(studio: Studio, morning: Morning, book: Book) -> Done:
         if written:
             told.append(Told(written.pick.score, timid=written.writing.timid))
             done.written.append(game_id)
-        save_prediction(studio.database, replace(prediction, written=written), studio.now())
+        own = odds.percent_of(written.pick.score) if written else None
+        prediction = replace(prediction, written=written, own_odds=own)
+        save_prediction(studio.database, prediction, studio.now())
     return done
 
 
 def _prepare(
     plan: DayPlan, morning: Morning, book: Book
-) -> tuple[Prediction, PredictionBrief] | None:
+) -> tuple[Prediction, PredictionBrief, ScoreOdds] | None:
     """1試合の計算と材料。計算できない試合は空。"""
     found = forecast(plan, book)
     if found is None:
@@ -130,18 +132,22 @@ def _prepare(
     prediction = Prediction(
         game_id=plan.key.game_id,
         game_date=plan.key.game_date,
-        home=found.estimate.home,
-        visitor=found.estimate.visitor,
+        base=found.estimate.base,
+        parts=found.estimate.parts,
         chance=found.odds.chance,
+        top_scores=found.odds.top(),
+        big_margin=found.odds.big_margin,
         includes_last_season=found.includes_last_season,
         starters=plan.starters,
         lineups=lineups,
+        batters=lineup_rows(plan, lineups, morning.past),
         facts=materials.facts,
         written=None,
     )
-    return prediction, PredictionBrief(
+    brief = PredictionBrief(
         _matchup(plan.key, plan.place), found.odds.chance, materials.facts, materials.edges
     )
+    return prediction, brief, found.odds
 
 
 def _lineups(plan: DayPlan, morning: Morning) -> Mapping[Side, Sequence[Batter]]:

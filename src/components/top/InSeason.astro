@@ -82,14 +82,16 @@ const previousDay = board.previous[0]?.date;
         <StandingsView standings={standings} season={season} />
       </>
     )}
-    <a class="button" href={ADDRESS.preseason(season.year)}>
-      開幕前の予想と比べる
-      {teams > 0 && (
-        <small>
-          順位がぴったりなのは{teams}球団のうち{exact}つ
-        </small>
-      )}
-    </a>
+    {preseason && (
+      <a class="button" href={ADDRESS.preseason(season.year)}>
+        開幕前の予想と比べる
+        {teams > 0 && (
+          <small>
+            順位がぴったりなのは{teams}球団のうち{exact}つ
+          </small>
+        )}
+      </a>
+    )}
     {!previousDay && (
       <a class="button" href={ADDRESS.results(season.year)}>
         過去の答え合わせを見る

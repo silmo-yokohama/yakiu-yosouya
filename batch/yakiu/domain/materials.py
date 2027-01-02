@@ -105,6 +105,7 @@ class _Finding:
     text: str
     favors: Side | None = None
     figure: Figure | None = None
+    material: Material | None = None
 
 
 def materials_of(
@@ -121,8 +122,14 @@ def materials_of(
     edges: dict[Material, Side] = {}
     found = list(_forecast_facts(plan, forecast))
     for starter in plan.starters:
-        found += _starter_facts(plan, starter, games, every)
-        found += _faced_facts(starter, lineups.get(starter.side.other, ()), games)
+        batters = lineups.get(starter.side.other, ())
+        found += (
+            replace(x, material=Material.STARTER)
+            for x in (
+                *_starter_facts(plan, starter, games, every),
+                *_faced_facts(starter, batters, games),
+            )
+        )
     for side in Side:
         found += _hot_facts(plan.key.team_of(side), lineups.get(side, ()), every)
     for material, one in (
@@ -132,12 +139,14 @@ def materials_of(
         (Material.JINX, _weekday(plan, games)),
     ):
         if one:
-            found.append(one)
+            found.append(replace(one, material=material))
             if one.favors:
                 edges[material] = one.favors
-    found += _park_facts(plan, games)
+    found += (replace(x, material=Material.PARK) for x in _park_facts(plan, games))
     found += _move_facts(plan, moves)
-    facts = (Fact(f"f{i}", x.text, NPB, x.favors, x.figure) for i, x in enumerate(found, 1))
+    facts = (
+        Fact(f"f{i}", x.text, NPB, x.favors, x.figure, x.material) for i, x in enumerate(found, 1)
+    )
     return Materials(tuple(facts), edges)
 
 
@@ -328,6 +337,43 @@ def _faced_facts(
         f"{title}: 合わせて{at_bats}打数{hits}安打、打率{rate_text(hits, at_bats)}。{each}",
         figure=Hits(title, tuple(HitRow(names[x], y[0], y[1]) for x, y in best)),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class LineupRow:
+    """予測したスタメンの1人の、画面に出す成績。"""
+
+    name: str
+    # 直近5試合の打率。打数がなければ空
+    recent_average: float | None
+    # 今日の相手先発との、今季の成績
+    versus_starter: str
+    doubtful: bool
+
+
+def lineup_rows(
+    plan: DayPlan, lineups: Mapping[Side, Sequence[Batter]], past: Iterable[GameRecord]
+) -> Mapping[Side, tuple[LineupRow, ...]]:
+    """past には、前の日までの分だけを渡す。"""
+    every = _ordered(past)
+    counted = [x for x in every if x.competition in COUNTED]
+    pitchers = {x.side: x.player_id for x in plan.starters}
+    rows = {}
+    for side, batters in lineups.items():
+        ids = [x.player_id for x in batters]
+        recent = _batting(ids, _team_games(plan.key.team_of(side), every)[-HOT_GAMES:])
+        pitcher = pitchers.get(side.other)
+        faced = _batting(ids, counted, pitcher) if pitcher else {}
+        rows[side] = tuple(
+            LineupRow(
+                x.name,
+                recent[x.player_id][1] / recent[x.player_id][0] if x.player_id in recent else None,
+                "{}打数{}安打".format(*faced[x.player_id]) if x.player_id in faced else "対戦なし",
+                x.doubtful,
+            )
+            for x in batters
+        )
+    return rows
 
 
 def _hot_facts(

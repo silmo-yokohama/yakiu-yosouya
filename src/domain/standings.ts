@@ -17,12 +17,12 @@ export interface LeagueGaps {
   readonly rows: readonly RankGap[];
 }
 
-/** 順位表を出せないときは空の並び */
+/** 予想か順位表を出せないときは空の並び */
 export function rankGaps(
-  preseason: Pick<Preseason, "leagues">,
+  preseason: Pick<Preseason, "leagues"> | null,
   standings: Standings | null,
 ): LeagueGaps[] {
-  if (standings === null) return [];
+  if (preseason === null || standings === null) return [];
   return preseason.leagues.map(({ league, teams }) => {
     const now = standings.leagues.find((each) => each.league === league);
     const ranks = now?.rows.map((row) => row.team) ?? [];

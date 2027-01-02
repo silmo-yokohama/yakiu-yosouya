@@ -5,6 +5,7 @@ import os
 import time
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from typing import Protocol
 from zoneinfo import ZoneInfo
 
 import boto3
@@ -16,20 +17,29 @@ from yakiu.jobs.work import Answer, Desk, Event, run
 from yakiu.sources.fetch import NpbPages
 from yakiu.store.clusters import read_clusters
 from yakiu.store.connect import connect
-from yakiu.store.copies import Copies
+from yakiu.store.copies import Copies, find_bucket, put_data
 from yakiu.store.usage import read_usage
 from yakiu.writer import claude
 
 NOTHING = Usage(0, 0)
 
 
-def handler(event: Event, _context: object) -> Answer:
+class Context(Protocol):
+    """Lambda が渡すもののうち、ここで使う分。"""
+
+    def get_remaining_time_in_millis(self) -> int: ...
+
+
+def handler(event: Event, context: Context) -> Answer:
     region = os.environ["AWS_REGION"]
     topic = os.environ["ALERT_TOPIC"]
     here = Place(os.environ["PLACE"])
     now = datetime.now(UTC)
-    # 写しの置き場は本番にだけある（infra/storage.tf）
-    bucket = os.environ.get("COPIES_BUCKET")
+    # 写しの置き場は本番にだけある。検証環境は、本番が書いた名前を読む（infra/storage.tf）
+    bucket = os.environ.get("COPIES_BUCKET") or find_bucket(
+        boto3.client("ssm"), os.environ.get("COPIES_NAME")
+    )
+    data = os.environ.get("DATA_BUCKET")
     clusters = read_clusters(boto3.client("ssm"), os.environ["CLUSTER_IDS"])
     # 自分の側が見つからないのに0と数えると、止める線が消える
     mine = clusters[here]
@@ -62,8 +72,13 @@ def handler(event: Event, _context: object) -> Answer:
             ),
             open_pages=lambda limit: NpbPages(limit, time.sleep),
             copies=Copies(boto3.client("s3"), bucket) if bucket else None,
+            put_data=(lambda name, text: put_data(boto3.client("s3"), data, name, text))
+            if data
+            else None,
+            remaining=lambda: context.get_remaining_time_in_millis() / 1000,
             alert=alert,
             today=now.astimezone(ZoneInfo("Asia/Tokyo")).date(),
+            now=lambda: datetime.now(UTC),
         ),
         event,
     )

@@ -1,11 +1,15 @@
 # 仕様: PRC-backfill
 # 設計: ARC-services
 from io import BytesIO
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from botocore.exceptions import ClientError
 
-from yakiu.store.copies import Body, Copies
+from yakiu.store.copies import SITE_FILE, Body, Copies, find_bucket, put_data
+
+if TYPE_CHECKING:
+    from types_boto3_ssm import SSMClient
 
 
 class Shelf:
@@ -38,3 +42,21 @@ def test_置いていない写しは空になる() -> None:
 def test_読む権限がないときは置いていないと見なさない() -> None:
     with pytest.raises(ClientError):
         Copies(Shelf("AccessDenied"), "見本の置き場").read("a/b.html")
+
+
+def test_組み立てに渡すデータは決めた名前で置く() -> None:
+    shelf = Shelf()
+    put_data(shelf, "見本の置き場", SITE_FILE, "{}")
+    assert shelf.files == {("見本の置き場", "site.json"): b"{}"}
+
+
+class Parameters:
+    def get_parameters(self, Names: list[str]) -> dict[str, object]:  # noqa: N803 AWS の名前
+        return {"Parameters": [{"Name": x, "Value": "見本の置き場"} for x in Names if x == "ある"]}
+
+
+def test_写しの置き場の名前はまだ書いていなければ空になる() -> None:
+    ssm = cast("SSMClient", Parameters())
+    assert find_bucket(ssm, "ある") == "見本の置き場"
+    assert find_bucket(ssm, "ない") is None
+    assert find_bucket(ssm, None) is None

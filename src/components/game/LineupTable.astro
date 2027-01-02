@@ -39,8 +39,10 @@ const order = lineup.home.map((batter, index) => [
               <>
                 <span class="line">
                   <span>{batter.name}</span>
-                  <b class:list={{ hot: isHot(batter.recentAverage) }}>
-                    {averageText(batter.recentAverage)}
+                  <b class:list={{ hot: isHot(batter.recentAverage ?? 0) }}>
+                    {batter.recentAverage === null
+                      ? "–"
+                      : averageText(batter.recentAverage)}
                   </b>
                 </span>
                 <small>

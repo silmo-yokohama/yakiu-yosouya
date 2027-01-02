@@ -84,7 +84,7 @@ Astro の側（`src/`）:
   | このサイトについて | `/about/`            |
   | 利用規約           | `/terms/`            |
 
-- ページが知っているのは、[site.ts](../../src/domain/site.ts) の形だけ。データの読み方は `data` の層に閉じる。本物のデータは、Python が書き出した JSON を S3 から読む（[決定記録 0011](../decisions/app/0011-data-as-json.md)）。今は架空の見本を読み、見たい場面を `SITE_SCENE` で選ぶ
+- ページが知っているのは、[site.ts](../../src/domain/site.ts) の形だけ。データの読み方は `data` の層に閉じる。本物のデータは、Python が書き出した JSON を S3 から読む（[決定記録 0011](../decisions/app/0011-data-as-json.md)）。書き出すのは [site.py](../../batch/yakiu/jobs/site.py)。まだ書き出していない環境では架空の見本を読み、見たい場面を `SITE_SCENE` で選ぶ
 - 絵は1つの一覧（[pictures.ts](../../src/domain/pictures.ts)）から読む。差し替えるときは、その一覧だけを直す。今は自分で描いたメガホンの絵を使う
 - 組み立ての Lambda は、中身の変わったファイルだけを S3 に置く。ページが読む部品を先に、ページをあとに置く。使わなくなった部品は、使わなくなってから1日たったら消す。S3 の `pictures/` に手で置いた絵は消さない
 - 見る人の手元に残してよい長さは、ページと絵は1分、名前に中身の印の付く部品は1年
