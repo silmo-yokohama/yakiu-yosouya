@@ -1,6 +1,6 @@
 // 仕様: SCR-fans, SCR-charts
 // 設計: DAT-games
-// 球団の記号、短い名前、色。記号は batch/yakiu/domain/teams.py と同じ
+// 球団の記号、短い名前、色。記号、短い名前、リーグと、その呼び名は batch/yakiu/domain/teams.py と同じ（test_teams.py が確かめる）
 
 export type League = "central" | "pacific";
 

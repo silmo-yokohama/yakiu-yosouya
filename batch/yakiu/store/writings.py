@@ -12,6 +12,7 @@ from yakiu.domain.lineup import Batter
 from yakiu.domain.odds import Chance
 from yakiu.domain.scoring import Mark, Score
 from yakiu.domain.source import Source
+from yakiu.domain.usage import Place
 from yakiu.domain.writing import Fact, Line, Reason, ResultWriting, WrittenPrediction
 from yakiu.store.database import Database, transaction
 
@@ -81,8 +82,11 @@ def _plain(value: object) -> object:
     raise TypeError
 
 
-def clear_day(database: Database, day: date) -> None:
+def clear_day(database: Database, here: Place, day: date) -> None:
     """その日の予想と答え合わせを消す。公開しない再生でだけ使う（PRC-replay）。"""
+    if here is Place.PRODUCTION:
+        message = "公開した予想は消さない"
+        raise PermissionError(message)
     with transaction(database) as cursor:
         cursor.execute("DELETE FROM predictions WHERE game_date = %s", (day,))
         cursor.execute("DELETE FROM reviews WHERE game_date = %s", (day,))

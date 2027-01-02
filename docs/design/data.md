@@ -17,7 +17,7 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 | `reviews`           | 採点と、答え合わせの文             | 同じ                         | `batch` の、答え合わせ                         |
 | `league_comments`   | リーグごとの、順位表の一言         | 同じ                         | 同じ                                           |
 | `ai_usage`          | AI を1回呼ぶごとの、使った量と額   | `batch`                      | `batch` の、AI を呼ぶところ                    |
-| `source_switches`   | 取得元ごとの、止めるスイッチ       | 同じ                         | AI か SilMo さんが、手で変える                 |
+| `source_switches`   | 取得元ごとの、止めるスイッチ       | `batch` と、ページの組み立て | AI か SilMo さんが、手で変える                 |
 | `schema_migrations` | 当て終えた、データの形の変更の名前 | 形を変えるプログラム         | 形を変えるプログラム                           |
 
 - 見る人のブラウザからは、どれも直接読めない。ページに出した数字だけが見える
@@ -100,7 +100,7 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 
 1件が、公開した1試合の予想。
 
-- **書き換えない:** 同じ `game_id` の件があれば、何もしない。公開しない [再生](../specs/flows/replay.md) で同じ日を動かし直すときだけ、消して書き直す
+- **書き換えない:** 同じ `game_id` の件があれば、何もしない。公開しない [再生](../specs/flows/replay.md) で同じ日を動かし直すときだけ、消して書き直す。本番では、消す関数が断る
 - `home_runs` と `visitor_runs` は、予想したスコア。文を外し、材料と計算だけを出した試合では空
 - `theory` は理屈の名前、`opening` は書き出し。次の予想へ渡し、同じものが続くのを防ぐ
 - `body` は、ページに出す中身を1つにまとめた JSON。得点の見込み、勝つ確率、予告先発、予測したスタメン、材料、文。形の正本は [writings.py](../../batch/yakiu/store/writings.py) の `Prediction`。文の1つずつに、使った数字の取得元が付く。取得元を [止めた](../specs/flows/stop.md) ときに、その文だけを外すため

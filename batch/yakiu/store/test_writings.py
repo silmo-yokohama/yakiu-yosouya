@@ -3,6 +3,8 @@
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.game import Side, Starter
 from yakiu.domain.lineup import Batter
@@ -10,6 +12,7 @@ from yakiu.domain.odds import Chance
 from yakiu.domain.pick import Pick
 from yakiu.domain.scoring import Mark, Score
 from yakiu.domain.source import Source
+from yakiu.domain.usage import Place
 from yakiu.domain.writing import (
     Fact,
     Line,
@@ -84,13 +87,21 @@ def test_公開した予想は書き換えない() -> None:
     assert predicted_on(database, DAY) == {"g1": Told(Score(3, 2), timid=True)}
 
 
+def test_本番では公開した予想を消せない() -> None:
+    database = MemoryDatabase()
+    save_prediction(database, PREDICTION, NOW)
+    with pytest.raises(PermissionError):
+        clear_day(database, Place.PRODUCTION, DAY)
+    assert predicted_on(database, DAY)
+
+
 def test_再生ではその日の分を消してから書き直す() -> None:
     database = MemoryDatabase()
     save_prediction(database, PREDICTION, NOW)
     save_review(database, Review("g1", DAY, Mark.MISS, None), NOW)
-    clear_day(database, DAY + timedelta(days=1))
+    clear_day(database, Place.STAGING, DAY + timedelta(days=1))
     assert predicted_on(database, DAY)
-    clear_day(database, DAY)
+    clear_day(database, Place.STAGING, DAY)
     assert reviewed_since(database, DAY) == frozenset()
     assert save_prediction(database, replace(PREDICTION, written=None), NOW)
     assert reading_of(database, "g1") == Reading(None, (STARTER,), LINEUPS, ())

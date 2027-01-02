@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 
 from yakiu.domain.game import GameRecord
-from yakiu.domain.materials import FORM_GAMES, NPB, tally_of
+from yakiu.domain.materials import FORM_GAMES, NPB, record_text, tally_of
 from yakiu.domain.season import COUNTED
 from yakiu.domain.standings import (
     SEASON_GAMES,
@@ -28,21 +28,21 @@ STREAK = 2
 def league_facts(
     games: Sequence[GameRecord], last_order: Sequence[str], league: League, day: date
 ) -> tuple[Fact, ...]:
-    """games は、day までに終わった試合。last_order は、前の年の順位の順。"""
+    """day より後に終わった試合は使わない。last_order は、前の年の順位の順。"""
     counted = sorted(
         (x for x in games if x.status.has_result and x.competition in COUNTED),
-        key=lambda x: (_ended(x), x.key.game_id),
+        key=lambda x: (x.last_day, x.key.game_id),
     )
     rows, before, yesterday = (
-        standings(results_of(x for x in counted if _ended(x) <= until), last_order, league)
+        standings(results_of(x for x in counted if x.last_day <= until), last_order, league)
         for until in (day, day - SPAN, day - timedelta(days=1))
     )
     gaps = {x.team: x.gap for x in before if x.games}
     # 前の日までに決まっていたことは、もう書かない
     told = decided_ranks(yesterday)
     fresh = {x: y for x, y in decided_ranks(rows).items() if x not in told}
-    recent = [x for x in counted if _ended(x) > day - SPAN]
-    outcomes = results_of(x for x in counted if _ended(x) <= day)
+    recent = [x for x in counted if day - SPAN < x.last_day <= day]
+    outcomes = results_of(x for x in counted if x.last_day <= day)
     return tuple(
         Fact(
             f"f{rank}",
@@ -58,10 +58,6 @@ def league_facts(
     )
 
 
-def _ended(game: GameRecord) -> date:
-    return game.ended_on or game.key.game_date
-
-
 def _gap_text(gap: Fraction) -> str:
     return f"{float(gap):.1f}".removesuffix(".0")
 
@@ -73,8 +69,7 @@ def _texts(
     gaps: Mapping[str, Fraction],
     fresh: Mapping[str, int],
 ) -> Iterator[str]:
-    draws = f"{row.draws}分" if row.draws else ""
-    yield f"{rank}位 {SHORT_NAMES[row.team]}: {row.wins}勝{row.losses}敗{draws}"
+    yield f"{rank}位 {SHORT_NAMES[row.team]}: {record_text(row.wins, row.losses, row.draws)}"
     gap = f"首位と{_gap_text(row.gap)}ゲーム差"
     if row.team in gaps and gaps[row.team] != row.gap:
         gap += f"（2週間前は{_gap_text(gaps[row.team])}ゲーム差）"

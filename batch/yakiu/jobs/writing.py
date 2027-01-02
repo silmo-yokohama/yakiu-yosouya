@@ -12,11 +12,12 @@ from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side
 from yakiu.domain.league import league_facts
 from yakiu.domain.lineup import Batter, predict_lineup
 from yakiu.domain.lineup import Matchup as Pairing
-from yakiu.domain.materials import materials_of
-from yakiu.domain.pick import Swing, swing_guide, swings_of
+from yakiu.domain.materials import day_text, materials_of
+from yakiu.domain.odds import BIG_MARGIN
+from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
 from yakiu.domain.scoring import grade, score_of
-from yakiu.domain.teams import SHORT_NAMES, League
+from yakiu.domain.teams import LEAGUE_NAMES, SHORT_NAMES, League
 from yakiu.jobs.replay import Morning
 from yakiu.store.database import Database
 from yakiu.store.writings import (
@@ -51,11 +52,10 @@ SPARE_SECONDS = 600
 # 同じ理屈や書き出し、同じ一言を避ける期間（一言は PRC-standings）
 MEMORY = timedelta(days=7)
 
-_LEAGUE_NAMES = {League.CENTRAL: "セ・リーグ", League.PACIFIC: "パ・リーグ"}
 _SWING_NAMES = {
     Swing.SHUTOUT: "どちらかが0点",
-    Swing.MANY_RUNS: "どちらかが10点以上",
-    Swing.BIG_MARGIN: "4点差以上",
+    Swing.MANY_RUNS: f"どちらかが{MANY_RUNS}点以上",
+    Swing.BIG_MARGIN: f"{BIG_MARGIN}点差以上",
 }
 
 
@@ -84,8 +84,7 @@ class Done:
 
 
 def _matchup(key: GameKey, place: str) -> Matchup:
-    day = f"{key.game_date.month}月{key.game_date.day}日"
-    return Matchup(day, SHORT_NAMES[key.home], SHORT_NAMES[key.visitor], place)
+    return Matchup(day_text(key.game_date), SHORT_NAMES[key.home], SHORT_NAMES[key.visitor], place)
 
 
 def write_predictions(studio: Studio, morning: Morning, book: Book) -> Done:
@@ -238,7 +237,7 @@ def write_comments(
 ) -> Done:
     """リーグごとの一言を書いて残す。書けなければ、前の日の分が残る（PRC-standings）。"""
     done = Done()
-    for league, name in _LEAGUE_NAMES.items():
+    for league, name in LEAGUE_NAMES.items():
         if studio.remaining() < SPARE_SECONDS:
             done.left.append(league.value)
             continue

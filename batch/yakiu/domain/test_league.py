@@ -47,3 +47,9 @@ def test_決まったと書くのは決まった日だけ() -> None:
     ][:143]
     days = [x for x in range(143) if "優勝が決まった" in _text(games, "阪神", x)]
     assert len(days) == 1
+
+
+def test_その日より後に終わった試合は使わない() -> None:
+    games = [record(x, "t", "g", (1, 0)) for x in range(4)]
+    later = [record(4, "g", "t", (9, 0)), record(3, "g", "t", (9, 0), ended=5)]
+    assert _text([*games, *later], "阪神", 3) == _text(games, "阪神", 3)

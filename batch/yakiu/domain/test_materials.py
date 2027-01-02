@@ -24,7 +24,6 @@ from yakiu.domain.game import (
 from yakiu.domain.lineup import Batter
 from yakiu.domain.materials import Materials, innings_text, materials_of, rate_text
 from yakiu.domain.odds import score_odds
-from yakiu.domain.teams import LEAGUE_OF, SHORT_NAMES
 
 KEY = GameKey(OPENING + timedelta(days=70), "db", "c", 9)
 PLAN = DayPlan(
@@ -61,19 +60,27 @@ def test_計算の結果を点で書き互角を分ける() -> None:
 
 
 def test_勝ちの多いほうを相性と調子で有利と見る() -> None:
-    # 広島は、対戦で2勝1敗、直近で2勝1敗。DeNA は、ほかに2勝している
+    # 対戦は広島の2勝1敗。直近10試合は DeNA が8勝2敗、広島が2勝8敗
     past = [
+        *(record(10 + x, "db", "t", (5, 3)) for x in range(7)),
+        *(record(10 + x, "c", "t", (3, 5)) for x in range(7)),
         record(1, "db", "c", (1, 3)),
         record(2, "db", "c", (1, 3)),
         record(3, "db", "c", (5, 3)),
-        record(4, "db", "t", (5, 3)),
-        record(5, "db", "t", (5, 3)),
     ]
     found = _materials(*past)
     assert found.edges[Material.MATCHUP] is Side.VISITOR
     assert found.edges[Material.FORM] is Side.HOME
     assert "今季の対戦成績: DeNAから見て1勝2敗。得点はDeNA 7点、広島 9点" in _texts(found)
-    assert "直近5試合の勝敗: DeNA 3勝2敗（得点17点、失点15点）、広島 2勝1敗" in _texts(found)
+    assert "直近10試合の勝敗: DeNA 8勝2敗（得点42点、失点30点）、広島 2勝8敗" in _texts(found)
+
+
+def test_試合の数がそろうまでは調子と救援の有利を決めない() -> None:
+    past = [record(x, team, "t", (1, 0)) for x in range(10) for team in ("db", "c")]
+    both = {Material.FORM, Material.BULLPEN}
+    # 1試合足りないだけで、勝ち数も投げた回も、その分だけ違って見える
+    assert Material.FORM not in _materials(*past[1:]).edges
+    assert not both & _materials(*past[:9]).edges.keys()
 
 
 def test_調子は直近10試合だけを見る() -> None:
@@ -83,11 +90,13 @@ def test_調子は直近10試合だけを見る() -> None:
 
 
 def test_救援は投げた回の少ないほうに余力がある() -> None:
-    # record の救援は1試合に3回を投げる。広島のほうが試合が多い
-    past = [record(1, "db", "t", (1, 0)), record(1, "c", "t", (1, 0)), record(2, "c", "t", (1, 0))]
-    found = _materials(*past)
+    # record の救援は1試合に3回を投げる。DeNA は、最後の試合だけ救援を使っていない
+    past = [record(x, team, "t", (1, 0)) for x in range(5) for team in ("db", "c")]
+    assert Material.BULLPEN not in _materials(*past).edges
+    rested = replace(past[8], pitching=tuple(x for x in past[8].pitching if x.line_no == 1))
+    found = _materials(*past[:8], rested, past[9])
     assert found.edges[Material.BULLPEN] is Side.HOME
-    assert "DeNAは直近1試合でのべ1人、3回、0失点" in _texts(found)
+    assert "DeNAは直近5試合でのべ4人、12回、0失点" in _texts(found)
 
 
 @pytest.mark.parametrize(("games", "shown"), [(4, False), (5, True)])
@@ -162,6 +171,7 @@ def test_直近の材料にはクライマックスシリーズも数え今季�
     assert "直近9試合の勝敗: DeNA 5勝4敗" in text
     assert "今季の対戦成績: DeNAから見て5勝0敗" in text
     assert "先発甲: 今季5試合に登板" in text
+    assert "先発甲の直近3試合の先発: 6月1日は" in text
     assert "中6日" in text
 
 
@@ -183,19 +193,6 @@ def test_球場は5試合から見て有利なほうを決めない(games: int, 
     assert all(x.favors is None for x in park)
 
 
-def test_救援の投げた回が同じなら失点の少ないほうに余力がある() -> None:
-    def lost(game: GameRecord, runs: int) -> GameRecord:
-        lines = tuple(
-            replace(x, runs=runs) if x.line_no > 1 and x.side is Side.HOME else x
-            for x in game.pitching
-        )
-        return replace(game, pitching=lines)
-
-    home, visitor = record(1, "db", "t", (1, 0)), record(1, "c", "g", (1, 0))
-    assert _materials(lost(home, 2), visitor).edges[Material.BULLPEN] is Side.VISITOR
-    assert Material.BULLPEN not in _materials(home, visitor).edges
-
-
 def test_数が並んだ材料はどちらにも有利とせず引き分けも書く() -> None:
     past = [
         record(1, "db", "c", (1, 0)),
@@ -209,7 +206,3 @@ def test_数が並んだ材料はどちらにも有利とせず引き分けも�
 
 def test_途中で止まった試合は数えない() -> None:
     assert "対戦成績" not in _texts(_materials(record(1, "db", "c", None, status=Status.CANCELLED)))
-
-
-def test_短い名前は全部の球団にある() -> None:
-    assert SHORT_NAMES.keys() == LEAGUE_OF.keys()

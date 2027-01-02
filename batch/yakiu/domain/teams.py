@@ -45,6 +45,12 @@ class League(StrEnum):
     PACIFIC = "pacific"
 
 
+# 文に書く、リーグの呼び名
+LEAGUE_NAMES: Mapping[League, str] = {
+    League.CENTRAL: "セ・リーグ",
+    League.PACIFIC: "パ・リーグ",
+}
+
 LEAGUE_OF: Mapping[str, League] = {
     **dict.fromkeys(("t", "g", "db", "c", "s", "d"), League.CENTRAL),
     **dict.fromkeys(("h", "l", "f", "b", "m", "e"), League.PACIFIC),

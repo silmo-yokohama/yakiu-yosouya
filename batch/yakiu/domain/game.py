@@ -239,6 +239,11 @@ class GameRecord:
     plays: tuple[PlateAppearance, ...] = ()
     pitching: tuple[PitchingLine, ...] = ()
 
+    @property
+    def last_day(self) -> date:
+        """終わった日。まだ終わっていないか、成立しなかった試合は、予定の日。"""
+        return self.ended_on or self.key.game_date
+
     def runs_of(self, side: Side) -> int | None:
         return self.home_runs if side is Side.HOME else self.visitor_runs
 
