@@ -144,6 +144,9 @@ class ScheduledGame:
     # 途中の得点が入ることがあるので、終わったかどうかはここから決めない
     home_runs: int | None = None
     visitor_runs: int | None = None
+    # 責任投手の短い名前。試合の前と引き分けは空
+    winner: str = ""
+    loser: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +218,20 @@ class PitchingLine:
     earned_runs: int
 
 
+def last_year(day: date) -> int:
+    """day の試合から見た、すぐ前の年。"""
+    return day.year - 1
+
+
+@dataclass(frozen=True, slots=True)
+class Outing:
+    """前の年の、投手が投げた1試合。"""
+
+    season: int
+    opponent: str
+    line: PitchingLine
+
+
 @dataclass(frozen=True, slots=True)
 class Starter:
     """1つの試合の、片方のチームの先発。"""
@@ -238,6 +255,9 @@ class GameRecord:
     ended_on: date | None = None
     home_runs: int | None = None
     visitor_runs: int | None = None
+    # 責任投手の短い名前。試合の前と引き分けは空
+    winner: str = ""
+    loser: str = ""
     innings: tuple[InningRuns, ...] = ()
     batting: tuple[BattingLine, ...] = ()
     plays: tuple[PlateAppearance, ...] = ()

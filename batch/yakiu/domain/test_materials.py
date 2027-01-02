@@ -2,20 +2,24 @@
 """架空の試合から、材料の文と有利なほうを出す。"""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
-from tests.records import OPENING, play, record
+from tests.records import OPENING, pitching, play, record
+from yakiu.domain.awards import Award
+from yakiu.domain.duels import Ledger, PastGame, PitcherYear
 from yakiu.domain.estimate import Estimate, Material, Part
 from yakiu.domain.forecast import Forecast
 from yakiu.domain.game import (
     Competition,
     DayPlan,
+    Decision,
     GameKey,
     GameRecord,
     Kind,
     MoveKind,
+    Outing,
     RosterMove,
     Side,
     Starter,
@@ -23,6 +27,7 @@ from yakiu.domain.game import (
 )
 from yakiu.domain.lineup import Batter
 from yakiu.domain.materials import (
+    Earlier,
     Materials,
     absent_of,
     day_text,
@@ -154,6 +159,30 @@ def test_先発の今日の相手との成績は2試合から書く() -> None:
     assert (fact.favors, fact.material) == (None, Material.STARTER)
 
 
+@pytest.mark.parametrize(
+    ("decisions", "found"),
+    [
+        ((Decision.WIN, Decision.NONE), "勝敗は勝ち越し"),
+        ((Decision.LOSS, Decision.NONE), "勝敗は負け越し"),
+        ((Decision.WIN, Decision.LOSS), "勝敗は五分"),
+        # 勝ち負けが付いていなければ、五分とも言わない
+        ((Decision.NONE, Decision.NONE), None),
+    ],
+)
+def test_今季の相手との勝敗も勝ち越しかをプログラムが書く(
+    decisions: tuple[Decision, Decision], found: str | None
+) -> None:
+    games = []
+    for day, decision in zip((1, 8), decisions, strict=True):
+        game = record(day, "db", "c", (1, 0))
+        lines = (
+            replace(x, decision=decision) if x.player_id == "先発甲" else x for x in game.pitching
+        )
+        games.append(replace(game, pitching=tuple(lines)))
+    (fact,) = (x for x in _materials(*games).facts if "先発甲の今季の広島戦" in x.text)
+    assert found in fact.text if found else "勝敗は" not in fact.text
+
+
 def test_ビジターの先発も書きほかの相手に投げていなければ比べない() -> None:
     (fact,) = (
         x
@@ -161,6 +190,71 @@ def test_ビジターの先発も書きほかの相手に投げていなけれ�
         if "広島の先発 先発乙の今季のDeNA戦: 2試合に登板" in x.text
     )
     assert "ほかの相手" not in fact.text
+
+
+def test_前の年までの勝敗を話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    won = PastGame("g", date(year, 5, 1), "db", "c", PLAN.place, 2, 1, "先発甲", "別の 投手")
+    ledger = Ledger((won, won), (PitcherYear(year, "db", "先発甲", sure=True),))
+    found = materials_of(PLAN, (), (), FORECAST, {}, earlier=Earlier(ledger))
+    facts = [x for x in found.facts if "前の年まで" in x.text]
+    assert [x.text.split(": ")[0] for x in facts] == [
+        "DeNAの先発 先発甲の前の年までの広島戦",
+        f"DeNAの先発 先発甲の前の年までの{PLAN.place}での試合",
+        "前の年までの広島との対戦成績",
+    ]
+    assert all("2勝0敗" in x.text for x in facts)
+    # 計算と逆にする理由には使わない
+    assert {x.favors for x in facts} == {None}
+    assert found.edges == materials_of(PLAN, (), (), FORECAST, {}).edges
+
+
+def test_すぐ前の年の成績と相手との成績を話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    line = replace(
+        pitching(Side.HOME, 1, "先発甲", 18, 1), decision=Decision.WIN, hits=3, strikeouts=7
+    )
+    beaten = replace(line, decision=Decision.LOSS, earned_runs=4)
+    outings = (
+        *(Outing(year, "c", line), Outing(year, "c", line), Outing(year, "t", beaten)),
+        # 2年前の登板と、ほかの投手の登板は数えない
+        Outing(year - 1, "c", beaten),
+        Outing(year, "c", replace(beaten, player_id="別の人")),
+    )
+    found = materials_of(PLAN, (), (), FORECAST, {}, earlier=Earlier(outings=outings))
+    facts = [x for x in found.facts if f"{year}年" in x.text]
+    assert [x.text for x in facts] == [
+        f"DeNAの先発 先発甲の{year}年の成績: 3試合に登板、2勝1敗、18回、防御率3.00、21奪三振",
+        (
+            f"DeNAの先発 先発甲の{year}年の広島戦: 2試合に登板、2勝0敗、12回、防御率1.50、"
+            "14奪三振、被安打6本。勝敗は勝ち越し。ほかの相手には6回で防御率6.00"
+        ),
+    ]
+    assert {(x.favors, x.material) for x in facts} == {(None, Material.STARTER)}
+    nameless = replace(PLAN, starters=tuple(replace(x, player_id=None) for x in PLAN.starters))
+    found = materials_of(nameless, (), (), FORECAST, {}, earlier=Earlier(outings=outings))
+    assert f"{year}年" not in _texts(found)
+    one = Earlier(outings=outings[1:3])
+    assert "広島戦" not in _texts(materials_of(PLAN, (), (), FORECAST, {}, earlier=one))
+
+
+def test_先発とスタメンの表彰歴を話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    plan = replace(PLAN, starters=tuple(replace(x, player_id="1") for x in PLAN.starters[:1]))
+    awards = (Award(year, "1", "最多勝利投手賞"), Award(year, "2", "首位打者賞", "初受賞"))
+    lineups = {
+        Side.HOME: [Batter("2", "見本打者", doubtful=False)],
+        Side.VISITOR: [Batter("3", "賞なし", doubtful=False)],
+    }
+    found = materials_of(plan, (), (), FORECAST, lineups, earlier=Earlier(awards=awards))
+    facts = [x for x in found.facts if "表彰歴" in x.text]
+    assert [x.text for x in facts] == [
+        f"DeNAの先発 先発甲の表彰歴: {year}年 最多勝利投手賞",
+        f"DeNAの見本打者の表彰歴: {year}年 首位打者賞（初受賞）",
+    ]
+    # 計算と逆にする理由には使わない
+    assert {(x.favors, x.figure) for x in facts} == {(None, None)}
+    assert found.edges == materials_of(plan, (), (), FORECAST, lineups).edges
 
 
 def test_今日の相手にいたころの登板は相手との成績に数えない() -> None:

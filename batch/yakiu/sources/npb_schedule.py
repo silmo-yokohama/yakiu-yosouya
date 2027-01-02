@@ -13,6 +13,9 @@ from yakiu.sources.npb_paths import read_game_path
 from yakiu.sources.page import Node, PageError, number, parse
 
 COLUMNS = ["月日", "対戦カード", "球場・開始時間", "備考", "予告先発／責任投手"]
+# 責任投手の前に付く印
+WINNER = "勝："
+LOSER = "敗："
 STATES = {"中止": Status.CANCELLED, "ノーゲーム": Status.NO_GAME}
 # オールスターの2チームの記号。予想を出さないので読み飛ばす
 ALL_STAR = {"cl", "pl"}
@@ -25,6 +28,12 @@ def schedule_path(day: date) -> str:
 def _keys(row: Node) -> list[GameKey]:
     keys = [read_game_path(link.attrs.get("href", "")) for link in row.find_all("a")]
     return [key for key in keys if key]
+
+
+def _pitcher(row: Node, mark: str) -> str:
+    """責任投手の短い名前。試合の前と引き分けは空。"""
+    names = [x.tight() for x in row.find_all("div", class_="pit")]
+    return next((x.removeprefix(mark) for x in names if x.startswith(mark)), "")
 
 
 def _row(row: Node, day: date, teams: Mapping[str, str]) -> ScheduledGame | None:
@@ -55,6 +64,8 @@ def _row(row: Node, day: date, teams: Mapping[str, str]) -> ScheduledGame | None
         status=state,
         home_runs=home_runs,
         visitor_runs=visitor_runs,
+        winner=_pitcher(row, WINNER),
+        loser=_pitcher(row, LOSER),
     )
 
 

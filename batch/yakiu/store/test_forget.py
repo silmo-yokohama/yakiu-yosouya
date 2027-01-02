@@ -1,6 +1,6 @@
 # 仕様: PRC-stop
 # 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences
-# 設計: DAT-kpts, DAT-pages, DAT-aside, DAT-stories
+# 設計: DAT-kpts, DAT-pages, DAT-aside, DAT-past, DAT-stories
 from dataclasses import replace
 from datetime import timedelta
 
@@ -13,12 +13,16 @@ from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.sources.npb_box import read_box
 from yakiu.store.aside import set_aside
+from yakiu.store.awards import save_awards
 from yakiu.store.database import transaction
+from yakiu.store.duels import save_season
 from yakiu.store.forget import forget_records
 from yakiu.store.games import last_day, save_game
 from yakiu.store.notes import save_absence, save_kpt, save_stories
 from yakiu.store.notices import save_moves, save_starters
 from yakiu.store.pages import Page, State, page_of, save_page
+from yakiu.store.test_awards import AWARD
+from yakiu.store.test_duels import LEDGER
 from yakiu.store.test_notes import KPT, REASON, STORY
 from yakiu.store.test_writings import LINE, NOW, PREDICTION
 from yakiu.store.writings import Review, save_comment, save_prediction, save_review
@@ -54,6 +58,8 @@ def test_写した記録の表が全部空になる() -> None:
     set_aside(database, Place.STAGING, DAY - timedelta(days=1))
     save_comment(database, "central", DAY, LINE)
     save_absence(database, REASON, DAY, DAY)
+    save_season(database, LEDGER)
+    save_awards(database, [AWARD])
     save_stories(database, "g1", [STORY], DAY)
     # 空の表があると、消し忘れても気づけない
     assert all(_counts(database).values()), _counts(database)
