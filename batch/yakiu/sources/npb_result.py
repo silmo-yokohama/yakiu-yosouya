@@ -27,6 +27,7 @@ _BATTED = {
     "飛": Kind.FLY_OUT,
     "邪飛": Kind.FLY_OUT,
     "直": Kind.LINE_OUT,
+    "邪直": Kind.LINE_OUT,
     "併打": Kind.DOUBLE_PLAY,
     "ゴ失": Kind.ERROR,
     "飛失": Kind.ERROR,
@@ -39,6 +40,8 @@ _BATTED = {
 # 方向のない言葉。「三振」は三塁の方向ではないので、先に見る
 _WHOLE = {
     "三振": Kind.STRIKEOUT,
+    # 振り逃げ。塁に出ても、打者にも投手にも三振が付く
+    "振逃": Kind.STRIKEOUT,
     "四球": Kind.WALK,
     "敬遠四": Kind.INTENTIONAL_WALK,
     "死球": Kind.HIT_BY_PITCH,
