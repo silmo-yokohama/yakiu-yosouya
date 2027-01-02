@@ -33,4 +33,6 @@ jobs:
     steps:
       - uses: silmo-yokohama/dev-guideline/branches@7030328bd45e0a4b9ce3cee0134957f748ab3cd7 # v1.0.21
         with:
+          # 朝の調べ物を書くブランチ。PR を通さずに使い続ける
+          keep: morning-notes
           drop: ${{ inputs.drop }}
