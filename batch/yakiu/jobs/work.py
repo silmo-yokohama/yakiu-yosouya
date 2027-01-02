@@ -150,8 +150,8 @@ def _claude(desk: Desk, _: Event) -> Answer:
     return {"入れた量": usage.input_tokens, "出た量": usage.output_tokens}
 
 
-def _preview(desk: Desk, _: Event) -> Answer:
-    """昨季の数試合を書かせ、検証環境のページに渡す。返すのは日付と数と額だけ。"""
+def _preview(desk: Desk, event: Event) -> Answer:
+    """昨季の1日分の試合を書かせ、検証環境のページに足す。返すのは日付と数と額だけ。"""
     if desk.gate.here is not Place.STAGING:
         message = "試しに書かせるのは検証環境だけ"
         raise PermissionError(message)
@@ -159,13 +159,15 @@ def _preview(desk: Desk, _: Event) -> Answer:
     if desk.copies is None or put_data is None:
         message = "写しの置き場か、データの置き場の名前が渡っていない"
         raise RuntimeError(message)
+    day = event.get("day")
+    wanted = date.fromisoformat(str(day)) if day else None
     database = desk.gate.open()
     # AI の額の月の区切りは、世界標準時で見る
     used_on = desk.now().astimezone(UTC).date()
     before = spent_in_month(database, used_on).total
     pen = Pen(desk.gate.open_claude(), book_for(database, desk.gate.here, used_on))
     studio = Studio(database, pen, desk.remaining, desk.now)
-    done = preview(studio, desk.copies, put_data, here=desk.gate.here)
+    done = preview(studio, desk.copies, put_data, here=desk.gate.here, wanted=wanted)
     after = spent_in_month(database, used_on).total
     kinds = {"予想": done.predictions, "答え合わせ": done.reviews, "一言": done.comments}
     why = [f"{purpose}: {x}" for purpose, found in pen.misses for x in sorted(found)]

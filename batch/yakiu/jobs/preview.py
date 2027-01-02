@@ -1,6 +1,9 @@
 # 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop, PRC-budget
 # 設計: ARC-services, ARC-pages
-"""昨季の数試合を書かせ、検証環境のページで見られるようにする。公開はしない。"""
+"""昨季の1日分の試合を書かせ、検証環境のページで見られるようにする。公開はしない。
+
+動かすたびに1日ずつ増え、前に書かせた日は、過去の答え合わせからたどれる。
+"""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
@@ -31,7 +34,6 @@ from yakiu.store.switches import switches_of
 from yakiu.store.writings import clear_day, comments_between, stored_on
 
 NOTICE = "昨季の試合で、試しに書かせた予想です。まだ公開していません"
-GAMES = 3
 # 毎日の更新の時刻。その日に動いていれば、この時刻に出た
 _MORNING = time(11, tzinfo=ZoneInfo("Asia/Tokyo"))
 _NIGHT = time(22, tzinfo=ZoneInfo("Asia/Tokyo"))
@@ -55,21 +57,25 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     put: Callable[[str, str], None],
     *,
     here: Place,
+    wanted: date | None = None,
     season: Collected = LAST_SEASON,
     teams: Mapping[str, str] = TEAMS,
 ) -> Shown:
-    """記録のそろった最後の日を選び、朝の予想から夜の答え合わせまでを書いて、画面に渡す。"""
+    """朝の予想から夜の答え合わせまでを書き、前に書いた日と一緒に画面に渡す。
+
+    wanted は書かせる日。なければ、記録のそろった最後の日。
+    """
     database = studio.database
     rows = restore(database, shelf, Outcome(), season, teams=teams)
     if not rows:
         message = "記録のそろった日がない"
         raise RuntimeError(message)
     opening = rows[0].key.game_date
-    day = _last_day(database, opening, rows[-1].key.game_date)
+    day = _playable(database, opening, rows[-1].key.game_date, wanted)
     whole = replay(database, day, since=opening)
     past = whole.morning.past
     # 先発が分からない試合は、記録を残せなかった試合なので選ばない
-    plans = tuple(x for x in whole.morning.plans if x.starters)[:GAMES]
+    plans = tuple(x for x in whole.morning.plans if x.starters)
     chosen = {x.key.game_id for x in plans}
     results = {x.key.game_id: x for x in whole.results if x.key.game_id in chosen}
     if studio.remaining() < SPARE_SECONDS:
@@ -81,43 +87,48 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         replace(whole.morning, plans=plans),
         book_of(past, LEAGUE_OF),
     )
+    # 開幕の日は、前の日までの記録がないので計算できない。額のかかる一言を書かせる前に止める
+    if not stored_on(database, day):
+        message = "1試合も予想を残せなかった"
+        raise RuntimeError(message)
     night = _at(studio, day, _NIGHT)
     reviews = write_reviews(night, tuple(results.values()), last_try=True)
     games = (*past, *whole.results)
     comments = write_comments(night, games, _ORDERS, day)
-    stored = stored_on(database, day)
-    if not stored:
-        message = "1試合も予想を残せなかった"
-        raise RuntimeError(message)
+    days = sorted({x.key.game_date for x in rows})
+    written = {x: y for x in days if (y := stored_on(database, x))}
+    latest = max(written)
+    games = finished_between(database, opening, latest + timedelta(days=1))
+    finals = {x.key.game_id: x for x in games}
     shown = [
-        game_of(row, stored[row.key.game_id], results.get(row.key.game_id), night.now())
+        game_of(row, stored, finals.get(row.key.game_id), datetime.combine(at, _NIGHT))
         for row in rows
-        if row.key.game_id in stored
+        if (at := row.key.game_date) in written and (stored := written[at].get(row.key.game_id))
     ]
     switches = switches_of(database)
     put(
         SITE_FILE,
         site_text(
             notice=NOTICE,
-            today=day,
+            today=latest,
             season=Season(season.year, opening),
             games=shown,
-            table=standings_of(games, _ORDERS, _comments(database, day), day),
+            table=standings_of(games, _ORDERS, _comments(database, latest), latest),
             switches=switches,
         ),
     )
-    put(ROUTINE_FILE, request_text(database, day + timedelta(days=1), shown, switches))
+    put(ROUTINE_FILE, request_text(database, latest + timedelta(days=1), shown, switches))
     return Shown(day, predictions, reviews, comments)
 
 
-def _last_day(database: Database, opening: date, last: date) -> date:
-    """先発の分かる試合のある、最後の日。"""
+def _playable(database: Database, opening: date, last: date, wanted: date | None) -> date:
+    """書かせる日。先発の分かる試合のある日でなければ、始めない。"""
     games = finished_between(database, opening, last + timedelta(days=1))
-    days = [x.key.game_date for x in games if x.starters()]
-    if not days:
+    days = {x.key.game_date for x in games if x.starters()}
+    if not days or (wanted and wanted not in days):
         message = "予想に使える試合がない"
         raise RuntimeError(message)
-    return max(days)
+    return wanted or max(days)
 
 
 def _at(studio: Studio, day: date, clock: time) -> Studio:

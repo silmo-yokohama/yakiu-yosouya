@@ -12,7 +12,7 @@ on:
           probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）。
           backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
           claude は Claude API を1回だけ呼べるかを見る。
-          preview は昨季の数試合を AI に書かせ、ページに出す（検証環境だけ。AI の額がかかる）。
+          preview は昨季の1日分の試合を AI に書かせ、ページに足す（検証環境だけ。AI の額がかかる）。
           npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるのは、SilMo さんの OK をもらってから
         type: choice
         options:
@@ -28,6 +28,9 @@ on:
             npb-off,
           ]
         required: true
+      day:
+        description: preview に書かせる日。例は 2026-04-03。空なら、記録のそろった最後の日
+        type: string
 
 permissions: {}
 
@@ -42,6 +45,7 @@ jobs:
     env:
       PLACE: ${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
       JOB: ${{ inputs.job }}
+      DAY: ${{ inputs.day }}
     # 入れ替えの途中で動かさない。ここでは env を使えないので、PLACE と同じ式を書く
     concurrency:
       group: deploy-${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
@@ -67,7 +71,8 @@ jobs:
               exit "${status}"
               ;;
             preview)
-              infra/ci/invoke.sh "${PLACE}" batch '{"job":"preview"}'
+              [[ "${DAY}" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})?$ ]] || { echo "日の形が違う"; exit 1; }
+              infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"preview\",\"day\":\"${DAY}\"}"
               infra/ci/invoke.sh "${PLACE}" build '{}'
               ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;

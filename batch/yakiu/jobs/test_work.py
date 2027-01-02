@@ -250,13 +250,15 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     done = Done(written=["g1"], bare={"g2": "見本の理由"})
 
     def write(
-        studio: Studio, _copies: object, put: Callable[[str, str], None], **_options: object
+        studio: Studio, _copies: object, put: Callable[[str, str], None], **options: object
     ) -> Shown:
+        asked.append(options["wanted"])
         put(SITE_FILE, "{}")
         for found in ({"長さ", "色の印"}, {"長さ"}):
             studio.pen.misses.append(("予想", frozenset(found)))
         return Shown(date(2031, 5, 3), done, Done(), Done())
 
+    asked: list[object] = []
     monkeypatch.setattr(work, "preview", write)
     office = Office(Place.STAGING, copies=EmptyShelf())
     answer = run(office.desk, {"job": "preview"})
@@ -270,3 +272,5 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     assert "長さ" not in str(answer)
     (note,) = office.notes
     assert json.loads(note) == {"わけ": {"予想: 長さ": 2, "予想: 色の印": 1, "見本の理由": 1}}
+    run(office.desk, {"job": "preview", "day": "2031-05-03"})
+    assert asked == [None, date(2031, 5, 3)]
