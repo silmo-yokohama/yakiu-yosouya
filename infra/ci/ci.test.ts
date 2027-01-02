@@ -54,9 +54,15 @@ function apply(
     action?: string;
     state?: string[];
     fail?: number;
+    using?: string;
+    approved?: string;
   } = {},
 ) {
   const { mode = "apply", action = "create", state, fail = 0 } = options;
+  // 今ある物。ふだんは、作る物と同じサービスをもう使っている
+  const { using = "aws_dsql_cluster", approved = "false" } = options;
+  const output = join(folder, "output");
+  writeFileSync(output, "");
   command(
     "aws",
     `case "$*" in
@@ -69,7 +75,7 @@ esac`,
     "terraform",
     `echo "$*" >>"${folder}/log"
 case "$1 $2" in
-  "show -json") echo '{"resource_changes":[{"address":"a.b","type":"aws_dsql_cluster","change":{"actions":["${action}"],"after":{}}}]}' ;;
+  "show -json") echo '{"resource_changes":[{"address":"a.b","type":"aws_dsql_cluster","change":{"actions":["${action}"],"after":{}}}],"prior_state":{"values":{"root_module":{"resources":[{"type":"${using}","mode":"managed"}]}}}}' ;;
   "state list") ${state ? `printf '%s\\n' ${state.map((x) => `'${x}'`).join(" ")}` : "exit 1"} ;;
   apply*) if [ "$(grep -c ^apply "${folder}/log")" = ${fail} ]; then printf '%s\\n' 'Error: x' 'api error A: arn:aws:iam::${NUMBER}:role/x ${NUMBER}'; exit 1; fi; echo "a.b: Creation complete" ;;
 esac`,
@@ -77,7 +83,10 @@ esac`,
   const { status, stdout } = run("apply.sh", ["stg", mode], {
     TF_STATE_BUCKET: "example",
     AWS_REGION: "example",
+    APPROVED: approved,
+    GITHUB_OUTPUT: output,
   });
+  const asked = readFileSync(output, "utf8") === "ask=true\n";
   const did = readFileSync(join(folder, "log"), "utf8")
     .split("\n")
     .filter((line) => /^(plan|apply)/.test(line))
@@ -87,7 +96,8 @@ esac`,
         .trim()
         .replace(/\s+/g, " "),
     );
-  return { status, stdout, did, marked: existsSync(join(folder, "marks")) };
+  const marked = existsSync(join(folder, "marks"));
+  return { status, stdout, did, asked, marked };
 }
 
 describe("apply.sh", () => {
@@ -103,6 +113,38 @@ describe("apply.sh", () => {
     expect(apply({ action: "delete", state: [WAF, PLAN] })).toMatchObject({
       status: 1,
       did: ["plan"],
+    });
+  });
+
+  it.each([
+    ["もう使っているサービスなら、承認を求めない", "aws_dsql_cluster", false],
+    ["新しいサービスなら、承認を求める", "aws_s3_bucket", true],
+  ])("見るだけのときは何も当てず、%s", (_, using, asked) => {
+    expect(apply({ mode: "look", using })).toMatchObject({
+      status: 0,
+      did: ["plan"],
+      asked,
+      marked: false,
+    });
+  });
+
+  it("見るだけのときも、戻せない物を消す変更で失敗にする", () => {
+    expect(apply({ mode: "look", action: "delete" })).toMatchObject({
+      status: 1,
+      did: ["plan"],
+    });
+  });
+
+  it("新しいサービスは、承認がなければ当てず、あれば当てる", () => {
+    const using = "aws_s3_bucket";
+    expect(apply({ using, state: [WAF, PLAN] })).toMatchObject({
+      status: 1,
+      did: ["plan"],
+    });
+    rmSync(join(folder, "log"));
+    expect(apply({ using, approved: "true" })).toMatchObject({
+      status: 0,
+      did: ["plan", "apply"],
     });
   });
 

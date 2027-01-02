@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 設計: ARC-overview, ARC-guards
-# AWS の構成を、1つの環境に当てるか、全部消す。記録は誰でも読めるので、住所と番号を出さない
-# 使い方: infra/ci/apply.sh <stg|prod> <apply|delete>
+# AWS の構成を、1つの環境で見る（look）か、当てるか、全部消す。記録は誰でも読めるので、住所と番号を出さない
+# 使い方: infra/ci/apply.sh <stg|prod> <look|apply|delete>
 set -euo pipefail
 
 # shellcheck source=infra/ci/common.sh
@@ -28,13 +28,17 @@ terraform init -no-color -reconfigure -lockfile=readonly \
   -backend-config="key=${place}/terraform.tfstate" | clean
 
 # if の中で呼ぶと set -e が効かないので、1つずつ確かめて戻る
-change() {
+look() {
   terraform plan -no-color -out="${plan}" "$@" >"${work}/log.txt" 2>&1 || {
     reasons <"${work}/log.txt"
     return 1
   }
   terraform show -json "${plan}" >"${work}/plan.json" || return 1
   node ../scripts/check-plan.ts "${work}/plan.json" "${place}" "${mode}" || return 1
+}
+
+change() {
+  look "$@" || return 1
   terraform apply -no-color "${plan}" >"${work}/log.txt" 2>&1 || {
     reasons <"${work}/log.txt"
     return 1
@@ -53,6 +57,11 @@ remove_unpaid_plan() {
     change -destroy -target=aws_wafv2_web_acl.site
   fi
 }
+
+if [ "${mode}" = look ]; then
+  look
+  exit 0
+fi
 
 if [ "${mode}" = delete ]; then
   # 消せない守りを外してから消す。今ある物だけを直し、ない物は作らない

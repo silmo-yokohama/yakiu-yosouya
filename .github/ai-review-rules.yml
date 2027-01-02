@@ -20,6 +20,8 @@ approval:
       - batch/.python-version
       - .github/uv/
       - .github/terraform/
+      - infra/versions.tf
+      - infra/.terraform.lock.hcl
     # 部品の版上げは、Dependabot の PR なら OK が要らないので当てない。画面を描く部品の大きい版上げは、上の major-bump で当てる
     except-dependabot: true
   - item: APV-04 部品と参照先（AI レビューの呼び出し先）、APV-06 AI の裁量を広げる変更（AI レビューへの案内）
@@ -51,8 +53,9 @@ approval:
     except-dependabot: true
   - item: APV-05 安全を弱める変更（部品の更新を待つ設定）
     paths: [.github/dependabot.yml]
-  - item: APV-03 お金と外のサービス、APV-05 安全を弱める変更（AWS の設定）
-    paths: [infra/]
+  # AWS の構成（infra/ の設定）は場所で決めない。OK が要るものは、変更の進め方の「OK が要る変更の当てはめ」に書く
+  - item: APV-05 安全を弱める変更（AWS の構成を当てる手順と、承認を待つ仕掛け）
+    paths: [infra/ci/]
   - item: APV-05 安全を弱める変更（アプリの設定と、守りが書いてある文書）
     paths:
       - astro.config.mjs
@@ -63,7 +66,6 @@ approval:
       - docs/specs/flows/materials.md
       - docs/specs/flows/backfill.md
       - docs/design/architecture.md
-      - docs/operations/
   - item: APV-05 安全を弱める変更（作業する AI の権限）
     paths: [.claude/, docs/development/quality.md]
 reviewers:

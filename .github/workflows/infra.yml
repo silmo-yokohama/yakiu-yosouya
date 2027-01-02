@@ -1,5 +1,6 @@
 # 設計: ARC-guards, ARC-overview
-# AWS の構成を、検証環境、本番の順に当てる。SilMo さんが承認を押すまで動かない。手順は docs/operations/runbook.md
+# AWS の構成を、検証環境、本番の順に当てる。手順は docs/operations/runbook.md
+# 全部消すときと、新しいサービスを使い始めるときだけ、SilMo さんが承認を押すまで待つ
 name: Infra
 
 on:
@@ -35,8 +36,71 @@ concurrency:
   queue: max
 
 jobs:
+  # 当てる前に、新しいサービスを使い始めるかと、止める変更がないかだけを見る。何も変えない
+  look:
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'delete'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: aws-apply
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+    outputs:
+      ask: ${{ steps.stg.outputs.ask || steps.prod.outputs.ask }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Terraform を入れる
+        run: infra/ci/install-terraform.sh
+      - name: 役割を借りる
+        env:
+          ROLE: ${{ secrets.AWS_ROLE_APPLY }}
+        run: infra/ci/login.sh
+      - name: 検証環境で変わる物を見る
+        id: stg
+        run: infra/ci/apply.sh stg look
+      - name: 本番で変わる物を見る
+        id: prod
+        run: infra/ci/apply.sh prod look
+
+  # SilMo さんの承認を待つ。役割を借りられる環境とは分け、ここでは何もしない
+  approve:
+    needs: look
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && (inputs.mode == 'delete' || (needs.look.result == 'success' && needs.look.outputs.ask == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: aws-danger
+    permissions:
+      actions: read
+    outputs:
+      attempt: ${{ steps.approved.outputs.attempt }}
+    steps:
+      # 環境がないと、承認者のいない環境が自動でできて素通りする。承認者が付いているときだけ通す
+      - id: approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/aws-danger" --jq '.protection_rules[].type')"
+          if ! grep -qx required_reviewers <<<"${rules}"; then
+            echo "::error::環境 aws-danger に承認者が付いていないので、何もしない"
+            exit 1
+          fi
+          echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
+
   apply:
-    if: github.ref == 'refs/heads/main'
+    needs: [look, approve]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && (needs.look.result == 'success' || inputs.mode == 'delete')
+      && (needs.approve.result == 'success' || needs.approve.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: aws-apply
@@ -45,6 +109,8 @@ jobs:
       id-token: write
     env:
       TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+      # この job だけを再実行すると前の回の承認が残っているので、今の回の承認だけを数える
+      APPROVED: ${{ needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,6 +126,10 @@ jobs:
         run: |
           if [ "${CONFIRM}" != "${PLACE} を消す" ]; then
             echo "::error::「${PLACE} を消す」と入れていないので、何もしない"
+            exit 1
+          fi
+          if [ "${APPROVED}" != true ]; then
+            echo "::error::今の回の承認がないので、何もしない。もう一度、初めから動かす"
             exit 1
           fi
       - name: Terraform を入れる
@@ -88,7 +158,7 @@ jobs:
 
   deploy:
     needs: apply
-    if: inputs.mode != 'delete'
+    if: ${{ !cancelled() && needs.apply.result == 'success' && inputs.mode != 'delete' }}
     permissions:
       contents: read
       id-token: write

@@ -19,7 +19,7 @@ echo "::add-mask::${account}"
 
 if ! answer="$(aws sts assume-role-with-web-identity --duration-seconds 3600 \
   --role-arn "${ROLE}" --role-session-name "run-${GITHUB_RUN_ID}" --web-identity-token "${token}" 2>/dev/null)"; then
-  echo "::error::AWS の役割を借りられなかった。借りられるブランチと、環境の承認を見る"
+  echo "::error::AWS の役割を借りられなかった。借りられるブランチと環境を見る"
   exit 1
 fi
 read -r id secret session < <(jq -r '.Credentials | [.AccessKeyId, .SecretAccessKey, .SessionToken] | @tsv' <<<"${answer}")

@@ -11,6 +11,10 @@ interface Change {
 }
 export interface Plan {
   resource_changes?: Change[];
+  /** 当てる前にある物。まだ何もなければ入らない */
+  prior_state?: {
+    values?: { root_module?: { resources?: { type: string; mode: string }[] } };
+  };
 }
 
 /** 消すと中身が戻らない物と、外すと料金がかかり始める物 */
@@ -53,6 +57,24 @@ export function planProblems(
         problems.push(`${address} が、${place} のものでない役割を使っている`);
   }
   return problems;
+}
+
+/** AWS のサービスの名前。例: aws_s3_bucket_policy は aws_s3。AWS のほかの部品（乱数など）は料金がないので見ない */
+const service = (type: string) => /^aws_[^_]+/.exec(type)?.[0];
+
+/** この環境でまだ使っていないサービスのうち、新しく使い始めるもの。料金がかかり始めるおそれがある */
+export function newServices(plan: Plan): string[] {
+  const used = new Set(
+    (plan.prior_state?.values?.root_module?.resources ?? [])
+      .filter((x) => x.mode === "managed")
+      .map((x) => service(x.type)),
+  );
+  const started = changed(plan)
+    .filter((x) => x.change.actions.includes("create"))
+    .map((x) => service(x.type))
+    .filter((x) => x !== undefined)
+    .filter((x) => !used.has(x));
+  return [...new Set(started)].sort();
 }
 
 /** プログラムと時刻の合図が使う役割。権限では断れないので、ここで見る */

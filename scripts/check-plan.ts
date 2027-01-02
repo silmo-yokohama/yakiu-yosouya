@@ -1,14 +1,35 @@
 // 設計: ARC-guards
-// 使い方: node scripts/check-plan.ts <terraform show -json の結果> <stg|prod> <apply|delete>
-import { readFileSync } from "node:fs";
-import { planProblems, planSummary, type Plan } from "./plan.ts";
+// 使い方: node scripts/check-plan.ts <terraform show -json の結果> <stg|prod> <look|apply|delete>
+// look は見るだけ。新しいサービスを使い始めるなら、GITHUB_OUTPUT に ask=true と書く。
+// apply は、承認が済んでいる（APPROVED=true）ときのほかは、新しいサービスを使い始める変更を止める
+import { appendFileSync, readFileSync } from "node:fs";
+import { newServices, planProblems, planSummary, type Plan } from "./plan.ts";
 
 const [file, place, mode] = process.argv.slice(2);
-if (!file || (place !== "stg" && place !== "prod") || !mode)
-  throw new Error("使い方: check-plan.ts <ファイル> <stg|prod> <apply|delete>");
+if (
+  !file ||
+  (place !== "stg" && place !== "prod") ||
+  (mode !== "look" && mode !== "apply" && mode !== "delete")
+)
+  throw new Error(
+    "使い方: check-plan.ts <ファイル> <stg|prod> <look|apply|delete>",
+  );
 
 const plan = JSON.parse(readFileSync(file, "utf8")) as Plan;
 for (const line of planSummary(plan)) console.log(line);
 const problems = planProblems(plan, place, mode === "delete");
+
+const started = mode === "delete" ? [] : newServices(plan);
+if (started.length > 0) {
+  const names = `${place} で新しく使い始めるサービス: ${started.join("、")}`;
+  if (mode === "look") {
+    console.log(`::notice::${names}。SilMo さんの承認を待つ`);
+    if (process.env.GITHUB_OUTPUT)
+      appendFileSync(process.env.GITHUB_OUTPUT, "ask=true\n");
+  } else if (process.env.APPROVED !== "true") {
+    problems.push(`${names}。承認が済んでいない`);
+  }
+}
+
 for (const problem of problems) console.error(`::error::${problem}`);
 process.exitCode = problems.length > 0 ? 1 : 0;
