@@ -9,6 +9,7 @@ from typing import Literal
 
 from yakiu.domain.estimate import Material
 from yakiu.domain.game import Side
+from yakiu.domain.materials import STORY_LABEL
 from yakiu.domain.odds import Chance
 from yakiu.domain.pick import Basis, Pick, differs, is_reversed, pick_problems, swings_of
 from yakiu.domain.scoring import Mark, Score
@@ -21,6 +22,7 @@ from yakiu.domain.writing import (
     Reason,
     ResultWriting,
     Section,
+    Told,
     WrittenPrediction,
     sources_of,
 )
@@ -384,6 +386,11 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
             fan_home=line("fan_home"),
             fan_visitor=line("fan_visitor"),
             timid=draft.timid,
+            stories=tuple(
+                Told(x.text.removeprefix(STORY_LABEL), x.links)
+                for x in facts
+                if x.links and any(x.fact_id in one.cited for one in found.values())
+            ),
         ),
     )
 

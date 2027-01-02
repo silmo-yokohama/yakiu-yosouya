@@ -125,6 +125,14 @@ class Section:
 
 
 @dataclass(frozen=True, slots=True)
+class Told:
+    """文に使った因縁と、その出典。"""
+
+    text: str
+    links: tuple[Link, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class PredictionWriting:
     """試合前の文。"""
 
@@ -140,6 +148,8 @@ class PredictionWriting:
     fan_visitor: Line
     # 強がったあとに、弱音をもらしたか。1日に1試合までにするために残す（PRC-writing）
     timid: bool
+    # 文の根拠に挙げた因縁。出典を画面に出す
+    stories: tuple[Told, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

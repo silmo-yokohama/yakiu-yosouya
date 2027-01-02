@@ -393,6 +393,12 @@
                   "kind": "record"
                 },
                 "sources": ["npb"]
+              },
+              {
+                "title": "古巣",
+                "body": "燃えんわけないやろ",
+                "figure": null,
+                "sources": []
               }
             ],
             "closing": {
@@ -403,6 +409,23 @@
               "text": "先発が崩れたら終わり",
               "sources": ["npb"]
             },
+            "stories": [
+              {
+                "text": "架空の見本は、古巣との対決",
+                "links": [
+                  {
+                    "name": "架空の見本スポーツ",
+                    "url": "https://sports.example.com/1",
+                    "site": "sports.example.com"
+                  },
+                  {
+                    "name": "架空の見本新聞",
+                    "url": "https://news.example.org/2",
+                    "site": "news.example.org"
+                  }
+                ]
+              }
+            ],
             "fans": {
               "home": {
                 "text": "4-3で頼む",

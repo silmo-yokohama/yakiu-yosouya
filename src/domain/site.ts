@@ -141,6 +141,11 @@ export interface PredictionWriting {
   readonly sections: readonly Section[];
   readonly closing: Line | null;
   readonly risk: Line | null;
+  /** 文に使った因縁と、報道の出典 */
+  readonly stories: readonly {
+    readonly text: string;
+    readonly links: readonly SourceLink[];
+  }[];
   readonly fans: Pair<Line | null>;
 }
 
@@ -162,6 +167,13 @@ export interface ScoreOdds {
   readonly percent: number;
 }
 
+/** 報道の出典。name は AI が書いた報道の名前、site は住所から取った入口の名前 */
+export interface SourceLink {
+  readonly name: string;
+  readonly url: string;
+  readonly site: string;
+}
+
 /** 抜けた選手。名前と日付は公示、理由は報道から（PRC-notes） */
 export interface Absence extends Sourced {
   readonly side: Side;
@@ -170,12 +182,8 @@ export interface Absence extends Sourced {
   readonly removedOn: IsoDate;
   /** 分からなければ空 */
   readonly reason: string | null;
-  /** 理由の出典。name は AI が書いた報道の名前、site は住所から取った入口の名前 */
-  readonly links: readonly {
-    readonly name: string;
-    readonly url: string;
-    readonly site: string;
-  }[];
+  /** 理由の出典 */
+  readonly links: readonly SourceLink[];
 }
 
 export interface Prediction {
@@ -380,5 +388,11 @@ export interface WrittenResult extends Omit<Result, "writing"> {
 }
 export type WrittenResultWriting = Omit<ResultWriting, "extra"> &
   Partial<Pick<ResultWriting, "extra">>;
-export type WrittenPrediction = Omit<Prediction, "absences"> &
-  Partial<Pick<Prediction, "absences">>;
+export interface WrittenPrediction
+  extends
+    Omit<Prediction, "absences" | "writing">,
+    Partial<Pick<Prediction, "absences">> {
+  readonly writing: WrittenPredictionWriting | null;
+}
+export type WrittenPredictionWriting = Omit<PredictionWriting, "stories"> &
+  Partial<Pick<PredictionWriting, "stories">>;

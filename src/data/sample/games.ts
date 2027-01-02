@@ -248,6 +248,23 @@ const WRITING: PredictionWriting = {
   risk: line(
     "灯台が鉄橋の前にランナーを2人ためたら、その時点でワイの予想は終わりや\n球数が100を超えるのが6回より早かったら、テレビ消してええ",
   ),
+  stories: [
+    {
+      text: "先発の灯台は、2028年まで今日の相手にいた",
+      links: [
+        {
+          name: "見本スポーツ",
+          url: "https://sports.example.com/3",
+          site: "sports.example.com",
+        },
+        {
+          name: "見本新聞",
+          url: "https://news.example.org/4",
+          site: "news.example.org",
+        },
+      ],
+    },
+  ],
   fans: {
     home: line("灯台が投げる日は、9回まで安心して風呂入れるんやが？"),
     visitor: line("鉄橋が10打数5安打やぞ。1点差で負けるってどこの鉄橋の話や……"),

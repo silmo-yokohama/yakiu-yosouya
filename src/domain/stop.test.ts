@@ -107,6 +107,18 @@ test("抜けた選手の項目を足す前に書き出したデータも読め�
   expect(found).toEqual([]);
 });
 
+test("使った因縁の項目を足す前に書き出したデータも読める", () => {
+  const text = JSON.stringify(site, (key, value: unknown) =>
+    key === "stories" ? undefined : value,
+  );
+  const old = JSON.parse(text) as WrittenSite;
+  const found = withoutStopped(old, []).games.flatMap((game) =>
+    game.prediction?.writing ? [game.prediction.writing.stories] : [],
+  );
+  expect(found.length).toBeGreaterThan(0);
+  expect(found.flat()).toEqual([]);
+});
+
 test("おまけの一言を足す前に書き出したデータも読める", () => {
   const text = JSON.stringify(site, (key, value: unknown) =>
     key === "extra" ? undefined : value,

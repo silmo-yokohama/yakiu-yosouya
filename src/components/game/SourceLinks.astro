@@ -1,0 +1,36 @@
+---
+// 仕様: SCR-game, PRC-notes
+// 設計: ARC-notes
+// 報道の出典。名前は AI が書くので、住所から取った入口の名前を必ず並べる
+import type { SourceLink } from "../../domain/site";
+
+interface Props {
+  links: readonly SourceLink[];
+}
+const { links } = Astro.props;
+---
+
+{links.length > 0 && (
+  <p>
+    出典:
+    {links.map(({ name, url, site }) => (
+      <a href={url} rel="noopener nofollow">
+        {name}（{site}）
+      </a>
+    ))}
+  </p>
+)}
+
+<style>
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+    align-items: center;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  a {
+    padding: 6px 0;
+  }
+</style>

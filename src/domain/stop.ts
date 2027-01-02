@@ -17,6 +17,7 @@ import type {
   Switches,
   WrittenGame,
   WrittenPrediction,
+  WrittenPredictionWriting,
   WrittenResult,
   WrittenResultWriting,
   WrittenSite,
@@ -42,13 +43,16 @@ export function withoutStopped(
   const npb = !stopped.includes("npb");
   const basement = !stopped.includes("basement");
 
-  const predictionWriting = (w: PredictionWriting): PredictionWriting => ({
+  const predictionWriting = (
+    w: WrittenPredictionWriting,
+  ): PredictionWriting => ({
     teaser: keep(w.teaser),
     say: keep(w.say),
     reasons: w.reasons.filter(ok),
     sections: w.sections.filter(ok),
     closing: keep(w.closing),
     risk: keep(w.risk),
+    stories: w.stories ?? [],
     fans: { home: keep(w.fans.home), visitor: keep(w.fans.visitor) },
   });
 

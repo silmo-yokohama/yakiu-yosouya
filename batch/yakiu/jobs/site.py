@@ -205,7 +205,9 @@ def _reference(facts: Sequence[Mapping[str, object]]) -> Iterable[Json]:
 def _prediction_writing(writing: Mapping[str, object]) -> Json:
     """理屈の名前のような、画面に出さない項目は外す。"""
     names = ("teaser", "say", "reasons", "sections", "closing", "risk")
-    return {**{x: writing[x] for x in names}, "fans": _fans(writing)}
+    # stories を足す前に残した予想には、この項目がない
+    stories = writing.get("stories", [])
+    return {**{x: writing[x] for x in names}, "stories": stories, "fans": _fans(writing)}
 
 
 def _fans(writing: Mapping[str, object]) -> Json:

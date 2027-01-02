@@ -15,7 +15,7 @@ from yakiu.domain.odds import Chance
 from yakiu.domain.scoring import Mark, Score
 from yakiu.domain.source import Source
 from yakiu.domain.spend import Level
-from yakiu.domain.writing import Fact, Line, Stat, WrittenPrediction
+from yakiu.domain.writing import Fact, Line, Stat, Told, WrittenPrediction
 from yakiu.writer.ask import Pen, UnusableReplyError
 from yakiu.writer.check import DroppedWritingError
 from yakiu.writer.compose import (
@@ -196,9 +196,11 @@ def test_因縁の中の数は根拠に挙げた文でだけ書ける() -> None:
     told = _draft(say=_cited("2028年まで向こうにおったんやで", "f4"))
     written = predict(Pen(ScriptedClaude(told, CLEAN).client, Book()), TOLD)
     assert "2028年" in written.writing.say.text
+    # 使った因縁だけ、出典を画面に出す
+    assert written.writing.stories == (Told("先発は2028年まで相手の選手", TOLD.facts[-1].links),)
     bare = _draft(say=_cited("2028年まで向こうにおったんやで", "f1"))
     pen = Pen(ScriptedClaude(bare, _draft(), CLEAN).client, Book())
-    predict(pen, TOLD)
+    assert predict(pen, TOLD).writing.stories == ()
     assert pen.misses == [("予想", frozenset({Miss.NUMBER}))]
 
 

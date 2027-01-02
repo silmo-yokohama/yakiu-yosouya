@@ -96,6 +96,14 @@ def test_抜けた選手の項目がない前の予想も読める() -> None:
     assert prediction_of(stored.predicted_at, json.dumps(body))["absences"] == []
 
 
+def test_使った因縁の項目がない前の予想も読める() -> None:
+    body = json.loads(_stored(replace(PREDICTION, parts=PARTS)).prediction)
+    del body["written"]["writing"]["stories"]
+    writing = prediction_of(AT, json.dumps(body))["writing"]
+    assert isinstance(writing, dict)
+    assert writing["stories"] == []
+
+
 def test_理由にだけ使う材料は文があるものだけを並べる() -> None:
     fact = Fact("f2", "DeNAから見て1勝2敗", NPB, material=Material.MATCHUP)
     last = _materials(facts=(*PREDICTION.facts, fact))[3:]
