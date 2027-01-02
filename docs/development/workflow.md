@@ -9,7 +9,7 @@
 | [作る順番](../roadmap.md#作る順番) のタスク | 前提条件のそろった issue を選び、PR を出す。計画の OK は済んでいるので、始める前に聞かない                                                    | 自動の検査と AI のレビュー         |
 | ほかの変更                                  | プランニングするかを聞いてから（共通の [ROLE-10](https://github.com/silmo-yokohama/dev-guideline/blob/v1/rules/roles.md#role-10)）、PR を出す | 自動の検査と AI のレビュー         |
 | 毎日の予想と結果                            | 決まった時刻の更新が、データベースとページを書き換える。PR は通らない                                                                         | 検算と、別の AI の確かめ           |
-| 離脱の理由と KPT                            | 予定タスクが、別のブランチに書く。main には触らない（[朝の調べ物と反省](../specs/flows/notes.md)）                                            | 朝の更新が、形と出典を確かめて読む |
+| 離脱の理由、試合の因縁、KPT                 | 毎朝、予定タスクの AI が調べ、`morning-notes` ブランチに書く。main には触らない（[朝の調べ物と反省](../specs/flows/notes.md)）                | 朝の更新が、形と出典を確かめて読む |
 
 PR にラベルは付けなくてよい。下書きでない PR は、全部 AI レビューが動く。
 
@@ -53,7 +53,7 @@ FLOW-16 を始めた。main が変わるたびに、[release.yml](../../.github/
 
 PR をマージすると、[branches.yml](../../.github/workflows/branches.yml) がそのブランチを消す。消すものと戻し方は、共通の [使い終わったブランチを消す部品](https://github.com/silmo-yokohama/dev-guideline/blob/v1/branches/README.md) にある。
 
-- **残すブランチ:** 今はなし。朝の調べ物を書くブランチを T7 で作るときに、`keep` に足す
+- **残すブランチ:** `morning-notes`。朝の調べ物を毎日書き足すため。branches.yml の `keep` に書いてある
 
 ## データベースの変更
 
