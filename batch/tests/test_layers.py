@@ -102,6 +102,16 @@ def test_どの層も決めた向きだけに使う() -> None:
     assert found == []
 
 
+def test_相対の取り込みは直下とテストのファイルでも使わない() -> None:
+    # test_gate.py の入口の検査は、相対の取り込みがないことを前提にしている
+    found = [
+        path.relative_to(ROOT).as_posix()
+        for path in (ROOT / "yakiu").rglob("*.py")
+        if "(相対)" in _imports(path.read_text())
+    ]
+    assert found == []
+
+
 def test_層の外にはファイルを置かない() -> None:
     assert [p.name for p in (ROOT / "yakiu").glob("*.py") if p.name != "__init__.py"] == []
 
