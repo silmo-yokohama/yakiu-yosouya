@@ -16,12 +16,14 @@ from yakiu.domain.game import (
     GameRecord,
     InningRuns,
     Kind,
+    Outing,
     PitchingLine,
     PlateAppearance,
     ScheduledGame,
     Side,
     Status,
 )
+from yakiu.domain.season import COUNTED
 from yakiu.store.database import Cursor, Database, Row, day_of, transaction
 
 # ビジターが先に攻めるので、並びもビジターを先にする
@@ -238,15 +240,7 @@ def finished_between(database: Database, first: date, before: date) -> tuple[Gam
             span,
         )
         plays = _by_game(cursor.fetchall())
-        cursor.execute(
-            "SELECT t.game_id, t.side, t.line_no, t.player_id, t.name, t.decision, t.pitches, "
-            "t.batters, t.outs, t.hits, t.home_runs, t.walks, t.hit_by_pitch, t.strikeouts, "
-            "t.wild_pitches, t.balks, t.runs, t.earned_runs FROM pitching_lines t "
-            "JOIN games g ON g.game_id = t.game_id WHERE "
-            "g.ended_on >= %s AND g.ended_on < %s",
-            span,
-        )
-        pitching = _by_game(cursor.fetchall())
+        pitching = _pitching_between(cursor, span)
     records = []
     for row in games:
         key = _key(row[:4])
@@ -269,6 +263,37 @@ def finished_between(database: Database, first: date, before: date) -> tuple[Gam
             )
         )
     return tuple(records)
+
+
+def outings_in(database: Database, season: int, before: date) -> tuple[Outing, ...]:
+    """その年の公式戦で、投手が投げた試合。日の順。before の日から後に終わった分は入れない。"""
+    span = (date(season, 1, 1), min(before, date(season + 1, 1, 1)))
+    with transaction(database) as cursor:
+        cursor.execute(
+            "SELECT game_date, home, visitor, round_no, competition FROM games "
+            "WHERE ended_on >= %s AND ended_on < %s ORDER BY game_date, game_id",
+            span,
+        )
+        keys = [_key(x[:4]) for x in cursor.fetchall() if Competition(str(x[4])) in COUNTED]
+        pitching = _pitching_between(cursor, span)
+    return tuple(
+        Outing(season, key.team_of(line.side.other), line)
+        for key in keys
+        for line in map(_pitching, pitching[key.game_id])
+    )
+
+
+def _pitching_between(cursor: Cursor, span: tuple[date, date]) -> Mapping[str, Sequence[Row]]:
+    """span の初めの日から、終わりの日の前の日までに終わった試合の投手成績。試合の番号から引く。"""
+    cursor.execute(
+        "SELECT t.game_id, t.side, t.line_no, t.player_id, t.name, t.decision, t.pitches, "
+        "t.batters, t.outs, t.hits, t.home_runs, t.walks, t.hit_by_pitch, t.strikeouts, "
+        "t.wild_pitches, t.balks, t.runs, t.earned_runs FROM pitching_lines t "
+        "JOIN games g ON g.game_id = t.game_id WHERE "
+        "g.ended_on >= %s AND g.ended_on < %s",
+        span,
+    )
+    return _by_game(cursor.fetchall())
 
 
 def _by_game(rows: Iterable[Row]) -> Mapping[str, Sequence[Row]]:

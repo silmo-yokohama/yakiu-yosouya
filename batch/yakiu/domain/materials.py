@@ -22,10 +22,12 @@ from yakiu.domain.game import (
     GameRecord,
     Kind,
     MoveKind,
+    Outing,
     PitchingLine,
     RosterMove,
     Side,
     Starter,
+    last_year,
     leader,
 )
 from yakiu.domain.lineup import Batter, still_out
@@ -126,6 +128,8 @@ class Earlier:
 
     ledger: Ledger = field(default_factory=Ledger)
     awards: tuple[Award, ...] = ()
+    # すぐ前の年の、全部の投手の登板。先発に絞るのは、材料を作るとき
+    outings: tuple[Outing, ...] = ()
 
 
 NOTHING_EARLIER = Earlier()
@@ -152,6 +156,7 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
             replace(x, material=Material.STARTER)
             for x in (
                 *_starter_facts(plan, starter, games, every),
+                *_last_year_facts(plan, starter, earlier.outings),
                 *_duel_facts(plan, starter, earlier.ledger),
                 *_starter_awards(plan, starter, earlier.awards),
                 *_faced_facts(starter, batters, games),
@@ -306,12 +311,7 @@ def _starter_facts(
         faced = game.key.side_of(opponent) is line.side.other
         (met if faced else others).append(line)
     if len(met) >= VERSUS_OUTINGS:
-        era = _era(others)
-        yield _Finding(
-            f"{versus_head(plan, starter)}: {_pitching_text(met)}"
-            + (f"。勝敗は{standing(*_win_loss(met))}" if any(_win_loss(met)) else "")
-            + (f"。ほかの相手には{_innings(others)}で防御率{era}" if era else "")
-        )
+        yield _Finding(f"{versus_head(plan, starter)}: {_versus_text(met, others)}")
     outings = _outings(starter, every)
     recent = [(game, line) for game, line in outings if line.line_no == 1][-STARTER_GAMES:]
     if recent:
@@ -329,6 +329,33 @@ def _starter_facts(
         yield _Finding(f"{who}: 前の登板から中{rest}日")
 
 
+def _versus_text(met: Sequence[PitchingLine], others: Sequence[PitchingLine]) -> str:
+    """相手との成績。抑えたかを勝敗だけで決めさせないため、打たれた安打と、ほかの相手とも並べる。"""
+    era = _era(others)
+    return (
+        f"{_pitching_text(met)}、被安打{sum(x.hits for x in met)}本"
+        + (f"。勝敗は{standing(*_win_loss(met))}" if any(_win_loss(met)) else "")
+        + (f"。ほかの相手には{_innings(others)}で防御率{era}" if era else "")
+    )
+
+
+def _last_year_facts(
+    plan: DayPlan, starter: Starter, outings: Sequence[Outing]
+) -> Iterator[_Finding]:
+    """すぐ前の年の、通した成績と、今日の相手との成績。"""
+    year = last_year(plan.key.game_date)
+    own = [x for x in outings if x.season == year and x.line.player_id == starter.player_id]
+    if not starter.player_id or not own:
+        return
+    team, opponent = _own_and_rival(plan, starter)
+    whole = _pitching_text([x.line for x in own])
+    yield _Finding(f"{starter_head(team, starter.name)}の{year}年の成績: {whole}")
+    met = [x.line for x in own if x.opponent == opponent]
+    if len(met) >= VERSUS_OUTINGS:
+        others = [x.line for x in own if x.opponent != opponent]
+        yield _Finding(f"{last_year_head(plan, starter)}: {_versus_text(met, others)}")
+
+
 def starter_head(team: str, name: str) -> str:
     """先発の材料の書き出し。"""
     return f"{_name(team)}の先発 {name}"
@@ -343,6 +370,13 @@ def versus_head(plan: DayPlan, starter: Starter) -> str:
     """先発と相手チームの相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
     own, opponent = _own_and_rival(plan, starter)
     return f"{starter_head(own, starter.name)}の今季の{_name(opponent)}戦"
+
+
+def last_year_head(plan: DayPlan, starter: Starter) -> str:
+    """すぐ前の年の相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
+    own, opponent = _own_and_rival(plan, starter)
+    year = last_year(plan.key.game_date)
+    return f"{starter_head(own, starter.name)}の{year}年の{_name(opponent)}戦"
 
 
 def duel_head(plan: DayPlan, starter: Starter) -> str:

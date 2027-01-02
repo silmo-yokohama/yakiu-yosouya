@@ -7,12 +7,12 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from yakiu.domain.checks import problems
-from yakiu.domain.game import DayPlan, GameRecord, RosterMove
+from yakiu.domain.game import DayPlan, GameRecord, RosterMove, last_year
 from yakiu.domain.materials import NOTHING_EARLIER, Earlier
 from yakiu.store.awards import load_awards
 from yakiu.store.database import Database
 from yakiu.store.duels import load_ledger
-from yakiu.store.games import finished_between, games_on
+from yakiu.store.games import finished_between, games_on, outings_in
 from yakiu.store.notices import moves_between, starters_on
 
 
@@ -41,7 +41,9 @@ def morning_of(database: Database, day: date, *, since: date) -> Morning:
         ),
         past=finished_between(database, since, day),
         moves=moves_between(database, since, day),
-        earlier=Earlier(load_ledger(database), load_awards(database)),
+        earlier=Earlier(
+            load_ledger(database), load_awards(database), outings_in(database, last_year(day), day)
+        ),
     )
 
 
