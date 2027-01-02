@@ -21,6 +21,22 @@ TEAMS: Mapping[str, str] = {
     "東北楽天ゴールデンイーグルス": "e",
 }
 
+# 文に書く、短い呼び名
+SHORT_NAMES: Mapping[str, str] = {
+    "t": "阪神",
+    "g": "巨人",
+    "db": "DeNA",
+    "c": "広島",
+    "s": "ヤクルト",
+    "d": "中日",
+    "h": "ソフトバンク",
+    "l": "西武",
+    "f": "日本ハム",
+    "b": "オリックス",
+    "m": "ロッテ",
+    "e": "楽天",
+}
+
 
 class League(StrEnum):
     """どちらのリーグか。"""
@@ -28,6 +44,12 @@ class League(StrEnum):
     CENTRAL = "central"
     PACIFIC = "pacific"
 
+
+# 文に書く、リーグの呼び名
+LEAGUE_NAMES: Mapping[League, str] = {
+    League.CENTRAL: "セ・リーグ",
+    League.PACIFIC: "パ・リーグ",
+}
 
 LEAGUE_OF: Mapping[str, League] = {
     **dict.fromkeys(("t", "g", "db", "c", "s", "d"), League.CENTRAL),

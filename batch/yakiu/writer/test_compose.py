@@ -71,6 +71,7 @@ def _draft(**changed: object) -> dict[str, object]:
         "risk": _cited("7回に2点取られたら終わり"),
         "fan_home": _cited("3-2とか胃が痛いわ"),
         "fan_visitor": _cited("7勝3敗やぞ、なめんな", "f2"),
+        "timid": False,
     }
     return {**deepcopy(draft), **changed}
 

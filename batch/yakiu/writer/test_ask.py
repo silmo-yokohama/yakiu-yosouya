@@ -12,10 +12,9 @@ from anthropic import Anthropic
 from botocore.exceptions import ClientError
 
 from tests.samples import ScriptedClaude, claude_reply
-from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Level, Tokens, cost_of
+from yakiu.domain.spend import LIGHT_MODEL, MAIN_MODEL, Call, Level, Tokens, cost_of
 from yakiu.writer.ask import (
     MAX_TOKENS,
-    Call,
     Pen,
     Question,
     StoppedWritingError,

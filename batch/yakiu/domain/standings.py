@@ -79,18 +79,17 @@ def _rate_of(played: Sequence[Played]) -> Fraction:
 def results_of(games: Iterable[GameRecord]) -> Mapping[str, tuple[Played, ...]]:
     """チームごとの、終わった順の試合。続きをやった試合は、終わった日で並べる。"""
     found: defaultdict[str, list[Played]] = defaultdict(list)
-    for game in sorted(games, key=lambda x: (x.ended_on or x.key.game_date, x.key.game_id)):
+    for game in sorted(games, key=lambda x: (x.last_day, x.key.game_id)):
         score = score_of(game)
         if score is None or game.competition not in COUNTED:
             continue
-        day = game.ended_on or game.key.game_date
         for side in Side:
             if score.winner is None:
                 outcome = Outcome.DRAW
             else:
                 outcome = Outcome.WIN if score.winner is side else Outcome.LOSS
             found[game.key.team_of(side)].append(
-                Played(day, game.key.team_of(side.other), game.competition, outcome)
+                Played(game.last_day, game.key.team_of(side.other), game.competition, outcome)
             )
     return {team: tuple(played) for team, played in found.items()}
 
