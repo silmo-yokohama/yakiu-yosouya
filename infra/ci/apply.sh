@@ -83,6 +83,6 @@ if ! change; then
   exit 1
 fi
 # 全部当て終えてから印を置く。途中で失敗したときは前の印のままなので、本番の入れ替えは待つ
-bucket="$(program_setting "${place}" CODE_BUCKET)"
+bucket="$(program_setting "${place}" build CODE_BUCKET)"
 config_mark | aws s3 cp --quiet - "$(mark_address "${bucket}")"
 terraform output -no-color

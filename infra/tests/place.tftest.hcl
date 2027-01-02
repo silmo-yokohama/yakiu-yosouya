@@ -95,6 +95,11 @@ run "staging_uses_only_staging_roles" {
     condition     = one(one([for rule in data.aws_iam_policy_document.batch.statement : rule.condition if rule.sid == "ReadCopies"])).variable == "aws:ResourceAccount"
     error_message = "写しを読む権限が、自分のアカウントの置き場に絞られていない"
   }
+
+  assert {
+    condition     = random_password.site.length == 6 && !random_password.site.lower && !random_password.site.special
+    error_message = "検証環境の合言葉が、数字6桁でない"
+  }
 }
 
 run "production_uses_only_production_roles" {
@@ -137,6 +142,11 @@ run "production_uses_only_production_roles" {
   assert {
     condition     = one(aws_ssm_parameter.copies).name == "/yakiu/stg/copies-bucket"
     error_message = "写しの置き場の名前を、検証環境が読む所に書いていない"
+  }
+
+  assert {
+    condition     = random_password.site.length == 16 && random_password.site.lower
+    error_message = "本番の合言葉が、英小文字と数字の16文字でない"
   }
 }
 

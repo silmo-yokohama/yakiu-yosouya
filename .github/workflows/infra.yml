@@ -167,6 +167,11 @@ jobs:
       - name: 本番の入口を確かめる
         if: inputs.mode != 'delete'
         run: infra/ci/check-site.sh prod
+      # 届かなくても、本番の中身の入れ替えは止めない。失敗した印は、この段に残る
+      - name: 検証環境の合言葉が変わっていたら、メールで知らせる
+        if: inputs.mode != 'delete'
+        continue-on-error: true
+        run: infra/ci/mail-site.sh
 
   deploy:
     needs: apply
