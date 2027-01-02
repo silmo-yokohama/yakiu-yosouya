@@ -35,7 +35,7 @@ for name in "${names[@]}"; do
   [ "$(head -c 4 "${file}")$(tail -c +9 "${file}" | head -c 4)" = RIFFWEBP ] || stop "${name} が webp ではない"
 done
 
-bucket="$(program_setting "${place}" SITE_BUCKET)"
+bucket="$(program_setting "${place}" build SITE_BUCKET)"
 for name in "${names[@]}"; do
   # 手元に残してよい長さは、組み立てが置く絵（infra/build/upload.mjs の headersOf）と同じ
   aws s3 cp --quiet "${work}/${name}.webp" "s3://${bucket}/pictures/${name}.webp" \
