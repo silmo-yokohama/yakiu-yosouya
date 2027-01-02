@@ -49,11 +49,34 @@ def test_ほかの部品は数えない() -> None:
     assert not _touches("from yakiu.store.database import Database\nimport sqlite3")
 
 
-def _full_names(tree: ast.Module) -> dict[str, str]:
-    """取り込んだ名前から、元の長い名前を引く表。
+def _is_relative(source: str) -> bool:
+    """相対の取り込みがあるか。元の長い名前が読み取れず、下の検査をすり抜ける。"""
+    return any(
+        isinstance(node, ast.ImportFrom) and node.level > 0 for node in ast.walk(ast.parse(source))
+    )
 
-    相対の取り込みは、どの層でも tests/test_layers.py が止めるので見ない。
-    """
+
+def test_入口の検査をすり抜ける相対の取り込みがない() -> None:
+    # test_layers.py は層の中だけを見るので、直下の __init__.py も含めてここで見る
+    found = [
+        file.relative_to(ROOT).as_posix()
+        for file in ROOT.rglob("*.py")
+        if _is_relative(file.read_text(encoding="utf-8"))
+    ]
+    assert found == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["from .writer.claude import connect", "from . import claude", "from ..store import connect"],
+)
+def test_相対の取り込みを見つける(source: str) -> None:
+    assert _is_relative(source)
+    assert not _is_relative("from yakiu.writer.claude import connect")
+
+
+def _full_names(tree: ast.Module) -> dict[str, str]:
+    """取り込んだ名前から、元の長い名前を引く表。"""
     found: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
