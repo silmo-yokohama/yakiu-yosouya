@@ -27,6 +27,7 @@ from yakiu.writer.compose import (
     predict,
     review,
 )
+from yakiu.writer.style import Miss
 from yakiu.writer.test_ask import Book
 
 NPB = frozenset({Source.NPB})
@@ -87,6 +88,9 @@ def _sent(claude: ScriptedClaude, index: int) -> str:
     return str(claude.calls[index]["messages"])
 
 
+# 予想のスコアを変えても、数字は食い違わない文
+NO_SCORE = {x: _cited("勝つわ") for x in ("say", "closing", "fan_home")}
+REASONLESS = {"favors": "home", "title": "x", "note": "x", "facts": []}
 WRONG = _draft(teaser=_cited("防御率1.05やぞ", "f1"))
 
 
@@ -126,6 +130,12 @@ def test_2回続けて数字が合わなければ文を外す() -> None:
         _predict(WRONG, WRONG)
 
 
+def test_ない材料を2回続けて根拠にしても文を外す() -> None:
+    unknown = _draft(say=_cited("勝つわ", "f9"))
+    with pytest.raises(DroppedWritingError, match="2回書いて、数字"):
+        _predict(unknown, unknown)
+
+
 def test_別のAIが見つけた食い違いも数字の合わない回に数える() -> None:
     found = {
         "mismatches": [{"place": "teaser", "why": "別の投手の数字"}],
@@ -142,6 +152,42 @@ def test_口調だけなら3回目まで書き直せる() -> None:
     assert written.writing.say.text == "3-2で港町や\nたぶんな"
     with pytest.raises(DroppedWritingError, match="3回書いて、決まり"):
         _predict(rude, rude, rude)
+
+
+@pytest.mark.parametrize(
+    ("wrong", "miss"),
+    [
+        ({"closing": _cited("あ" * 801)}, Miss.LENGTH),
+        ({"theory": " "}, Miss.EMPTY),
+        ({"say": _cited("勝つンゴ")}, Miss.WORD),
+        ({"say": _cited("草\n草")}, Miss.ENDING),
+        ({"say": _cited("*勝つわ*")}, Miss.MARK),
+        ({"home_runs": 2, "visitor_runs": 3, **NO_SCORE}, Miss.PICK),
+        ({"reasons": [REASONLESS]}, Miss.EVIDENCE),
+        ({"theory": "先発の勢い理論"}, Miss.REPEATED),
+    ],
+)
+def test_数字のほかの決まりは2回続けて合わなくても書き直せる(
+    wrong: dict[str, object], miss: Miss
+) -> None:
+    pen = Pen(ScriptedClaude(_draft(**wrong), _draft(**wrong), _draft(), CLEAN).client, Book())
+    predict(pen, BRIEF)
+    assert pen.misses == [("予想", frozenset({miss}))] * 2
+
+
+def test_当てられない口調の直しは数字の合わない回に数えない() -> None:
+    left = {**CLEAN, "fixes": [{"place": "say", "before": "ない言葉", "after": "知らんけど"}]}
+    pen = Pen(ScriptedClaude(_draft(), left, _draft(), left, _draft(), CLEAN).client, Book())
+    predict(pen, BRIEF)
+    assert pen.misses == [("予想", frozenset({Miss.UNFIXED}))] * 2
+
+
+def test_数字とほかの決まりが混ざった回は数字の合わない回に数える() -> None:
+    both = _draft(teaser=_cited("防御率1.05やぞ", "f1"), say=_cited("勝つンゴ"))
+    pen = Pen(ScriptedClaude(both, both).client, Book())
+    with pytest.raises(DroppedWritingError, match="2回書いて、数字"):
+        predict(pen, BRIEF)
+    assert pen.misses == [("予想", frozenset({Miss.NUMBER, Miss.WORD}))] * 2
 
 
 @pytest.mark.parametrize("level", [Level.CAREFUL, Level.LIGHT])
@@ -189,7 +235,7 @@ def test_直した言葉の食い違いも別のAIに見せる() -> None:
             "有利なほうが、根拠の材料と合わない",
         ),
         (
-            {"reasons": [{"favors": "home", "title": "x", "note": "x", "facts": []}]},
+            {"reasons": [REASONLESS]},
             "根拠の材料がない",
         ),
         (
