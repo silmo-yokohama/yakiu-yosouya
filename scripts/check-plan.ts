@@ -27,7 +27,9 @@ if (started.length > 0) {
     if (process.env.GITHUB_OUTPUT)
       appendFileSync(process.env.GITHUB_OUTPUT, "ask=true\n");
   } else if (process.env.APPROVED !== "true") {
-    problems.push(`${names}。承認が済んでいない`);
+    problems.push(
+      `${names}。今の回の承認がないので当てない。Re-run all jobs で流し直す`,
+    );
   }
 }
 

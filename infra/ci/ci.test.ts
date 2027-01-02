@@ -5,6 +5,7 @@ import {
   chmodSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -443,4 +444,14 @@ test("構成の印に入れるファイルと、当てるきっかけのファ�
     ?.split(" ");
   expect(marked).toBeDefined();
   expect(paths).toEqual(marked);
+});
+
+// 変わる物の一覧に出ないので、承認の仕掛けでは見つけられない
+test("AWS の設定から、好きなコマンドを動かす書き方を使わない", () => {
+  const files = readdirSync("infra").filter((name) => name.endsWith(".tf"));
+  expect(files.length).toBeGreaterThan(0);
+  const using = files.filter((name) =>
+    /provisioner|"external"/.test(readFileSync(join("infra", name), "utf8")),
+  );
+  expect(using).toEqual([]);
 });

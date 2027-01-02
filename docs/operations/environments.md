@@ -35,6 +35,17 @@
 | Claude API につなぐ番号         | AWS のパラメータストア。`/yakiu/stg/` と `/yakiu/prod/` の `claude-ids`。鍵ではないが、公開の記録に出さない | Actions で `claude` を動かすときと、文章を書くとき | [手順書](runbook.md#claude-api-につなぐ番号を置く) |
 | Terraform の控えの置き場の名前  | GitHub の環境 `aws-apply` の秘密の値                                                                        | 構成を変えるときに、今の形を読む                   | infra の担当に頼む                                 |
 
+## GitHub の環境
+
+設定は SilMo さんが [Environments の画面](https://github.com/silmo-yokohama/yakiu-yosouya/settings/environments) で変える。
+
+| 名前         | 使えるブランチ | 承認者     | 何に使うか                                           |
+| ------------ | -------------- | ---------- | ---------------------------------------------------- |
+| `aws-apply`  | main だけ      | なし       | 構成を変える役割を借りる                             |
+| `aws-danger` | main だけ      | SilMo さん | 全部消すときと、新しいサービスを使い始めるときに待つ |
+
+`aws-danger` の「自分の実行は承認できない」（Prevent self-review）は切っておく。AI が同じアカウントで動かすため。
+
 ## 自動で動くもの
 
 | 名前                              | いつ                                                     | 止まったときに困ること                               |

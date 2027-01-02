@@ -54,8 +54,8 @@ approval:
   - item: APV-05 安全を弱める変更（部品の更新を待つ設定）
     paths: [.github/dependabot.yml]
   # AWS の構成（infra/ の設定）は場所で決めない。OK が要るものは、変更の進め方の「OK が要る変更の当てはめ」に書く
-  - item: APV-05 安全を弱める変更（AWS の構成を当てる手順と、承認を待つ仕掛け）
-    paths: [infra/ci/]
+  - item: APV-05 安全を弱める変更（AWS の構成を当てる手順、承認を待つ仕掛け、合言葉の確かめ、プログラムのまとめ方）
+    paths: [infra/ci/, infra/edge/, infra/build/]
   - item: APV-05 安全を弱める変更（アプリの設定と、守りが書いてある文書）
     paths:
       - astro.config.mjs

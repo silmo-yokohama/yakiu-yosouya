@@ -2,6 +2,7 @@
 # AWS の構成を、検証環境、本番の順に当てる。手順は docs/operations/runbook.md
 # 全部消すときと、新しいサービスを使い始めるときだけ、SilMo さんが承認を押すまで待つ
 name: Infra
+run-name: ${{ inputs.mode == 'delete' && format('{0} を全部消す', inputs.place) || 'AWS の構成を当てる' }}
 
 on:
   push:
@@ -36,9 +37,9 @@ concurrency:
   queue: max
 
 jobs:
-  # 当てる前に、新しいサービスを使い始めるかと、止める変更がないかだけを見る。何も変えない
+  # 当てる前に、新しいサービスを使い始めるかと、止める変更がないかだけを見る。何も変えない。消すときは、打った言葉だけを見る
   look:
-    if: github.ref == 'refs/heads/main' && inputs.mode != 'delete'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: aws-apply
@@ -50,23 +51,39 @@ jobs:
     outputs:
       ask: ${{ steps.stg.outputs.ask || steps.prod.outputs.ask }}
     steps:
+      - name: 消すときの確かめ
+        if: inputs.mode == 'delete'
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          PLACE: ${{ inputs.place }}
+        run: |
+          if [ "${CONFIRM}" != "${PLACE} を消す" ]; then
+            echo "::error::「${PLACE} を消す」と入れていないので、何もしない"
+            exit 1
+          fi
+      # 古い実行を流し直しても、古い構成に戻さないよう、今の main の先頭を取る
       - uses: actions/checkout@v7
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
       - name: Terraform を入れる
+        if: inputs.mode != 'delete'
         run: infra/ci/install-terraform.sh
       - name: 役割を借りる
+        if: inputs.mode != 'delete'
         env:
           ROLE: ${{ secrets.AWS_ROLE_APPLY }}
         run: infra/ci/login.sh
       - name: 検証環境で変わる物を見る
         id: stg
+        if: inputs.mode != 'delete'
         run: infra/ci/apply.sh stg look
       - name: 本番で変わる物を見る
         id: prod
+        if: inputs.mode != 'delete'
         run: infra/ci/apply.sh prod look
 
   # SilMo さんの承認を待つ。役割を借りられる環境とは分け、ここでは何もしない
@@ -74,7 +91,8 @@ jobs:
     needs: look
     if: >-
       !cancelled() && github.ref == 'refs/heads/main'
-      && (inputs.mode == 'delete' || (needs.look.result == 'success' && needs.look.outputs.ask == 'true'))
+      && needs.look.result == 'success'
+      && (inputs.mode == 'delete' || needs.look.outputs.ask == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: aws-danger
@@ -99,7 +117,7 @@ jobs:
     needs: [look, approve]
     if: >-
       !cancelled() && github.ref == 'refs/heads/main'
-      && (needs.look.result == 'success' || inputs.mode == 'delete')
+      && needs.look.result == 'success'
       && (needs.approve.result == 'success' || needs.approve.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -112,26 +130,19 @@ jobs:
       # この job だけを再実行すると前の回の承認が残っているので、今の回の承認だけを数える
       APPROVED: ${{ needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt }}
     steps:
+      # 古い実行を流し直しても、古い構成に戻さないよう、今の main の先頭を取る
       - uses: actions/checkout@v7
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-      - name: 消すときの確かめ
-        if: inputs.mode == 'delete'
-        env:
-          CONFIRM: ${{ inputs.confirm }}
-          PLACE: ${{ inputs.place }}
+      - name: 消すときは、今の回の承認があるかを見る
+        if: inputs.mode == 'delete' && env.APPROVED != 'true'
         run: |
-          if [ "${CONFIRM}" != "${PLACE} を消す" ]; then
-            echo "::error::「${PLACE} を消す」と入れていないので、何もしない"
-            exit 1
-          fi
-          if [ "${APPROVED}" != true ]; then
-            echo "::error::今の回の承認がないので、何もしない。もう一度、初めから動かす"
-            exit 1
-          fi
+          echo "::error::今の回の承認がないので、何もしない。Re-run all jobs で流し直す"
+          exit 1
       - name: Terraform を入れる
         run: infra/ci/install-terraform.sh
       - name: 役割を借りる

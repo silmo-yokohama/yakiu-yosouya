@@ -59,8 +59,12 @@ export function planProblems(
   return problems;
 }
 
-/** AWS のサービスの名前。例: aws_s3_bucket_policy は aws_s3。AWS のほかの部品（乱数など）は料金がないので見ない */
-const service = (type: string) => /^aws_[^_]+/.exec(type)?.[0];
+/** サービスの名前。例: aws_s3_bucket_policy は aws_s3。cloudwatch と ssm は、別のサービスが同じ頭を使うので次の語まで見る */
+function service(type: string): string | undefined {
+  // 乱数は手元で作るだけで、料金がない。ほかの知らない部品は、そのままの名前で新しいサービスとして扱う
+  if (type.startsWith("random_")) return undefined;
+  return /^aws_(?:(?:cloudwatch|ssm)_)?[^_]+/.exec(type)?.[0] ?? type;
+}
 
 /** この環境でまだ使っていないサービスのうち、新しく使い始めるもの。料金がかかり始めるおそれがある */
 export function newServices(plan: Plan): string[] {

@@ -112,8 +112,20 @@ describe("newServices", () => {
     },
   );
 
-  it("AWS のほかの部品は見ない", () => {
+  it("同じ頭を使う別のサービスを、分けて見る", () => {
+    expect(
+      newServices({
+        ...plan("aws_cloudwatch_event_rule", ["create"]),
+        ...having("aws_cloudwatch_log_group"),
+      }),
+    ).toEqual(["aws_cloudwatch_event"]);
+  });
+
+  it("乱数は見ず、知らない部品は新しいと見る", () => {
     expect(newServices(plan("random_password", ["create"]))).toEqual([]);
+    expect(newServices(plan("terraform_data", ["create"]))).toEqual([
+      "terraform_data",
+    ]);
   });
 });
 
