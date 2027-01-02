@@ -18,6 +18,8 @@ from yakiu.domain.game import (
 )
 
 OPENING = date(2031, 4, 1)
+# セ・リーグに指名打者のなかった年の開幕
+WITHOUT_DH = date(2026, 4, 1)
 FIELD = ("捕", "一", "二", "三", "遊", "左", "中", "右", "指")
 
 
@@ -65,12 +67,13 @@ def record(  # noqa: PLR0913 架空の試合を1行で書くため
     lines: tuple[BattingLine, ...] = (),
     plays: tuple[PlateAppearance, ...] = (),
     ended: int | None = None,
+    opening: date = OPENING,
 ) -> GameRecord:
     """score と starters は、ホーム、ビジターの順。
 
     先発は6回で失点の全部を取られ、残りは救援が投げる。
     """
-    day = OPENING + timedelta(days=offset)
+    day = opening + timedelta(days=offset)
     played = score is not None and status.has_result
     runs = score if score and played else (None, None)
     staff: list[PitchingLine] = []
@@ -88,7 +91,7 @@ def record(  # noqa: PLR0913 架空の試合を1行で書くため
         competition=competition,
         place="見本",
         status=status,
-        ended_on=OPENING + timedelta(days=offset if ended is None else ended) if played else None,
+        ended_on=opening + timedelta(days=offset if ended is None else ended) if played else None,
         home_runs=runs[0],
         visitor_runs=runs[1],
         batting=lines,

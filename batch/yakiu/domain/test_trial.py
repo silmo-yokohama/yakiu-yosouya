@@ -1,10 +1,10 @@
 # 仕様: PRC-replay, PRC-estimate, PRC-lineup
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
-from tests.records import FIELD, OPENING, batting, nine, record
+from tests.records import FIELD, OPENING, WITHOUT_DH, batting, nine, record
 from yakiu.domain.estimate import Estimate, Sample
 from yakiu.domain.forecast import Settings
 from yakiu.domain.game import GameRecord, MoveKind, RosterMove, Side
@@ -13,8 +13,8 @@ from yakiu.domain.teams import LEAGUE_OF
 from yakiu.domain.trial import Extras, LineupSummary, Span, run_lineup_trial, run_trial, summarize
 
 
-def day(offset: int) -> Span:
-    return Span(OPENING + timedelta(days=offset), OPENING + timedelta(days=offset + 1))
+def day(offset: int, opening: date = OPENING) -> Span:
+    return Span(opening + timedelta(days=offset), opening + timedelta(days=offset + 1))
 
 
 def season(last: tuple[int, int] = (5, 3)) -> list[GameRecord]:
@@ -51,22 +51,25 @@ def test_材料のない最初の日は飛ばし1試合もなければ0() -> Non
     assert summarize([]).run_error == 0
 
 
-def lined(offset: int, home: str, players: list[str]) -> GameRecord:
+def lined(offset: int, home: str, players: list[str], *, opening: date = OPENING) -> GameRecord:
     """セ・リーグの球場では、9番が投手。"""
     last = "指" if home == "h" else "投"
     positions = (*FIELD[:8], last)
     lines = batting(Side.HOME, players, positions=positions) + batting(
         Side.VISITOR, [f"敵{x}" for x in range(9)], positions=positions
     )
-    return record(offset, home, "f" if home == "h" else "g", (1, 0), lines=lines)
+    return record(offset, home, "f" if home == "h" else "g", (1, 0), lines=lines, opening=opening)
 
 
 def test_スタメンの予測を本番と比べて数える() -> None:
     games = [lined(0, "h", nine()), lined(1, "h", nine((9, "新顔")))]
     assert run_lineup_trial(games, [], day(1), LEAGUE_OF) == LineupSummary(17, 18)
     # 指名打者のない試合では、両チーム8人ずつ
-    games = [lined(0, "t", nine()), lined(1, "t", nine((8, "新顔")))]
-    assert run_lineup_trial(games, [], day(1), LEAGUE_OF) == LineupSummary(15, 16)
+    games = [
+        lined(0, "t", nine(), opening=WITHOUT_DH),
+        lined(1, "t", nine((8, "新顔")), opening=WITHOUT_DH),
+    ]
+    assert run_lineup_trial(games, [], day(1, WITHOUT_DH), LEAGUE_OF) == LineupSummary(15, 16)
 
 
 def test_その日の公示はまだ使わない() -> None:
