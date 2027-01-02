@@ -1,27 +1,28 @@
 # 仕様: PRC-backfill, PRC-materials
-# 設計: DAT-duels
+# 設計: DAT-past
 from dataclasses import replace
+from datetime import date
 
 from tests.samples import MemoryDatabase
-from yakiu.domain.duels import PitcherYear
-from yakiu.store.duels import load_years, save_years
+from yakiu.domain.duels import Ledger, PastGame, PitcherYear
+from yakiu.store.duels import load_ledger, save_season
 
-YEARS = (
-    PitcherYear(2031, "db", "架空 一郎", None),
-    PitcherYear(2031, "db", "架空 二郎", {}),
-    PitcherYear(2031, "db", "架空 三郎", {"c": (2, 1), "t": (0, 1)}),
-)
+GAME = PastGame("g1", date(2031, 5, 3), "db", "c", "見本球場", 2, 1, "見本 太郎", "架空 一郎")
+DRAW = PastGame("g2", date(2031, 5, 4), "c", "db", "別の球場", 1, 1)
+YEAR = PitcherYear(2031, "db", "見本 太郎", sure=False)
+LEDGER = Ledger((GAME, DRAW), (YEAR,))
 
 
-def test_勝ち負けのない年と分からない年を分けたまま読み戻す() -> None:
+def test_書いたとおりに読み戻す() -> None:
     database = MemoryDatabase()
-    save_years(database, YEARS)
-    assert {x.name: x for x in load_years(database)} == {x.name: x for x in YEARS}
+    assert load_ledger(database) == Ledger()
+    save_season(database, LEDGER)
+    assert load_ledger(database) == LEDGER
 
 
-def test_同じ投手の同じ年は新しい方になる() -> None:
+def test_数え直すと新しい方になる() -> None:
     database = MemoryDatabase()
-    save_years(database, YEARS[:1])
-    fixed = replace(YEARS[0], duels={"c": (1, 0)})
-    save_years(database, [fixed])
-    assert load_years(database) == (fixed,)
+    save_season(database, LEDGER)
+    fixed = Ledger((replace(GAME, winner="見本 次郎"), DRAW), (replace(YEAR, sure=True),))
+    save_season(database, fixed)
+    assert load_ledger(database) == fixed

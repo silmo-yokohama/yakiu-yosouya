@@ -1,5 +1,5 @@
 # 仕様: PRC-backfill, PRC-trouble
-# 設計: DAT-duels
+# 設計: DAT-past
 """NPB公式の「球団別の個人投手成績」のページ（1年ごと）から、勝ち負けの数を読む。"""
 
 from unicodedata import normalize

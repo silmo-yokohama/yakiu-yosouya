@@ -1,28 +1,44 @@
 # 仕様: PRC-materials, PRC-backfill
-# 設計: DAT-duels
-"""投手が、相手チームごとに何勝何敗だったか。前の年までの分を、責任投手の記録から数える。"""
+# 設計: DAT-past
+"""前の年までの試合の結果から、投手の相手チーム別と球場別の勝敗、球団どうしの対戦成績を数える。"""
 
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import date
 
-from yakiu.domain.scoring import Score
-
-# 勝ち負けのついた試合がこれより少なければ、前の年までの相性を話にしない（PRC-materials。仮の値）
+# 勝ち負けのついた試合がこれより少なければ、前の年までの勝敗を話にしない（PRC-materials。仮の値）
 DUEL_DECISIONS = 2
 
 type WinLoss = tuple[int, int]
 
 
 @dataclass(frozen=True, slots=True)
-class Decided:
-    """成立した1試合の、得点と責任投手。名前は、日程のページの短い書き方。引き分けは空。"""
+class PastGame:
+    """成立した公式戦の1試合。責任投手は、引き分けと、1人に決められないときは空。"""
 
+    game_id: str
+    day: date
     home: str
     visitor: str
-    score: Score
-    winner: str
-    loser: str
+    place: str
+    home_runs: int
+    visitor_runs: int
+    winner: str = ""
+    loser: str = ""
+
+    @property
+    def won(self) -> str:
+        """勝った球団。引き分けは空。"""
+        if self.home_runs == self.visitor_runs:
+            return ""
+        return self.home if self.home_runs > self.visitor_runs else self.visitor
+
+    @property
+    def lost(self) -> str:
+        if not self.won:
+            return ""
+        return self.visitor if self.won == self.home else self.home
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,13 +57,16 @@ class PitcherYear:
     season: int
     team: str
     name: str
-    # 相手チームごとの勝ちと負け。同じ名字の投手と分けられないか、1年の合計と合わない年は空
-    duels: Mapping[str, WinLoss] | None
+    # 試合から数えた勝ち負けが、球団の成績の表と合うか。合わない年の勝敗は使わない
+    sure: bool
 
 
-def _total(pairs: Iterable[Sequence[int]]) -> WinLoss:
-    rows = list(pairs)
-    return sum(x[0] for x in rows), sum(x[1] for x in rows)
+@dataclass(frozen=True, slots=True)
+class Ledger:
+    """前の年までの試合と、投手の一覧。"""
+
+    games: tuple[PastGame, ...] = ()
+    years: tuple[PitcherYear, ...] = ()
 
 
 def _tight(name: str) -> str:
@@ -66,70 +85,100 @@ def full_name(short: str, names: Collection[str]) -> str | None:
     return None
 
 
-def pitcher_years(
-    season: int, games: Iterable[Decided], totals: Mapping[str, Sequence[YearTotal]]
-) -> tuple[PitcherYear, ...]:
-    """1年分を数える。totals は、球団ごとの投手の一覧。"""
-    counts: defaultdict[tuple[str, str], defaultdict[str, list[int]]] = defaultdict(
-        lambda: defaultdict(lambda: [0, 0])
-    )
+def season_of(
+    season: int, games: Iterable[PastGame], totals: Mapping[str, Sequence[YearTotal]]
+) -> Ledger:
+    """1年分の責任投手を姓名に直し、1年の合計が合うかを確かめる。totals は球団ごとの投手。"""
     names = {team: [x.name for x in rows] for team, rows in totals.items()}
-    for game in games:
-        if game.score.home == game.score.visitor:
-            continue
-        home_won = game.score.home > game.score.visitor
-        won, lost = (game.home, game.visitor) if home_won else (game.visitor, game.home)
-        for column, (team, other, short) in enumerate(
-            ((won, lost, game.winner), (lost, won, game.loser))
-        ):
-            if name := full_name(short, names[team]):
-                counts[team, name][other][column] += 1
-    return tuple(
-        PitcherYear(season, team, row.name, _checked(counts[team, row.name], row))
+    named = tuple(
+        replace(
+            x,
+            winner=(x.won and full_name(x.winner, names[x.won])) or "",
+            loser=(x.lost and full_name(x.loser, names[x.lost])) or "",
+        )
+        for x in games
+    )
+    counts: defaultdict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+    for game in named:
+        counts[game.won, game.winner][0] += 1
+        counts[game.lost, game.loser][1] += 1
+    years = tuple(
+        PitcherYear(season, team, row.name, counts[team, row.name] == [row.wins, row.losses])
         for team, rows in totals.items()
         for row in rows
     )
+    return Ledger(named, years)
 
 
-def _checked(found: Mapping[str, Sequence[int]], total: YearTotal) -> Mapping[str, WinLoss] | None:
-    """1年の合計が、球団の成績の表と合うときだけ返す。"""
-    if _total(found.values()) != (total.wins, total.losses):
-        return None
-    return {team: (x[0], x[1]) for team, x in found.items()}
-
-
-def duel_text(
-    years: Iterable[PitcherYear], season: int, team: str, name: str, opponent: str
-) -> str | None:
-    """season より前の年の、opponent との勝ち負け。話にできる数がなければ空。"""
-    known = list(years)
-    before = [x for x in known if x.season < season]
-    if not before:
-        return None
+def _own_years(ledger: Ledger, season: int, team: str, name: str) -> tuple[PitcherYear, ...]:
+    """season より前の、その投手の年。1人に決められないか、合計の合わない年があれば空。"""
     # 昨季の試しでは名前が短い。その年の球団の一覧から、正しい名前に直す
-    mates = [x.name for x in known if (x.season, x.team) == (season, team)]
+    mates = [x.name for x in ledger.years if (x.season, x.team) == (season, team)]
     whole = full_name(name, mates) if mates else name
     if whole is None:
-        return None
-    own = [x for x in before if _tight(x.name) == _tight(whole)]
-    by_year: dict[int, WinLoss] = {}
-    for year in own:
-        if year.duels is None:
-            # 1年でも分からない年があれば、通した勝ち負けは言えない
-            return None
-        if found := year.duels.get(opponent):
-            by_year[year.season] = _total((by_year.get(year.season, (0, 0)), found))
-    won, lost = _total(by_year.values())
+        return ()
+    own = [x for x in ledger.years if x.season < season and _tight(x.name) == _tight(whole)]
+    return tuple(own) if all(x.sure for x in own) else ()
+
+
+def _tally(
+    ledger: Ledger, own: Sequence[PitcherYear], opponent: str | None, place: str | None
+) -> str | None:
+    """通した勝敗と、年ごとの勝敗。opponent と place は、空なら絞らない。"""
+    clubs = {(x.season, x.team): x.name for x in own}
+    by_year: defaultdict[int, list[int]] = defaultdict(lambda: [0, 0])
+    for game in ledger.games:
+        if place is not None and game.place != place:
+            continue
+        year = game.day.year
+        for column, (team, rival, pitcher) in enumerate(
+            ((game.won, game.lost, game.winner), (game.lost, game.won, game.loser))
+        ):
+            if clubs.get((year, team)) == pitcher and opponent in (None, rival):
+                by_year[year][column] += 1
+    won, lost = (sum(x[i] for x in by_year.values()) for i in (0, 1))
     if won + lost < DUEL_DECISIONS:
         return None
-    seasons = [x.season for x in own]
-    first, last = min(seasons), max(seasons)
-    span = f"{first}年" if first == last else f"{first}年から{last}年まで"
+    span = _span([x.season for x in own])
     each = "、".join(f"{x}年は{w}勝{y}敗" for x, (w, y) in sorted(by_year.items()))
-    return f"{span}で{won}勝{lost}敗で{_standing(won, lost)}（救援の試合も含む）。{each}"
+    return f"{span}で{won}勝{lost}敗で{standing(won, lost)}（救援の試合も含む）。{each}"
 
 
-def _standing(won: int, lost: int) -> str:
+def duel_text(ledger: Ledger, season: int, team: str, name: str, opponent: str) -> str | None:
+    """season より前の年の、opponent との勝敗。話にできる数がなければ空。"""
+    return _tally(ledger, _own_years(ledger, season, team, name), opponent, None)
+
+
+def ground_text(ledger: Ledger, season: int, team: str, name: str, place: str) -> str | None:
+    """season より前の年の、その球場での勝敗。話にできる数がなければ空。"""
+    return _tally(ledger, _own_years(ledger, season, team, name), None, place)
+
+
+def meeting_text(ledger: Ledger, season: int, team: str, rival: str) -> str | None:
+    """season より前の年の、team から見た rival との対戦成績。前の年と、残っている年の通し。"""
+    met = [x for x in ledger.games if x.day.year < season and {x.home, x.visitor} == {team, rival}]
+    if not met:
+        return None
+    seasons = [x.day.year for x in met]
+    last = [x for x in met if x.day.year == max(seasons)]
+    texts = [f"{max(seasons)}年は{_series(last, team)}"]
+    if min(seasons) < max(seasons):
+        texts.append(f"{_span(seasons)}で{_series(met, team)}")
+    return "。".join(texts)
+
+
+def _series(games: Sequence[PastGame], team: str) -> str:
+    won = sum(x.won == team for x in games)
+    lost = sum(x.lost == team for x in games)
+    return f"{won}勝{lost}敗{len(games) - won - lost}分で{standing(won, lost)}"
+
+
+def _span(seasons: Collection[int]) -> str:
+    first, last = min(seasons), max(seasons)
+    return f"{first}年" if first == last else f"{first}年から{last}年まで"
+
+
+def standing(won: int, lost: int) -> str:
     """「キラー」「苦手」と呼んでよいほうを、AI に数えさせずに伝える。"""
     if won == lost:
         return "五分"

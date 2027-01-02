@@ -1,5 +1,5 @@
 # 仕様: PRC-backfill, PRC-trouble
-# 設計: DAT-duels
+# 設計: DAT-past
 import pytest
 
 from tests.samples import HOME, pitchers_html

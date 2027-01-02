@@ -1,41 +1,64 @@
 # 仕様: PRC-backfill, PRC-materials
-# 設計: DAT-duels
-"""投手の、相手チームごとの勝ち負けを書く、読む。"""
+# 設計: DAT-past
+"""前の年までの試合の結果と、投手の一覧を書く、読む。"""
 
-import json
 from collections.abc import Sequence
+from dataclasses import astuple
+from datetime import date
 
-from yakiu.domain.duels import PitcherYear
+from yakiu.domain.duels import Ledger, PastGame, PitcherYear
 from yakiu.store.database import Database, transaction
 
 
-def save_years(database: Database, years: Sequence[PitcherYear]) -> None:
+def save_season(database: Database, season: Ledger) -> None:
     """1年分をまとめて残す。数え直すと、新しい方になる。"""
-    rows = [
-        (x.season, x.team, x.name, None if x.duels is None else json.dumps(dict(x.duels)))
-        for x in years
-    ]
     with transaction(database) as cursor:
         cursor.executemany(
-            "INSERT INTO pitcher_years (season, team, name, duels) VALUES (%s, %s, %s, %s) "
-            "ON CONFLICT (season, team, name) DO UPDATE SET duels = excluded.duels",
-            rows,
+            "INSERT INTO past_games (game_id, game_date, home, visitor, place, "
+            "home_runs, visitor_runs, winner, loser) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (game_id) DO UPDATE SET home_runs = excluded.home_runs, "
+            "visitor_runs = excluded.visitor_runs, place = excluded.place, "
+            "winner = excluded.winner, loser = excluded.loser",
+            [astuple(x) for x in season.games],
+        )
+        cursor.executemany(
+            "INSERT INTO pitcher_years (season, team, name, sure) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (season, team, name) DO UPDATE SET sure = excluded.sure",
+            [astuple(x) for x in season.years],
         )
 
 
-def load_years(database: Database) -> tuple[PitcherYear, ...]:
+def load_ledger(database: Database) -> Ledger:
     with transaction(database) as cursor:
         cursor.execute(
-            "SELECT season, team, name, duels FROM pitcher_years ORDER BY season, team, name"
+            "SELECT game_id, game_date, home, visitor, place, home_runs, visitor_runs, "
+            "winner, loser FROM past_games ORDER BY game_id"
         )
-        rows = cursor.fetchall()
-    return tuple(
-        PitcherYear(int(str(season)), str(team), str(name), _duels(body))
-        for season, team, name, body in rows
+        games = cursor.fetchall()
+        cursor.execute(
+            "SELECT season, team, name, sure FROM pitcher_years ORDER BY season, team, name"
+        )
+        years = cursor.fetchall()
+    return Ledger(
+        tuple(_game(row) for row in games),
+        tuple(
+            PitcherYear(int(str(season)), str(team), str(name), bool(sure))
+            for season, team, name, sure in years
+        ),
     )
 
 
-def _duels(body: object) -> dict[str, tuple[int, int]] | None:
-    if body is None:
-        return None
-    return {team: (int(x[0]), int(x[1])) for team, x in json.loads(str(body)).items()}
+def _game(row: Sequence[object]) -> PastGame:
+    game_id, day, home, visitor, place, home_runs, visitor_runs, winner, loser = row
+    return PastGame(
+        str(game_id),
+        date.fromisoformat(str(day)),
+        str(home),
+        str(visitor),
+        str(place),
+        int(str(home_runs)),
+        int(str(visitor_runs)),
+        str(winner),
+        str(loser),
+    )
