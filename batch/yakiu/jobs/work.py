@@ -173,6 +173,8 @@ def _preview(desk: Desk, _: Event) -> Answer:
             }
             for name, x in kinds.items()
         },
+        # 種類と回数だけ。文の中身は、公開の記録に出さない
+        "書き直しと失敗のわけ": dict(pen.misses.most_common()),
         "額（ドル）": (after - before) / DOLLAR,
         "今月の額（ドル）": after / DOLLAR,
     }

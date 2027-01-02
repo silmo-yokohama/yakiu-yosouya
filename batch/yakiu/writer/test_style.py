@@ -8,7 +8,8 @@ from yakiu.writer.style import Passage, length, style_problems, tidy
 
 
 def _problems(*texts: str, limit: int | None = None, marks: bool = False) -> str:
-    return " / ".join(style_problems([Passage("x", t, limit=limit, marks=marks) for t in texts]))
+    passages = [Passage("x", t, limit=limit, marks=marks) for t in texts]
+    return " / ".join(x.text for x in style_problems(passages))
 
 
 def test_空白と印は字数に数えない() -> None:

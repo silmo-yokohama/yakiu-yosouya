@@ -16,7 +16,7 @@ from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.preview import Shown
 from yakiu.jobs.work import Desk, UnknownJobError, run
-from yakiu.jobs.writing import Done
+from yakiu.jobs.writing import Done, Studio
 from yakiu.sources.fetch import FetchError
 from yakiu.sources.npb_box import read_box
 from yakiu.store.copies import SITE_FILE, SWITCHES_FILE
@@ -243,9 +243,10 @@ def test_試した結果は数と額だけを返す(monkeypatch: pytest.MonkeyPa
     done = Done(written=["g1"], bare={"g2": "見本の理由"})
 
     def write(
-        _studio: object, _copies: object, put: Callable[[str], None], **_options: object
+        studio: Studio, _copies: object, put: Callable[[str], None], **_options: object
     ) -> Shown:
         put("{}")
+        studio.pen.misses["予想: 長さ"] += 2
         return Shown(date(2031, 5, 3), done, Done(), Done())
 
     monkeypatch.setattr(work, "preview", write)
@@ -255,5 +256,6 @@ def test_試した結果は数と額だけを返す(monkeypatch: pytest.MonkeyPa
     assert answer["試した日"] == "2031-05-03"
     counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 0}
     assert answer["予想"] == counts
+    assert answer["書き直しと失敗のわけ"] == {"予想: 長さ": 2}
     assert answer["今月の額（ドル）"] == 0
     assert "見本の理由" not in str(answer)

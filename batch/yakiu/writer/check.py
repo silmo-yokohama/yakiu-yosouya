@@ -10,13 +10,15 @@ from yakiu.domain.writing import Fact
 from yakiu.writer.ask import NoWritingError, Pen, Question, ask
 from yakiu.writer.numbers import unknown_numbers
 from yakiu.writer.prompts import CHECKER_ROLE, checker_text, retry_text
-from yakiu.writer.style import Passage, style_problems, tidy
+from yakiu.writer.style import Miss, Passage, Problem, style_problems, tidy
 
 # 最初の1回を入れた、書く回数（PRC-morning）。口調や長さだけの書き直しで額がふくらむのを防ぐ。
 # 1試合の額は、費用の検証で測って見直す
 TRIES = 3
 # 50ドルに早く届いたときと、80ドルを超えたときは、書き直しを1回までにする（PRC-budget）
 CAREFUL_TRIES = 2
+# 材料と食い違う文の種類
+_WRONG = frozenset({Miss.NUMBER, Miss.UNKNOWN_FACT, Miss.MISMATCH})
 # 続けてこの回数、数字が合わなければ、文を外す
 MISMATCHES = 2
 
@@ -76,7 +78,7 @@ class Task[Draft]:
     known: Callable[[Draft], Sequence[str]]
     passages: Callable[[Draft], Sequence[Passage]]
     # 数字と口調のほかの、決まりに合わない所。直しを当てたあとの文で見る
-    problems: Callable[[Draft, Passages], Sequence[str]]
+    problems: Callable[[Draft, Passages], Sequence[Problem]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,16 +87,6 @@ class Checked[Draft]:
 
     draft: Draft
     passages: Passages
-
-
-@dataclass(frozen=True, slots=True)
-class _Verdict:
-    numbers: tuple[str, ...]
-    others: tuple[str, ...]
-
-    @property
-    def good(self) -> bool:
-        return not (self.numbers or self.others)
 
 
 def write[Draft](pen: Pen, task: Task[Draft]) -> Checked[Draft]:
@@ -106,31 +98,38 @@ def write[Draft](pen: Pen, task: Task[Draft]) -> Checked[Draft]:
         tried += 1
         draft = ask(pen, Question(task.purpose, task.role, text, task.shape, "medium"))
         passages = tuple(replace(x, text=tidy(x.text)) for x in task.passages(draft))
-        verdict = _by_program(task, draft, passages)
-        if verdict.good:
-            passages, verdict = _by_checker(pen, task, draft, passages)
-        if verdict.good:
+        problems = _by_program(task, draft, passages)
+        if not problems:
+            passages, problems = _by_checker(pen, task, draft, passages)
+        if not problems:
             return Checked(draft, _by_place(passages))
-        missed = missed + 1 if verdict.numbers else 0
+        kinds = {x.miss for x in problems}
+        pen.misses.update(f"{task.purpose}: {x}" for x in kinds)
+        wrong = bool(kinds & _WRONG)
+        missed = missed + 1 if wrong else 0
         most = TRIES if pen.level() is Level.NORMAL else CAREFUL_TRIES
         if missed >= MISMATCHES or tried >= most:
-            kind = "数字が材料と合わない" if verdict.numbers else "決まりに合わない"
+            kind = "数字が材料と合わない" if wrong else "決まりに合わない"
             message = f"{task.purpose}の文を外した。{tried}回書いて、{kind}"
             raise DroppedWritingError(message)
-        text = retry_text(task.text, passages, [*verdict.numbers, *verdict.others])
+        text = retry_text(task.text, passages, [x.text for x in problems])
 
 
 def number_problems(
     passages: Sequence[Passage], facts: Sequence[Fact], known: Sequence[str]
-) -> tuple[str, ...]:
+) -> tuple[Problem, ...]:
     """文ごとに、根拠に挙げた材料だけと突き合わせる。ほかの材料の数字と偶然合っても通さない。"""
     texts = {fact.fact_id: fact.text for fact in facts}
-    found: list[str] = []
+    found: list[Problem] = []
     for one in passages:
-        found += [f"{one.place}: 材料「{x}」はない" for x in one.cited if x not in texts]
+        found += [
+            Problem(Miss.UNKNOWN_FACT, f"{one.place}: 材料「{x}」はない")
+            for x in one.cited
+            if x not in texts
+        ]
         have = [*known, *(texts[x] for x in one.cited if x in texts)]
         found += [
-            f"{one.place}: 「{number}」が、根拠に挙げた材料にない"
+            Problem(Miss.NUMBER, f"{one.place}: 「{number}」が、根拠に挙げた材料にない")
             for number in unknown_numbers(one.text, have, guess=one.guess)
         ]
     return tuple(found)
@@ -140,36 +139,38 @@ def _by_place(passages: Sequence[Passage]) -> Passages:
     return {x.place: x for x in passages}
 
 
-def _by_program[Draft](task: Task[Draft], draft: Draft, passages: Sequence[Passage]) -> _Verdict:
-    return _Verdict(
-        number_problems(passages, task.facts, task.known(draft)),
-        (*style_problems(passages), *task.problems(draft, _by_place(passages))),
+def _by_program[Draft](
+    task: Task[Draft], draft: Draft, passages: Sequence[Passage]
+) -> tuple[Problem, ...]:
+    return (
+        *number_problems(passages, task.facts, task.known(draft)),
+        *style_problems(passages),
+        *task.problems(draft, _by_place(passages)),
     )
 
 
 def _by_checker[Draft](
     pen: Pen, task: Task[Draft], draft: Draft, passages: tuple[Passage, ...]
-) -> tuple[tuple[Passage, ...], _Verdict]:
+) -> tuple[tuple[Passage, ...], tuple[Problem, ...]]:
     text = checker_text(passages, task.facts, task.known(draft))
     purpose = f"{task.purpose}の確かめ"
     report = ask(pen, Question(purpose, CHECKER_ROLE, text, Report, "low"))
     if report.mismatches:
-        return passages, _Verdict(_mismatches(report), ())
+        return passages, _mismatches(report)
     fact_ids = {x.fact_id for x in task.facts}
     fixed, left = apply_fixes(add_cites(passages, report.uncited, fact_ids), report.fixes)
     # 直したせいで数字や長さが崩れていないかを、もう一度見る
-    verdict = _by_program(task, draft, fixed)
-    verdict = _Verdict(verdict.numbers, (*verdict.others, *left))
-    if not report.fixes or not verdict.good:
-        return fixed, verdict
+    problems = (*_by_program(task, draft, fixed), *left)
+    if not report.fixes or problems:
+        return fixed, problems
     # 直した言葉に、材料にない話が混ざっていないかも見る。口調の直しは、もう当てない。切りがないため
     text = checker_text(fixed, task.facts, task.known(draft))
     again = ask(pen, Question(purpose, CHECKER_ROLE, text, Report, "low"))
-    return add_cites(fixed, again.uncited, fact_ids), _Verdict(_mismatches(again), ())
+    return add_cites(fixed, again.uncited, fact_ids), _mismatches(again)
 
 
-def _mismatches(report: Report) -> tuple[str, ...]:
-    return tuple(f"{x.place}: {x.why}" for x in report.mismatches)
+def _mismatches(report: Report) -> tuple[Problem, ...]:
+    return tuple(Problem(Miss.MISMATCH, f"{x.place}: {x.why}") for x in report.mismatches)
 
 
 def add_cites(
@@ -191,13 +192,14 @@ def add_cites(
 
 def apply_fixes(
     passages: Sequence[Passage], fixes: Sequence[Fix]
-) -> tuple[tuple[Passage, ...], tuple[str, ...]]:
+) -> tuple[tuple[Passage, ...], tuple[Problem, ...]]:
     """直した文と、場所が1つに決まらず直せなかった所。"""
     texts = {x.place: x.text for x in passages}
-    left: list[str] = []
+    left: list[Problem] = []
     for fix in fixes:
         if fix.before and texts.get(fix.place, "").count(fix.before) == 1:
             texts[fix.place] = tidy(texts[fix.place].replace(fix.before, fix.after))
         else:
-            left.append(f"{fix.place}: 「{fix.before}」を「{fix.after}」の向きで直す")
+            text = f"{fix.place}: 「{fix.before}」を「{fix.after}」の向きで直す"
+            left.append(Problem(Miss.UNFIXED, text))
     return tuple(replace(x, text=texts[x.place]) for x in passages), tuple(left)

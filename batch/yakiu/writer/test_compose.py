@@ -126,6 +126,12 @@ def test_2回続けて数字が合わなければ文を外す() -> None:
         _predict(WRONG, WRONG)
 
 
+def test_ない材料を2回続けて根拠にしても文を外す() -> None:
+    unknown = _draft(say=_cited("勝つわ", "f9"))
+    with pytest.raises(DroppedWritingError, match="2回書いて、数字"):
+        _predict(unknown, unknown)
+
+
 def test_別のAIが見つけた食い違いも数字の合わない回に数える() -> None:
     found = {
         "mismatches": [{"place": "teaser", "why": "別の投手の数字"}],
@@ -142,6 +148,14 @@ def test_口調だけなら3回目まで書き直せる() -> None:
     assert written.writing.say.text == "3-2で港町や\nたぶんな"
     with pytest.raises(DroppedWritingError, match="3回書いて、決まり"):
         _predict(rude, rude, rude)
+
+
+def test_書き直させたわけを種類ごとに数え文の中身は残さない() -> None:
+    both = _draft(teaser=_cited("防御率1.05やぞ、2.05もある", "f1"), say=_cited("勝つンゴ"))
+    pen = Pen(ScriptedClaude(both, _draft(say=_cited("勝つンゴ")), _draft(), CLEAN).client, Book())
+    predict(pen, BRIEF)
+    # 同じ回に同じ種類が2つあっても、書き直しは1回なので1と数える
+    assert pen.misses == {"予想: 数字が根拠の材料にない": 1, "予想: 使わない言葉": 2}
 
 
 @pytest.mark.parametrize("level", [Level.CAREFUL, Level.LIGHT])
