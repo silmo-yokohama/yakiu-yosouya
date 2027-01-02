@@ -231,6 +231,9 @@ def test_すぐ前の年の成績と相手との成績を話の材料に入れ�
         ),
     ]
     assert {(x.favors, x.material) for x in facts} == {(None, Material.STARTER)}
+    nameless = replace(PLAN, starters=tuple(replace(x, player_id=None) for x in PLAN.starters))
+    found = materials_of(nameless, (), (), FORECAST, {}, earlier=Earlier(outings=outings))
+    assert f"{year}年" not in _texts(found)
     one = Earlier(outings=outings[1:3])
     assert "広島戦" not in _texts(materials_of(PLAN, (), (), FORECAST, {}, earlier=one))
 

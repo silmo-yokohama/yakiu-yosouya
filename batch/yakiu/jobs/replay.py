@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
 from yakiu.domain.checks import problems
-from yakiu.domain.game import DayPlan, GameRecord, RosterMove
+from yakiu.domain.game import DayPlan, GameRecord, RosterMove, last_year
 from yakiu.domain.materials import NOTHING_EARLIER, Earlier
 from yakiu.store.awards import load_awards
 from yakiu.store.database import Database
@@ -42,7 +42,7 @@ def morning_of(database: Database, day: date, *, since: date) -> Morning:
         past=finished_between(database, since, day),
         moves=moves_between(database, since, day),
         earlier=Earlier(
-            load_ledger(database), load_awards(database), outings_in(database, day.year - 1)
+            load_ledger(database), load_awards(database), outings_in(database, last_year(day), day)
         ),
     )
 

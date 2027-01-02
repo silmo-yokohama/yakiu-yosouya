@@ -27,6 +27,7 @@ from yakiu.domain.game import (
     RosterMove,
     Side,
     Starter,
+    last_year,
     leader,
 )
 from yakiu.domain.lineup import Batter, still_out
@@ -127,7 +128,7 @@ class Earlier:
 
     ledger: Ledger = field(default_factory=Ledger)
     awards: tuple[Award, ...] = ()
-    # 先発の、すぐ前の年の登板
+    # すぐ前の年の、全部の投手の登板。先発に絞るのは、材料を作るとき
     outings: tuple[Outing, ...] = ()
 
 
@@ -342,9 +343,9 @@ def _last_year_facts(
     plan: DayPlan, starter: Starter, outings: Sequence[Outing]
 ) -> Iterator[_Finding]:
     """すぐ前の年の、通した成績と、今日の相手との成績。"""
-    year = plan.key.game_date.year - 1
+    year = last_year(plan.key.game_date)
     own = [x for x in outings if x.season == year and x.line.player_id == starter.player_id]
-    if not own:
+    if not starter.player_id or not own:
         return
     team, opponent = _own_and_rival(plan, starter)
     whole = _pitching_text([x.line for x in own])
@@ -374,7 +375,7 @@ def versus_head(plan: DayPlan, starter: Starter) -> str:
 def last_year_head(plan: DayPlan, starter: Starter) -> str:
     """すぐ前の年の相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
     own, opponent = _own_and_rival(plan, starter)
-    year = plan.key.game_date.year - 1
+    year = last_year(plan.key.game_date)
     return f"{starter_head(own, starter.name)}の{year}年の{_name(opponent)}戦"
 
 

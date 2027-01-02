@@ -218,6 +218,11 @@ class PitchingLine:
     earned_runs: int
 
 
+def last_year(day: date) -> int:
+    """day の試合から見た、すぐ前の年。"""
+    return day.year - 1
+
+
 @dataclass(frozen=True, slots=True)
 class Outing:
     """前の年の、投手が投げた1試合。"""
