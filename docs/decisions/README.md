@@ -22,6 +22,7 @@
 | [0010](app/0010-vue-for-interactions.md) | 動きのある部品だけを Vue で作る                        | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
 | [0011](app/0011-data-as-json.md)         | 組み立てに渡すデータを、JSON で S3 に置く              | 決定 | [ページの作り方](../design/architecture.md#arc-pages-ページの作り方)                            |
 | [0012](app/0012-preseason-half.md)       | 順位予想の出入りと年齢は、半分のままにする             | 決定 | [順位予想](../specs/flows/preseason.md)                                                         |
+| [0015](app/0015-staging-reads-copies.md) | 検証環境には、本番が残したページの写しを読ませる       | 決定 | [守りの作り](../design/architecture.md#arc-guards-守りの作り)                                   |
 
 ### development
 
