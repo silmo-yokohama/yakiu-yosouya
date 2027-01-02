@@ -13,6 +13,7 @@ from yakiu.jobs.ingest import StoppedError
 from yakiu.sources.fetch import PageLimitError
 from yakiu.sources.npb_pitchers import pitchers_path
 from yakiu.sources.npb_schedule import schedule_path
+from yakiu.sources.page import PageError
 from yakiu.store.duels import load_years
 from yakiu.store.switches import set_enabled
 
@@ -79,6 +80,15 @@ def test_合計と合わない投手は空で残す() -> None:
     world.site[pitchers_path(2031, team)] = pitchers_html(name, ("見本 太郎", 5, 1))
     world.collect()
     assert [x.duels for x in load_years(world.database) if x.team == team] == [None]
+
+
+def test_責任投手を読めなければ失敗してその年を残さない() -> None:
+    world = World()
+    path = schedule_path(DAY)
+    world.site[path] = world.site[path].replace("勝：", "勝利 ")
+    with pytest.raises(PageError, match="責任投手"):
+        world.collect()
+    assert load_years(world.database) == ()
 
 
 def test_スイッチが切れていれば取りに行かない() -> None:

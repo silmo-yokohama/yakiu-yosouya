@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from tests.records import OPENING, batting, nine, record
 from tests.samples import MemoryDatabase, ScriptedClaude
+from yakiu.domain.duels import PitcherYear
 from yakiu.domain.forecast import book_of
 from yakiu.domain.game import DayPlan, GameRecord, MoveKind, RosterMove, Side, Starter
 from yakiu.domain.scoring import Score
@@ -103,6 +104,14 @@ def test_予想を書いて残しもう一度動かすと飛ばす() -> None:
     assert predicted_on(database, DAY) == {game_id: Told(Score(4, 3), timid=True)}
     # 返事を用意していないので、AI を呼べば失敗する
     assert not write_predictions(_studio(database), MORNING, BOOK).written
+
+
+def test_前の年までの相手別の勝敗を予想の材料に渡す() -> None:
+    claude = ScriptedClaude(PREDICTION, CLEAN)
+    pen = Pen(claude.client, book_for(database := MemoryDatabase(), Place.STAGING, DAY))
+    years = (PitcherYear(DAY.year - 1, "db", "先発甲", {"c": (2, 1)}),)
+    write_predictions(replace(_studio(database), pen=pen), replace(MORNING, duels=years), BOOK)
+    assert "前の年までの広島戦" in str(claude.calls[0])
 
 
 def test_2試合目には同じ日に使った理屈と振った数を渡す() -> None:

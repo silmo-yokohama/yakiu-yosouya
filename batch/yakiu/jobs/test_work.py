@@ -253,6 +253,23 @@ def test_相手別の勝敗を読めなくても試合の記録は集める(monk
     assert office.alerts == ["相手別の勝敗を読めない（prod） 表の見出しが違う"]
 
 
+def test_前の年の相手別の勝敗を試合より先に集める(monkeypatch: pytest.MonkeyPatch) -> None:
+    order: list[str] = []
+
+    def duels(_database: Database, _page: object) -> int:
+        order.append("相手別")
+        return 0
+
+    def games(*_: object) -> Progress:
+        order.append("試合")
+        return Progress(3, 1, [])
+
+    monkeypatch.setattr(work, "collect_duels", duels)
+    monkeypatch.setattr(work, "collect", games)
+    run(Office(copies=EmptyShelf()).desk, {"job": "backfill"})
+    assert order == ["相手別", "試合"]
+
+
 def test_試しに書かせるのは検証環境だけで置き場がなければ始めない() -> None:
     with pytest.raises(PermissionError):
         run(Office().desk, {"job": "preview"})

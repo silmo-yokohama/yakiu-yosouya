@@ -9,6 +9,7 @@ from math import comb
 
 from yakiu.domain.scoring import Score
 
+# 下の数は、どれも仮の値。決まりは PRC-materials
 # 勝ち負けのついた試合がこれより少なければ、前の年までの相性を話にしない
 DUEL_DECISIONS = 2
 # 得意、苦手と言い切ってよい、勝ち負けのついた試合の数
@@ -57,6 +58,11 @@ class PitcherYear:
     duels: Mapping[str, WinLoss] | None
 
 
+def _total(pairs: Iterable[Sequence[int]]) -> WinLoss:
+    rows = list(pairs)
+    return sum(x[0] for x in rows), sum(x[1] for x in rows)
+
+
 def _tight(name: str) -> str:
     return "".join(name.split())
 
@@ -100,8 +106,7 @@ def pitcher_years(
 
 def _checked(found: Mapping[str, Sequence[int]], total: YearTotal) -> Mapping[str, WinLoss] | None:
     """1年の合計が、球団の成績の表と合うときだけ返す。"""
-    wins, losses = (sum(x[i] for x in found.values()) for i in (0, 1))
-    if (wins, losses) != (total.wins, total.losses):
+    if _total(found.values()) != (total.wins, total.losses):
         return None
     return {team: (x[0], x[1]) for team, x in found.items()}
 
@@ -129,13 +134,13 @@ def duel_text(
         for faced, (wins, losses) in year.duels.items():
             if faced == opponent:
                 old = by_year.get(year.season, (0, 0))
-                by_year[year.season] = (old[0] + wins, old[1] + losses)
+                by_year[year.season] = _total((old, (wins, losses)))
             else:
-                others = (others[0] + wins, others[1] + losses)
-    won, lost = (sum(x[i] for x in by_year.values()) for i in (0, 1))
+                others = _total((others, (wins, losses)))
+    won, lost = _total(by_year.values())
     if won + lost < DUEL_DECISIONS:
         return None
-    seasons = [x.season for x in before]
+    seasons = [x.season for x in own]
     first, last = min(seasons), max(seasons)
     span = f"{first}年" if first == last else f"{first}年から{last}年まで"
     each = "、".join(f"{x}年は{w}勝{y}敗" for x, (w, y) in sorted(by_year.items()))
@@ -146,15 +151,15 @@ def duel_text(
 
 def verdict(years: Collection[WinLoss], others: WinLoss) -> str:
     """得意、苦手と言い切ってよいか。others は、ほかの相手への勝ちと負け。"""
-    won, lost = (sum(x[i] for x in years) for i in (0, 1))
+    won, lost = _total(years)
     games = won + lost
     if games < SURE_DECISIONS:
         return UNSURE
     usual = (others[0] + EVEN_GAMES / 2) / (sum(others) + EVEN_GAMES)
     # 年で傾向が違えば、通した数が偏っていても言い切らない
-    if all(w >= y for w, y in years) and _at_least(won, games, usual) <= SURE_CHANCE:
+    if all(w >= y for w, y in years) and _at_least(won, games, usual) < SURE_CHANCE:
         return GOOD
-    if all(w <= y for w, y in years) and _at_least(lost, games, 1 - usual) <= SURE_CHANCE:
+    if all(w <= y for w, y in years) and _at_least(lost, games, 1 - usual) < SURE_CHANCE:
         return BAD
     return UNSURE
 

@@ -15,8 +15,8 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 | `roster_moves`      | 公示。出場選手の登録と抹消            | 同じ                         | 同じ                                                       |
 | `predictions`       | 公開した予想。計算の結果、材料、文    | 同じ                         | `batch` の、朝の予想。足すだけで、書き換えない             |
 | `reviews`           | 採点と、答え合わせの文                | 同じ                         | `batch` の、答え合わせ                                     |
-| `pitcher_years`     | 投手の、相手チームごとの1年の勝ち負け | 同じ                         | `batch` の、昨季の記録集め                                 |
 | `league_comments`   | リーグごとの、順位表の一言            | 同じ                         | 同じ                                                       |
+| `pitcher_years`     | 投手の、相手チームごとの1年の勝ち負け | `batch`                      | `batch` の、昨季の記録集め                                 |
 | `absence_reasons`   | 離脱の理由と出典                      | `batch`                      | `batch` の、朝の調べ物の取り込み。足すだけで、書き換えない |
 | `kpts`              | 試合ごとの反省（KPT）                 | `batch`                      | `batch` の、朝の調べ物の取り込み                           |
 | `ai_usage`          | AI を1回呼ぶごとの、使った量と額      | `batch`                      | `batch` の、AI を呼ぶところ                                |

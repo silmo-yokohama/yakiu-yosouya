@@ -318,22 +318,27 @@ def starter_head(team: str, name: str) -> str:
     return f"{_name(team)}の先発 {name}"
 
 
+def _own_and_rival(plan: DayPlan, starter: Starter) -> tuple[str, str]:
+    """先発のチームと、その相手。"""
+    return plan.key.team_of(starter.side), plan.key.team_of(starter.side.other)
+
+
 def versus_head(plan: DayPlan, starter: Starter) -> str:
     """先発と相手チームの相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
-    own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
+    own, opponent = _own_and_rival(plan, starter)
     return f"{starter_head(own, starter.name)}の今季の{_name(opponent)}戦"
 
 
 def duel_head(plan: DayPlan, starter: Starter) -> str:
     """前の年までの相性の材料の、書き出し。答え合わせで、この材料を選び直すのに使う。"""
-    own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
+    own, opponent = _own_and_rival(plan, starter)
     return f"{starter_head(own, starter.name)}の前の年までの{_name(opponent)}戦"
 
 
 def _duel_facts(
     plan: DayPlan, starter: Starter, duels: Sequence[PitcherYear]
 ) -> Iterator[_Finding]:
-    own, opponent = (plan.key.team_of(x) for x in (starter.side, starter.side.other))
+    own, opponent = _own_and_rival(plan, starter)
     if text := duel_text(duels, plan.key.game_date.year, own, starter.name, opponent):
         yield _Finding(f"{duel_head(plan, starter)}: {text}")
 

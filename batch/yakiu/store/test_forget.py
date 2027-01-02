@@ -1,5 +1,6 @@
 # 仕様: PRC-stop
 # 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences, DAT-kpts
+# 設計: DAT-duels
 from dataclasses import replace
 from datetime import timedelta
 

@@ -17,8 +17,12 @@ from yakiu.sources.page import PageError
 from yakiu.store.database import Database
 from yakiu.store.duels import load_years, save_years
 
-# 集める年。昨季は、昨季の試しで短い名前を直すのにも使う
-YEARS: Sequence[Season] = tuple(replace(LAST_SEASON, year=x) for x in range(2023, 2027))
+# 集める最初の年（PRC-backfill）
+FIRST_YEAR = 2023
+# 終わりの年は昨季。昨季の試しで短い名前を直すのにも使う。first_part はここでは使わない
+YEARS: Sequence[Season] = tuple(
+    replace(LAST_SEASON, year=x) for x in range(FIRST_YEAR, LAST_SEASON.year + 1)
+)
 
 
 def collect_duels(
@@ -54,6 +58,10 @@ def _one_year(tools: Tools, season: Season) -> tuple[PitcherYear, ...]:
 def _decided(row: ScheduledGame) -> Decided:
     if row.home_runs is None or row.visitor_runs is None:
         message = f"{row.key.game_id} の得点を、日程から読めない"
+        raise PageError(message)
+    # 空のまま残すと、全員の合計が合わない年になり、集め直されない
+    if row.home_runs != row.visitor_runs and not (row.winner and row.loser):
+        message = f"{row.key.game_id} の責任投手を、日程から読めない"
         raise PageError(message)
     return Decided(
         row.key.home,
