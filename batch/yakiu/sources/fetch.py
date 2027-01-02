@@ -1,4 +1,4 @@
-# 仕様: PRC-materials, PRC-trouble
+# 仕様: PRC-materials, PRC-pitches, PRC-trouble
 # 設計: ARC-services
 """取得元のページを1枚ずつ、間を空けて取る。やり直しはしない。"""
 
@@ -12,10 +12,17 @@ TIMEOUT_SECONDS = 30
 # 相手のサーバーに続けて負担をかけないための間隔（ARC-services）
 INTERVAL_SECONDS = 5.0
 OK = 200
+# 読むなと言われたと見る返事。ほかの失敗は、落ちているだけかもしれない
+REFUSALS = frozenset({401, 403, 429, 451})
 
 
 class FetchError(RuntimeError):
     """ページを取れない。落ちているか、断られている。その回の更新を止める。"""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        # つながらなかったときは空
+        self.status = status
 
 
 class PageLimitError(RuntimeError):
@@ -38,9 +45,10 @@ class Opener(Protocol):
 
 
 @dataclass(slots=True)
-class NpbPages:
-    """NPB公式のページを取る窓口。枚数の上限を超えて取らない。"""
+class Pages:
+    """1つの取得元のページを取る窓口。枚数の上限を超えて取らない。"""
 
+    host: str
     limit: int
     sleep: Callable[[float], None]
     opener: Opener = open_page
@@ -54,13 +62,13 @@ class NpbPages:
             self.sleep(INTERVAL_SECONDS)
         self.taken += 1
         try:
-            status, body = self.opener(NPB_HOST, path)
+            status, body = self.opener(self.host, path)
         except (OSError, HTTPException) as error:
             message = f"{path} につながらない"
             raise FetchError(message) from error
         if status != OK:
             message = f"{path} が {status} を返した"
-            raise FetchError(message)
+            raise FetchError(message, status)
         try:
             return body.decode("utf-8")
         except UnicodeDecodeError as error:

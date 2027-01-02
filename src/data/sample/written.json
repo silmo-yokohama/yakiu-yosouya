@@ -671,6 +671,7 @@
   },
   "switches": {
     "npb": true,
-    "basement": false
+    "basement": false,
+    "sportsnavi": false
   }
 }

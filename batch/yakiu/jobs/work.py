@@ -1,4 +1,4 @@
-# 仕様: PRC-backfill, PRC-budget, PRC-stop, PRC-trouble
+# 仕様: PRC-backfill, PRC-pitches, PRC-budget, PRC-stop, PRC-trouble
 # 設計: ARC-services, ARC-guards
 """Lambda に頼める仕事。返すものは、公開の記録（GitHub の Actions）に出てもよいものだけにする。"""
 
@@ -6,7 +6,7 @@ import json
 from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR
@@ -14,13 +14,16 @@ from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import LAST_SEASON, Library, Shelf, collect, tell_new_problems
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
+from yakiu.jobs.pitches import take_pitches
 from yakiu.jobs.preview import preview
 from yakiu.jobs.writing import Studio
 from yakiu.sources.npb_schedule import schedule_path
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.forget import forget_records
+from yakiu.store.games import finished_between
 from yakiu.store.migrate import migrate
+from yakiu.store.pages import forget_found, lift_refusal
 from yakiu.store.spending import book_for, spent_in_month
 from yakiu.store.switches import is_enabled, set_enabled, switches_of
 from yakiu.writer.ask import Pen
@@ -47,6 +50,8 @@ class Desk:
     gate: Gate
     # 枚数を渡すと、その枚数まで NPB公式のページを取る窓口を返す
     open_pages: Callable[[int], Callable[[str], str]]
+    # スポーツナビのページを1枚ずつ取る窓口。枚数は、呼ぶ側が1日ぶんをまとめて数える
+    fetch_sportsnavi: Callable[[str], str]
     # 取得したページの写しの置き場。本番にだけある
     copies: Shelf | None
     # ページの組み立てに渡すデータを、名前を付けて置く。置き場の名前が渡っていなければ空
@@ -88,6 +93,11 @@ def _switch(desk: Desk, event: Event) -> Answer:
             desk.put_data(ROUTINE_FILE, "")
     if source is Source.NPB and not enabled and desk.gate.here is Place.STAGING:
         _forget_copied(desk, database)
+    if source is Source.SPORTSNAVI:
+        if enabled:
+            lift_refusal(database, source)
+        elif desk.gate.here is Place.STAGING:
+            forget_found(database, source)
     return {source.value: is_enabled(database, source)}
 
 
@@ -198,6 +208,28 @@ def _preview(desk: Desk, event: Event) -> Answer:
     }
 
 
+def _pitches(desk: Desk, event: Event) -> Answer:
+    """昨季の1日分の試合の、選んだ打席の1球ごとの記録を読む。返すのは数と、止めたわけだけ。"""
+    if desk.gate.here is not Place.STAGING:
+        message = "試しに読むのは検証環境だけ"
+        raise PermissionError(message)
+    day = date.fromisoformat(str(event.get("day")))
+    database = desk.gate.open()
+    games = finished_between(database, day, day + timedelta(days=1))
+    if not games:
+        message = "その日の試合の記録がない"
+        raise RuntimeError(message)
+    taken = take_pitches(database, desk.fetch_sportsnavi, games, desk.today)
+    if taken.alarming:
+        desk.alert(f"スポーツナビを読むのを止めた（{desk.gate.here}）", taken.stopped)
+    return {
+        "読んだページ": taken.pages,
+        "残した打席": taken.at_bats,
+        "NPB公式と合わない打席": taken.different,
+        "途中で止めた": bool(taken.stopped),
+    }
+
+
 JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
     "migrate": _migrate,
     "usage": _usage,
@@ -206,6 +238,7 @@ JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
     "claude": _claude,
     "backfill": _backfill,
     "preview": _preview,
+    "pitches": _pitches,
 }
 
 

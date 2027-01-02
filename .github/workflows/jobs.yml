@@ -1,4 +1,4 @@
-# 仕様: PRC-backfill, PRC-budget, PRC-stop, SCR-fans
+# 仕様: PRC-backfill, PRC-pitches, PRC-budget, PRC-stop, SCR-fans
 # 設計: ARC-services, ARC-pages, ARC-guards
 # プログラムを手で1回動かす。main から動かすと本番、release/ で始まるブランチから動かすと検証環境
 name: Jobs
@@ -13,8 +13,10 @@ on:
           backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
           claude は Claude API を1回だけ呼べるかを見る。
           preview は昨季の1日分の試合を AI に書かせ、ページに足す（検証環境だけ。AI の額がかかる）。
+          pitches は、スポーツナビから、昨季の1日分の試合の選んだ打席だけを、その日の20枚まで読む（検証環境だけ）。
           pictures は、下の欄で渡したキャラクターの絵を置く。
-          npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるのは、SilMo さんの OK をもらってから
+          npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるのは、SilMo さんの OK をもらってから。
+          sportsnavi-on と sportsnavi-off は、スポーツナビだけのスイッチを入れる、切る
         type: choice
         options:
           [
@@ -25,13 +27,16 @@ on:
             backfill,
             claude,
             preview,
+            pitches,
             pictures,
             npb-on,
             npb-off,
+            sportsnavi-on,
+            sportsnavi-off,
           ]
         required: true
       day:
-        description: preview に書かせる日。例は 2026-04-03。空なら、記録のそろった最後の日
+        description: preview に書かせる日と、pitches で読む日。例は 2026-04-03。preview では、空なら記録のそろった最後の日
         type: string
       more:
         description: preview が途中で止まった日の、続きから書く。入れなければ、その日を最初から書き直す
@@ -72,15 +77,19 @@ jobs:
         run: |
           case "${JOB}" in
             stops) infra/ci/check-stops.sh "${PLACE}" ;;
-            npb-on) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":true}' ;;
-            npb-off)
+            npb-on | sportsnavi-on) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"switch\",\"source\":\"${JOB%-on}\",\"enabled\":true}" ;;
+            npb-off | sportsnavi-off)
               # 記録を消す途中で失敗しても、表示は先に止める
               status=0
-              infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":false}' || status=$?
+              infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"switch\",\"source\":\"${JOB%-off}\",\"enabled\":false}" || status=$?
               infra/ci/invoke.sh "${PLACE}" build '{}'
               exit "${status}"
               ;;
             preview) infra/ci/preview.sh "${PLACE}" "${DAY}" "${MORE}" ;;
+            pitches)
+              [[ "${DAY}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "読む日を入れる"; exit 1; }
+              infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"pitches\",\"day\":\"${DAY}\"}"
+              ;;
             pictures) infra/ci/put-pictures.sh "${PLACE}" ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
             *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;

@@ -9,6 +9,7 @@ import pytest
 from anthropic import Anthropic
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, claude_reply, home_win
+from yakiu.domain.source import Source
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
 from yakiu.jobs.backfill import Library, Progress, Shelf
@@ -22,6 +23,7 @@ from yakiu.sources.npb_box import read_box
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import last_day, save_game
+from yakiu.store.pages import Page, State, is_refused, page_of, save_page
 
 
 class Office:
@@ -46,6 +48,7 @@ class Office:
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database, self.connect_claude),
             open_pages=self.open_pages,
+            fetch_sportsnavi=self.fetch,
             copies=copies,
             put_data=self.data.__setitem__,
             remaining=lambda: 1800,
@@ -275,3 +278,51 @@ def test_試した結果は日付と数と額だけを返しわけは中の記�
     assert json.loads(note) == {"わけ": {"予想: 長さ": 2, "予想: 色の印": 1, "見本の理由": 1}}
     run(office.desk, {"job": "preview", "day": "2031-05-03", "more": True})
     assert asked == [(None, False), (date(2031, 5, 3), True)]
+
+
+def _navi(here: Place = Place.STAGING) -> Office:
+    office = Office(here)
+    save_game(office.database, read_box(home_win(), ended_on=DAY, teams=TEAMS))
+    return office
+
+
+def test_1球ごとの記録は数だけを返し形が違えば知らせる() -> None:
+    office = _navi()
+    run(office.desk, {"job": "switch", "source": "sportsnavi", "enabled": True})
+    assert run(office.desk, {"job": "pitches", "day": DAY.isoformat()}) == {
+        "読んだページ": 2,
+        "残した打席": 0,
+        "NPB公式と合わない打席": 0,
+        "途中で止めた": True,
+    }
+    assert len(office.alerts) == 1
+    assert "スポーツナビ" in office.alerts[0]
+
+
+def test_1球ごとの記録は検証環境でその日の記録があるときだけ読む() -> None:
+    with pytest.raises(PermissionError):
+        run(_navi(Place.PRODUCTION).desk, {"job": "pitches", "day": DAY.isoformat()})
+    office = _navi()
+    with pytest.raises(RuntimeError):
+        run(office.desk, {"job": "pitches", "day": "2031-05-04"})
+    assert office.pages == []
+
+
+@pytest.mark.parametrize(("here", "found"), [(Place.STAGING, ""), (Place.PRODUCTION, "1")])
+def test_スポーツナビを切っても試合の記録は残る(here: Place, found: str) -> None:
+    office = _navi(here)
+    save_page(office.database, Source.SPORTSNAVI, "/a", DAY, Page(State.READ, "1"))
+    run(office.desk, {"job": "switch", "source": "sportsnavi", "enabled": False})
+    assert last_day(office.database, DAY) == DAY
+    assert SITE_FILE not in office.data
+    page = page_of(office.database, Source.SPORTSNAVI, "/a")
+    assert page == Page(State.READ, found)
+
+
+def test_スポーツナビを入れ直すと断られた印が外れる() -> None:
+    office = _navi()
+    save_page(office.database, Source.SPORTSNAVI, "/a", DAY, Page(State.REFUSED, ""))
+    run(office.desk, {"job": "switch", "source": "npb", "enabled": True})
+    assert is_refused(office.database, Source.SPORTSNAVI)
+    run(office.desk, {"job": "switch", "source": "sportsnavi", "enabled": True})
+    assert not is_refused(office.database, Source.SPORTSNAVI)
