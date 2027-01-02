@@ -2,6 +2,10 @@
 # 設計: ARC-services, ARC-pages
 
 locals {
+  copies_prefix = "yakiu-shared-copies-"
+  # 本番の写しの置き場の名前。名前の終わりは作ったときに決まるので、検証環境の下に書いて渡す
+  copies_name = "${local.parameters["stg"]}copies-bucket"
+
   buckets = merge(
     {
       # 組み立てたページと絵
@@ -12,7 +16,7 @@ locals {
       data = "${local.name}-data-"
     },
     # 取得したページの写し。書くのは本番だけなので、本番と一緒に1つだけ作る
-    var.place == "prod" ? { copies = "yakiu-shared-copies-" } : {},
+    var.place == "prod" ? { copies = local.copies_prefix } : {},
   )
 }
 
@@ -21,6 +25,14 @@ resource "aws_s3_bucket" "main" {
 
   bucket_prefix = each.value
   force_destroy = var.allow_delete
+}
+
+resource "aws_ssm_parameter" "copies" {
+  count = var.place == "prod" ? 1 : 0
+
+  name  = local.copies_name
+  type  = "String"
+  value = aws_s3_bucket.main["copies"].id
 }
 
 resource "aws_s3_bucket_public_access_block" "main" {

@@ -69,6 +69,24 @@ data "aws_iam_policy_document" "batch" {
     ])
   }
 
+  # 検証環境は、本番が残した写しを読むだけ。書くのは、共通の設定が持つ役割の上限でも断る
+  dynamic "statement" {
+    for_each = var.place == "stg" ? ["copies"] : []
+
+    content {
+      sid       = "ReadCopies"
+      actions   = ["s3:GetObject", "s3:ListBucket"]
+      resources = ["arn:aws:s3:::${local.copies_prefix}*"]
+
+      # 同じ名前で始まる、よそのアカウントの置き場には届かせない
+      condition {
+        test     = "StringEquals"
+        variable = "aws:ResourceAccount"
+        values   = [data.aws_caller_identity.current.account_id]
+      }
+    }
+  }
+
   statement {
     sid       = "BuildPages"
     actions   = ["lambda:InvokeFunction"]
@@ -114,8 +132,10 @@ resource "aws_lambda_function" "batch" {
         CLUSTER_IDS = local.cluster_ids[var.place]
         CLAUDE_IDS  = "${local.parameters[var.place]}claude-ids"
       },
-      # 取得したページの写しを書くのは本番だけ
-      var.place == "prod" ? { COPIES_BUCKET = aws_s3_bucket.main["copies"].id } : {},
+      # ページの組み立てに渡すデータを置く所
+      { DATA_BUCKET = aws_s3_bucket.main["data"].id },
+      # 取得したページの写しを書くのは本番だけ。検証環境には、置き場の名前を読む所を渡す
+      var.place == "prod" ? { COPIES_BUCKET = aws_s3_bucket.main["copies"].id } : { COPIES_NAME = local.copies_name },
     )
   }
 
@@ -175,6 +195,7 @@ resource "aws_lambda_function" "build" {
   environment {
     variables = {
       SITE_BUCKET = aws_s3_bucket.main["site"].id
+      DATA_BUCKET = aws_s3_bucket.main["data"].id
       # 当てるときと入れ替えるときに、ワークフローが読む
       CODE_BUCKET = aws_s3_bucket.main["code"].id
     }
