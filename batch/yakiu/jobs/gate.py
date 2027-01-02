@@ -1,6 +1,6 @@
 # 仕様: PRC-budget
 # 設計: ARC-guards
-"""本物のデータベースへの、ただ1つの入口。使った量を確かめてからつなぐ。"""
+"""本物のデータベースへの、ただ1つの入口。つなぐ前と、AI を呼ぶ前に、使った量を確かめる。"""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -24,8 +24,12 @@ class Gate:
     # 止める線を下げて仕掛けを試すときだけ、1より小さくする
     share: float = 1
 
-    def open(self) -> Database:
+    def check(self) -> None:
+        """線を超えていたら止める。データベースを使わずに AI を呼ぶ仕事は、先にこれを呼ぶ。"""
         reasons = reasons_to_stop(self.here, self.used(), share=self.share)
         if reasons:
             raise OverBudgetError("。".join(reasons))
+
+    def open(self) -> Database:
+        self.check()
         return self.connect()

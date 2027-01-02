@@ -70,6 +70,7 @@ def _probe(desk: Desk, _: Event) -> Answer:
 
 def _claude(desk: Desk, _: Event) -> Answer:
     """鍵なしで Claude API を呼べるかを見る。返った文は返さない。"""
+    desk.gate.check()
     given, written = desk.ask_claude()
     return {"入れた量": given, "出た量": written}
 

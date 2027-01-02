@@ -23,15 +23,20 @@ class Office:
         self.alerts: list[str] = []
         self.pages: list[str] = []
         self.page = page
+        self.claude_calls = 0
         database = MemoryDatabase()
         used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(4e-7, 1)}
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database),
             fetch=self.fetch,
-            ask_claude=lambda: (20, 5),
+            ask_claude=self.ask_claude,
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
             today=today,
         )
+
+    def ask_claude(self) -> tuple[int, int]:
+        self.claude_calls += 1
+        return 20, 5
 
     def fetch(self, path: str) -> str:
         self.pages.append(path)
@@ -103,6 +108,13 @@ def test_検証環境からは取得元を読みに行かない() -> None:
 @pytest.mark.parametrize("here", list(Place))
 def test_どちらの環境からもAIを呼べて使った量だけを返す(here: Place) -> None:
     assert run(Office(here).desk, {"job": "claude"}) == {"入れた量": 20, "出た量": 5}
+
+
+def test_使った量の線を超えていればAIを呼ばずに止まる() -> None:
+    office = Office()
+    with pytest.raises(OverBudgetError):
+        run(office.desk, {"job": "claude", "share": 0})
+    assert office.claude_calls == 0
 
 
 def test_断られたら知らせて止まる() -> None:
