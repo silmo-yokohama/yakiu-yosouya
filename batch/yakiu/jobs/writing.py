@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble, PRC-writing
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """1日ぶんの予想、答え合わせ、順位表の一言を、材料から書かせて残す。"""
 
@@ -29,6 +29,7 @@ from yakiu.store.writings import (
     predicted_on,
     reading_of,
     review_openings,
+    review_texts,
     reviewed_since,
     save_comment,
     save_prediction,
@@ -231,6 +232,7 @@ def write_reviews(
                 reading.facts,
             ),
             review_openings(studio.database, day - MEMORY, day),
+            review_texts(studio.database, day),
         )
         try:
             writing = review(studio.pen, brief)

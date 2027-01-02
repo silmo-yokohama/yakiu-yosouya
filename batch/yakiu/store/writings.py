@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay
+# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-writing
 # 設計: DAT-predictions, DAT-reviews, DAT-comments, DAT-kpts
 """公開した予想、答え合わせ、順位表の一言を書く、読む。"""
 
@@ -256,6 +256,16 @@ def review_openings(database: Database, first: date, until: date) -> tuple[str, 
             (first, until),
         )
         return tuple(str(row[0]) for row in cursor.fetchall())
+
+
+def review_texts(database: Database, day: date) -> tuple[str, ...]:
+    """その日の試合に、もう書いた答え合わせの文。"""
+    with transaction(database) as cursor:
+        cursor.execute(
+            "SELECT body FROM reviews WHERE game_date = %s AND opening <> '' ORDER BY game_id",
+            (day,),
+        )
+        return tuple(json.loads(str(row[0]))["body"]["text"] for row in cursor.fetchall())
 
 
 def save_comment(database: Database, league: str, day: date, line: Line) -> None:
