@@ -1,5 +1,5 @@
 # 仕様: PRC-backfill, PRC-budget, PRC-stop, PRC-trouble
-# 設計: ARC-services, ARC-guards
+# 設計: ARC-services, ARC-guards, ARC-notes
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime

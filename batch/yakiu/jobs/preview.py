@@ -8,7 +8,6 @@ from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from yakiu.domain.forecast import book_of
-from yakiu.domain.source import Source
 from yakiu.domain.teams import LEAGUE_OF, TEAMS, League
 from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import LAST_SEASON, Shelf, restore
@@ -28,7 +27,7 @@ from yakiu.jobs.writing import (
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import finished_between
-from yakiu.store.switches import is_enabled
+from yakiu.store.switches import switches_of
 from yakiu.store.writings import clear_day, comments_between, stored_on
 
 NOTICE = "昨季の試合で、試しに書かせた予想です。まだ公開していません"
@@ -95,6 +94,7 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
         for row in rows
         if row.key.game_id in stored
     ]
+    switches = switches_of(database)
     put(
         SITE_FILE,
         site_text(
@@ -103,10 +103,10 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
             season=Season(season.year, opening),
             games=shown,
             table=standings_of(games, _ORDERS, _comments(database, day), day),
-            switches={x: is_enabled(database, x) for x in Source},
+            switches=switches,
         ),
     )
-    put(ROUTINE_FILE, request_text(database, day + timedelta(days=1), shown))
+    put(ROUTINE_FILE, request_text(database, day + timedelta(days=1), shown, switches))
     return Shown(day, predictions, reviews, comments)
 
 

@@ -12,16 +12,20 @@ from yakiu.domain.teams import SHORT_NAMES
 from yakiu.jobs.site import Json
 from yakiu.store.database import Database
 from yakiu.store.notes import unexplained, without_kpt
-from yakiu.store.switches import is_enabled
 
 
-def request_text(database: Database, morning: date, games: Sequence[Json]) -> str:
+def request_text(
+    database: Database, morning: date, games: Sequence[Json], switches: Mapping[Source, bool]
+) -> str:
     """morning の朝に読むファイル。games は、ページに出した試合で、KPT を頼むのはこの中だけ。
 
     材料に使うのと同じ日数の公示だけを頼む。それより前に抜けた選手の理由は、予想に使わないため。
+    選手の一覧、先発、結果は、取得元の印がなくても NPB公式のもの。止まっていれば、何も頼まない。
     """
+    if not switches[Source.NPB]:
+        return _text(morning, [], [])
     waiting = without_kpt(database)
-    stopped = {x.value for x in Source if not is_enabled(database, x)}
+    stopped = {x.value for x, enabled in switches.items() if not enabled}
     absences = unexplained(database, morning - timedelta(days=MOVE_DAYS), morning)
     players: list[Mapping[str, str]] = [
         {
@@ -33,13 +37,13 @@ def request_text(database: Database, morning: date, games: Sequence[Json]) -> st
         }
         for x in absences
     ]
+    asked = [x for x in games if x["id"] in waiting and not stopped & set(_sources_in(x))]
+    return _text(morning, players, asked)
+
+
+def _text(morning: date, players: Sequence[Json], games: Sequence[Json]) -> str:
     return json.dumps(
-        {
-            "date": morning.isoformat(),
-            "players": players,
-            "games": [x for x in games if x["id"] in waiting and not stopped & set(_sources_in(x))],
-        },
-        ensure_ascii=False,
+        {"date": morning.isoformat(), "players": players, "games": games}, ensure_ascii=False
     )
 
 

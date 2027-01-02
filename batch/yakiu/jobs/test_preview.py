@@ -1,5 +1,5 @@
 # 仕様: PRC-replay, PRC-morning, PRC-results, PRC-notes, PRC-stop
-# 設計: ARC-pages, DAT-predictions, DAT-reviews, DAT-comments
+# 設計: ARC-pages, ARC-notes, DAT-predictions, DAT-reviews, DAT-comments
 """架空の写しと架空の Claude API で、画面に渡すデータができるまでを見る。"""
 
 import json

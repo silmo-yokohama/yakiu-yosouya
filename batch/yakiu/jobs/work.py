@@ -22,7 +22,7 @@ from yakiu.store.database import Database
 from yakiu.store.forget import forget_records
 from yakiu.store.migrate import migrate
 from yakiu.store.spending import book_for, spent_in_month
-from yakiu.store.switches import is_enabled, set_enabled
+from yakiu.store.switches import is_enabled, set_enabled, switches_of
 from yakiu.writer.ask import Pen
 from yakiu.writer.claude import check
 
@@ -81,7 +81,7 @@ def _switch(desk: Desk, event: Event) -> Answer:
     set_enabled(database, source, enabled=enabled)
     if desk.put_data is not None:
         # 書き出し済みのデータにも、次の組み立てから当たるようにする
-        now = {x.value: is_enabled(database, x) for x in Source}
+        now = {x.value: y for x, y in switches_of(database).items()}
         desk.put_data(SWITCHES_FILE, json.dumps(now))
         if not enabled:
             # 予定タスクに渡す分は組み立てを通らず外せないので、次の回が置き直すまで空にする
