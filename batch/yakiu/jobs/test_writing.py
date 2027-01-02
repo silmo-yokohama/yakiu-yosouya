@@ -1,4 +1,4 @@
-# 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay, PRC-trouble
+# 仕様: PRC-morning, PRC-lineup, PRC-results, PRC-standings, PRC-replay, PRC-trouble, PRC-writing
 # 設計: ARC-guards, DAT-predictions, DAT-reviews, DAT-comments
 """架空の試合と架空の Claude API で、1日ぶんを書いて残すまでの流れを見る。"""
 
@@ -6,7 +6,7 @@ import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
-from tests.records import OPENING, batting, nine, record
+from tests.records import OPENING, WITHOUT_DH, batting, nine, record
 from tests.samples import MemoryDatabase, ScriptedClaude
 from yakiu.domain.duels import PitcherYear
 from yakiu.domain.forecast import book_of
@@ -142,6 +142,17 @@ def test_AIが使えない試合は材料と計算だけを残す() -> None:
     assert len(found.lineups[Side.HOME]) == 9
 
 
+def test_指名打者のない試合ではスタメンを8人ずつ予測する() -> None:
+    database = MemoryDatabase()
+    past = tuple(record(x, "db", "c", (5, 3), lines=LINES, opening=WITHOUT_DH) for x in range(5))
+    today = record(5, "db", "c", (1, 6), lines=LINES, opening=WITHOUT_DH)
+    morning = Morning(today.key.game_date, (_plan(today),), past, ())
+    write_predictions(_studio(database, TimeoutError("x")), morning, book_of(past, LEAGUE_OF))
+    found = reading_of(database, today.key.game_id)
+    assert found
+    assert [len(x) for x in found.lineups.values()] == [8, 8]
+
+
 def test_朝の公示で抜けた選手を予想と一緒に残す() -> None:
     database = MemoryDatabase()
     day = DAY - timedelta(days=2)
@@ -173,6 +184,21 @@ def test_答え合わせを書いて残しもう一度動かすと飛ばす() ->
     # 予想を残していない試合は採点しない
     assert done.skipped == [RESULTS[1].key.game_id]
     assert not write_reviews(_studio(database), RESULTS[:1], last_try=False).written
+
+
+def test_同じ日の次の答え合わせにはもう書いた文を見せる() -> None:
+    database = _predicted()
+    both = replace(MORNING, plans=tuple(_plan(x) for x in RESULTS), past=(*PAST, *_others()))
+    again = _studio(database, {**PREDICTION, "theory": "別の理屈"}, CLEAN)
+    write_predictions(again, both, book_of(both.past, LEAGUE_OF))
+    claude = ScriptedClaude(REVIEW, CLEAN, REVIEW, CLEAN)
+    studio = _studio(database)
+    studio = replace(studio, pen=replace(studio.pen, client=claude.client))
+    assert len(write_reviews(studio, RESULTS, last_try=False).written) == 2
+    first, second = (str(claude.calls[x]["messages"]) for x in (0, 2))
+    assert "今日もう書いた答え合わせ" not in first
+    # 書き出しの1行だけでなく、文の終わりまで見せる
+    assert "1-6は草" in second.split("今日もう書いた答え合わせ")[1]
 
 
 def test_書けない答え合わせは次の回に回し最後の回なら採点だけを残す() -> None:

@@ -1,6 +1,6 @@
 # 仕様: PRC-stop
-# 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences, DAT-kpts
-# 設計: DAT-duels
+# 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences
+# 設計: DAT-kpts, DAT-pages, DAT-duels
 from dataclasses import replace
 from datetime import timedelta
 
@@ -10,6 +10,7 @@ from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
 from yakiu.domain.duels import PitcherYear
 from yakiu.domain.game import MoveKind, RosterMove, Side, Starter
 from yakiu.domain.scoring import Mark
+from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.sources.npb_box import read_box
 from yakiu.store.database import transaction
@@ -18,12 +19,13 @@ from yakiu.store.forget import forget_records
 from yakiu.store.games import last_day, save_game
 from yakiu.store.notes import save_absence, save_kpt
 from yakiu.store.notices import save_moves, save_starters
+from yakiu.store.pages import Page, State, page_of, save_page
 from yakiu.store.test_notes import KPT, REASON
 from yakiu.store.test_writings import LINE, NOW, PREDICTION
 from yakiu.store.writings import Review, save_comment, save_prediction, save_review
 
-# 取得元の数字ではないもの
-KEPT = {"source_switches", "ai_usage", "schema_migrations"}
+# 取得元の数字ではないものと、ほかの取得元のスイッチで消すもの
+KEPT = {"source_switches", "ai_usage", "schema_migrations", "source_pages"}
 
 
 def _counts(database: MemoryDatabase) -> dict[str, object]:
@@ -56,6 +58,14 @@ def test_写した記録の表が全部空になる() -> None:
     assert all(_counts(database).values()), _counts(database)
     forget_records(database, Place.STAGING)
     assert not any(_counts(database).values()), _counts(database)
+
+
+def test_読んだページの控えは残る() -> None:
+    database = MemoryDatabase()
+    page = Page(State.READ, "1")
+    save_page(database, Source.SPORTSNAVI, "/a", DAY, page)
+    forget_records(database, Place.STAGING)
+    assert page_of(database, Source.SPORTSNAVI, "/a") == page
 
 
 def test_本番の記録は消せない() -> None:

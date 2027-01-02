@@ -20,7 +20,9 @@ import type {
   WrittenSite,
 } from "./site";
 
-const SOURCES: readonly Source[] = ["npb", "basement"];
+const SOURCES: readonly Source[] = ["npb", "basement", "sportsnavi"];
+/** 止めても、ページで断らない取得元。なくても予想と答え合わせがそろう補いなので、欠けたことを知らせない */
+const SUPPLEMENTS: readonly Source[] = ["sportsnavi"];
 
 /** スイッチの値がないもの、読めなかったものは、止まっている側に倒す */
 export function stoppedSources(switches: Partial<Switches> | null): Source[] {
@@ -114,7 +116,7 @@ export function withoutStopped(
   const standings = keep(site.standings);
   return {
     ...site,
-    stopped,
+    stopped: stopped.filter((source) => !SUPPLEMENTS.includes(source)),
     games: site.games.map(game),
     standings: standings && {
       ...standings,

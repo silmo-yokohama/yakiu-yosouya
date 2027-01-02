@@ -13,8 +13,10 @@ from anthropic import Anthropic
 
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs.gate import Gate
+from yakiu.jobs.pitches import PAGES_A_DAY
 from yakiu.jobs.work import Answer, Desk, Event, run
-from yakiu.sources.fetch import NpbPages
+from yakiu.sources.fetch import NPB_HOST, Pages
+from yakiu.sources.sportsnavi import SPORTSNAVI_HOST
 from yakiu.store.clusters import read_clusters
 from yakiu.store.connect import connect
 from yakiu.store.copies import Copies, find_bucket
@@ -70,7 +72,8 @@ def handler(event: Event, context: Context) -> Answer:
                 connect=lambda: connect(boto3.client("dsql"), mine, region),
                 connect_claude=connect_claude,
             ),
-            open_pages=lambda limit: NpbPages(limit, time.sleep),
+            open_pages=lambda limit: Pages(NPB_HOST, limit, time.sleep),
+            fetch_sportsnavi=Pages(SPORTSNAVI_HOST, PAGES_A_DAY, time.sleep),
             copies=Copies(boto3.client("s3"), bucket) if bucket else None,
             put_data=Copies(boto3.client("s3"), data).write if data else None,
             remaining=lambda: context.get_remaining_time_in_millis() / 1000,

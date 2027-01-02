@@ -10,7 +10,7 @@ export type IsoDate = string;
 export type IsoMinute = string;
 
 /** 止めるスイッチのある取得元（DAT-switches） */
-export type Source = "npb" | "basement";
+export type Source = "npb" | "basement" | "sportsnavi";
 
 export type Side = "home" | "visitor";
 
@@ -221,7 +221,7 @@ export interface Result {
   readonly score: Score;
   /** 7回を終えたときの得点。7回まで進まなかった試合は空 */
   readonly afterSeventh: Score | null;
-  /** 予測したスタメン9人のうち、本番でも先発した人数 */
+  /** 予測したスタメンのうち、本番でも先発した人数 */
   readonly lineupHits: Score | null;
   readonly writing: ResultWriting | null;
 }

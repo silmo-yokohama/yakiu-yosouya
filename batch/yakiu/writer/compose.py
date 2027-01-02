@@ -169,6 +169,8 @@ class ResultBrief:
     mark: Mark
     facts: tuple[Fact, ...]
     openings: tuple[str, ...] = ()
+    # 同じ日の、ほかの試合の答え合わせの文。同じ言い回しを続けないために見せる
+    told: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -371,6 +373,7 @@ def review(pen: Pen, brief: ResultBrief) -> ResultWriting:
         ("試合", "\n".join(known)),
         ("採点", _MARKS[brief.mark]),
         ("もう使った書き出し", listed(brief.openings)),
+        ("今日もう書いた答え合わせ", listed(brief.told)),
     ]
     checked = write(
         pen,

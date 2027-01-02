@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from statistics import fmean
 from typing import Protocol
 
+from yakiu.domain.dh import has_dh
 from yakiu.domain.percent import to_percents
 from yakiu.domain.standings import SEASON_GAMES
 from yakiu.domain.teams import League
@@ -26,8 +27,6 @@ FARM_WEIGHT = 0.12
 # 見込んだ力そのものが外れる幅。勝率の標準偏差（PRC-preseason）
 STRENGTH_ERROR = 0.037
 TRIALS = 20_000
-# セ・リーグに DH がある最初の年（PRC-preseason）
-DH_FROM = 2027
 
 
 class Dice(Protocol):
@@ -96,7 +95,7 @@ class TeamForecast:
 
 def dh_counts(league: League, year: int) -> bool:
     """DH の内訳を出す年とリーグか。パ・リーグは、もとから DH があるので出さない。"""
-    return league is League.CENTRAL and year >= DH_FROM
+    return league is League.CENTRAL and has_dh(league, year)
 
 
 def runs_rate(runs_for: int, runs_against: int) -> float:

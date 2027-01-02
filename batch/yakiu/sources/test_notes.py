@@ -9,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
+from yakiu.sources.fetch import Reply
 from yakiu.sources.notes import read_notes, take_notes
 
 DAY = date(2031, 5, 4)
@@ -51,9 +52,9 @@ def test_決めた形の理由と反省を読む() -> None:
 def test_その日のファイルを専用のブランチから取る() -> None:
     asked: list[tuple[str, str]] = []
 
-    def opener(host: str, path: str) -> tuple[int, bytes]:
+    def opener(host: str, path: str) -> Reply:
         asked.append((host, path))
-        return 200, b"{}"
+        return Reply(200, b"{}")
 
     assert take_notes(DAY, opener) == b"{}"
     path = "/silmo-yokohama/yakiu-yosouya/morning-notes/notes/2031-05-04.json"
@@ -63,7 +64,7 @@ def test_その日のファイルを専用のブランチから取る() -> None:
 @pytest.mark.parametrize("error", [TimeoutError("x"), IncompleteRead(b"{")])
 def test_つながらない朝やファイルのない朝は空にして続ける(error: Exception) -> None:
     assert take_notes(DAY, Mock(side_effect=error)) is None
-    assert take_notes(DAY, lambda _host, _path: (404, b"404: Not Found")) is None
+    assert take_notes(DAY, lambda _host, _path: Reply(404, b"404: Not Found")) is None
 
 
 def _padded(size: int) -> bytes:
