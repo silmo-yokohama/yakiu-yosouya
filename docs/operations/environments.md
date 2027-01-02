@@ -35,6 +35,17 @@
 | Claude API につなぐ番号         | AWS のパラメータストア。`/yakiu/stg/` と `/yakiu/prod/` の `claude-ids`。鍵ではないが、公開の記録に出さない | Actions で `claude` を動かすときと、文章を書くとき | [手順書](runbook.md#claude-api-につなぐ番号を置く) |
 | Terraform の控えの置き場の名前  | GitHub の環境 `aws-apply` の秘密の値                                                                        | 構成を変えるときに、今の形を読む                   | infra の担当に頼む                                 |
 
+## GitHub の環境
+
+設定は SilMo さんが [Environments の画面](https://github.com/silmo-yokohama/yakiu-yosouya/settings/environments) で変える。
+
+| 名前         | 使えるブランチ | 承認者     | 何に使うか                                                     |
+| ------------ | -------------- | ---------- | -------------------------------------------------------------- |
+| `aws-apply`  | main だけ      | なし       | 構成を変える役割を借りる                                       |
+| `aws-danger` | main だけ      | SilMo さん | [承認](../design/architecture.md#arc-guards-守りの作り) を待つ |
+
+`aws-danger` の「自分の実行は承認できない」（Prevent self-review）は切っておく。AI が同じアカウントで動かすため。
+
 ## 自動で動くもの
 
 | 名前                              | いつ                                                     | 止まったときに困ること                               |
@@ -46,7 +57,7 @@
 | PR の題と版（version.yml）        | main への PR を出したとき、題を直したとき                | 題の誤りが、リリースノートと版に出る                 |
 | 版とリリースノート（release.yml） | main に入ったとき                                        | 何がいつ変わったかを追えない                         |
 | ブランチの片付け（branches.yml）  | PR をマージしたとき                                      | 使い終わったブランチがたまる                         |
-| 構成を変える（infra.yml）         | main で `infra/` の設定が変わったとき。承認を待つ        | AWS の構成が古いまま残る                             |
+| 構成を変える（infra.yml）         | main で `infra/` の設定が変わったとき                    | AWS の構成が古いまま残る                             |
 | 入れ替え（deploy.yml）            | main か `release/*` に入ったとき                         | 新しいプログラムとページが出ない                     |
 | 部品の更新（Dependabot）          | 週に1回                                                  | 古い部品の弱い所が残る                               |
 

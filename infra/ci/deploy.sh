@@ -11,7 +11,7 @@ here="$(dirname "$0")"
 # shellcheck source=infra/ci/common.sh
 source "${here}/common.sh"
 
-# 本番では、今の設定が当たるまで待つ。承認の前に入れ替えると、まだない設定をプログラムが読みに行く。
+# 本番では、今の設定が当たるまで待つ。当たる前に入れ替えると、まだない設定をプログラムが読みに行く。
 # 当て終えた infra.yml が、もう一度ここを呼ぶ。検証環境は、release の設定を当てる道がないので見ない
 applied_mark() {
   local bucket
@@ -24,7 +24,7 @@ if [ "${place}" = prod ]; then
     applied=まだない
   fi
   if [ "${applied}" != "$(config_mark)" ]; then
-    echo "::warning::AWS の構成がまだ当たっていないので、入れ替えない。Infra の承認のあとに入れ替わる"
+    echo "::warning::AWS の構成がまだ当たっていないので、入れ替えない。Infra が当て終えると入れ替わる"
     exit 0
   fi
 fi

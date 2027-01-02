@@ -1,6 +1,7 @@
 # 設計: ARC-guards, ARC-overview
-# AWS の構成を、検証環境、本番の順に当てる。SilMo さんが承認を押すまで動かない。手順は docs/operations/runbook.md
+# AWS の構成を、検証環境、本番の順に当てる。手順は docs/operations/runbook.md
 name: Infra
+run-name: ${{ inputs.mode == 'delete' && format('{0} を全部消す', inputs.place) || 'AWS の構成を当てる' }}
 
 on:
   push:
@@ -35,23 +36,23 @@ concurrency:
   queue: max
 
 jobs:
-  apply:
+  # 当てる前に、新しいサービスを使い始めるかと、止める変更がないかだけを見る。何も変えない。消すときは、打った言葉だけを見る
+  # 当てる job と同じ前提で見ないと承認の意味がなくなるので、同じ決まりは & で名前を付け、下の job から * で指す
+  look:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: aws-apply
+    timeout-minutes: 15
+    environment: &role-place aws-apply
     permissions:
       contents: read
       id-token: write
     env:
-      TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+      TF_STATE_BUCKET: &bucket ${{ secrets.TF_STATE_BUCKET }}
+    outputs:
+      # 新しく使い始めるサービス。承認は、ここに出したものだけに効く
+      stg: ${{ steps.stg.outputs.services }}
+      prod: ${{ steps.prod.outputs.services }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
       - name: 消すときの確かめ
         if: inputs.mode == 'delete'
         env:
@@ -62,11 +63,88 @@ jobs:
             echo "::error::「${PLACE} を消す」と入れていないので、何もしない"
             exit 1
           fi
+      # 古い実行を流し直しても、古い構成に戻さないよう、今の main の先頭を取る
+      - &main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - &node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Terraform を入れる
+        if: inputs.mode != 'delete'
+        run: infra/ci/install-terraform.sh
+      - name: 役割を借りる
+        if: inputs.mode != 'delete'
+        env: &role
+          ROLE: ${{ secrets.AWS_ROLE_APPLY }}
+        run: infra/ci/login.sh
+      - name: 検証環境で変わる物を見る
+        id: stg
+        if: inputs.mode != 'delete'
+        run: infra/ci/apply.sh stg look
+      - name: 本番で変わる物を見る
+        id: prod
+        if: inputs.mode != 'delete'
+        run: infra/ci/apply.sh prod look
+
+  # SilMo さんの承認を待つ。役割を借りられる環境とは分け、ここでは何もしない
+  approve:
+    needs: look
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && needs.look.result == 'success'
+      && (inputs.mode == 'delete' || needs.look.outputs.stg != '' || needs.look.outputs.prod != '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: aws-danger
+    permissions:
+      actions: read
+    outputs:
+      attempt: ${{ steps.approved.outputs.attempt }}
+    steps:
+      # 環境がないと、承認者のいない環境が自動でできて素通りする。承認者が付いているときだけ通す
+      - id: approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rules="$(gh api "repos/${GITHUB_REPOSITORY}/environments/aws-danger" --jq '.protection_rules[].type')"
+          if ! grep -qx required_reviewers <<<"${rules}"; then
+            echo "::error::環境 aws-danger に承認者が付いていないので、何もしない"
+            exit 1
+          fi
+          echo "attempt=${GITHUB_RUN_ATTEMPT}" >> "${GITHUB_OUTPUT}"
+
+  apply:
+    needs: [look, approve]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && needs.look.result == 'success'
+      && (needs.approve.result == 'success' || needs.approve.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: *role-place
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_STATE_BUCKET: *bucket
+      # この job だけを再実行すると前の回の承認が残っているので、今の回の承認だけを数える
+      APPROVED: ${{ needs.approve.result == 'success' && needs.approve.outputs.attempt == github.run_attempt }}
+    steps:
+      - *main
+      - *node
+      - name: 消すときは、今の回の承認があるかを見る
+        if: inputs.mode == 'delete' && env.APPROVED != 'true'
+        run: |
+          echo "::error::今の回の承認がないので、何もしない。Infra を main から動かし直す"
+          exit 1
       - name: Terraform を入れる
         run: infra/ci/install-terraform.sh
       - name: 役割を借りる
-        env:
-          ROLE: ${{ secrets.AWS_ROLE_APPLY }}
+        env: *role
         run: infra/ci/login.sh
       - name: 全部消す
         if: inputs.mode == 'delete'
@@ -75,12 +153,16 @@ jobs:
         run: infra/ci/apply.sh "${PLACE}" delete
       - name: 検証環境に当てる
         if: inputs.mode != 'delete'
+        env:
+          APPROVED_SERVICES: ${{ env.APPROVED == 'true' && needs.look.outputs.stg || '' }}
         run: infra/ci/apply.sh stg apply
       - name: 検証環境の入口を確かめる
         if: inputs.mode != 'delete'
         run: infra/ci/check-site.sh stg
       - name: 本番に当てる
         if: inputs.mode != 'delete'
+        env:
+          APPROVED_SERVICES: ${{ env.APPROVED == 'true' && needs.look.outputs.prod || '' }}
         run: infra/ci/apply.sh prod apply
       - name: 本番の入口を確かめる
         if: inputs.mode != 'delete'
@@ -88,7 +170,7 @@ jobs:
 
   deploy:
     needs: apply
-    if: inputs.mode != 'delete'
+    if: ${{ !cancelled() && needs.apply.result == 'success' && inputs.mode != 'delete' }}
     permissions:
       contents: read
       id-token: write

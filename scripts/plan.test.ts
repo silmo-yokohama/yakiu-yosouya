@@ -1,6 +1,6 @@
 // 設計: ARC-guards
 import { describe, expect, it } from "vitest";
-import { planProblems, planSummary, type Plan } from "./plan.ts";
+import { newServices, planProblems, planSummary, type Plan } from "./plan.ts";
 
 const plan = (
   type: string,
@@ -66,6 +66,66 @@ describe("planProblems", () => {
       target: [{ role_arn: role("yakiu-prod-scheduler") }],
     });
     expect(planProblems(wrong, "stg", false)).toHaveLength(1);
+  });
+});
+
+describe("newServices", () => {
+  const having = (type: string, mode = "managed") => ({
+    prior_state: { values: { root_module: { resources: [{ type, mode }] } } },
+  });
+
+  it("まだ使っていないサービスを作る変更を見つける", () => {
+    expect(
+      newServices({
+        ...plan("aws_nat_gateway", ["create"]),
+        ...having("aws_s3_bucket"),
+      }),
+    ).toEqual(["aws_nat"]);
+  });
+
+  it("何もない環境では、全部を新しいと見る", () => {
+    expect(newServices(plan("aws_s3_bucket", ["create"]))).toEqual(["aws_s3"]);
+  });
+
+  it("もう使っているサービスに足す物は、新しいと見ない", () => {
+    expect(
+      newServices({
+        ...plan("aws_s3_bucket_policy", ["create"]),
+        ...having("aws_s3_bucket"),
+      }),
+    ).toEqual([]);
+  });
+
+  it("読むだけの物は、使っていることに数えない", () => {
+    expect(
+      newServices({
+        ...plan("aws_route53_record", ["create"]),
+        ...having("aws_route53_zone", "data"),
+      }),
+    ).toEqual(["aws_route53"]);
+  });
+
+  it.each([["update"], ["delete"], ["no-op"]])(
+    "作らない変更（%s）は見ない",
+    (action) => {
+      expect(newServices(plan("aws_s3_bucket", [action]))).toEqual([]);
+    },
+  );
+
+  it("同じ頭を使う別のサービスを、分けて見る", () => {
+    expect(
+      newServices({
+        ...plan("aws_cloudwatch_event_rule", ["create"]),
+        ...having("aws_cloudwatch_log_group"),
+      }),
+    ).toEqual(["aws_cloudwatch_event"]);
+  });
+
+  it("乱数は見ず、知らない部品は新しいと見る", () => {
+    expect(newServices(plan("random_password", ["create"]))).toEqual([]);
+    expect(newServices(plan("terraform_data", ["create"]))).toEqual([
+      "terraform_data",
+    ]);
   });
 });
 

@@ -21,7 +21,7 @@ permissions: {}
 
 env:
   PLACE: ${{ github.ref == 'refs/heads/main' && 'prod' || 'stg' }}
-  # infra.yml が呼ぶのは承認のあと。待っている間に進んだ main を、古い版に戻さないよう、今の先頭を取る
+  # infra.yml が呼ぶのは当て終えたあと。待っている間に進んだ main を、古い版に戻さないよう、今の先頭を取る
   CHECKOUT_REF: ${{ github.workflow != 'Deploy' && github.ref || '' }}
 
 jobs:
