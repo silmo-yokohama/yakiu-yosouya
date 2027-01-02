@@ -10,22 +10,20 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import date
 
-from yakiu.domain.game import GameRecord, Kind
+from yakiu.domain.game import GameRecord
 from yakiu.domain.pitches import (
-    LEAST_TO_STRIKE_OUT,
     Pitch,
     Spot,
-    same_name,
+    agrees,
     spots_to_read,
     worth_going_on,
 )
 from yakiu.domain.source import Source
-from yakiu.sources.fetch import REFUSALS, FetchError
+from yakiu.sources.fetch import REFUSALS, FetchError, PageLimitError
 from yakiu.sources.page import PageError
-from yakiu.sources.robots import ROBOTS_PATH, is_allowed
+from yakiu.sources.robots import ROBOTS_PATH, Rule, is_allowed, rules_of
 from yakiu.sources.sportsnavi import (
     NOT_FOUND_PAGE,
-    AtBat,
     Pair,
     at_bat_path,
     pair_of,
@@ -41,8 +39,6 @@ from yakiu.store.switches import is_enabled
 PAGES_A_DAY = 20
 # robots.txt がないサイトは、何も断っていないと見る（RFC 9309）
 NOT_FOUND = 404
-# 最後の球がボールでも終わる打席
-WALKS = frozenset({Kind.WALK, Kind.INTENTIONAL_WALK})
 _SOURCE = Source.SPORTSNAVI
 
 
@@ -74,7 +70,7 @@ class _Reader:
     fetch: Callable[[str], str]
     today: date
     taken: Taken = field(default_factory=Taken)
-    _robots: str | None = None
+    _robots: Sequence[Rule] | None = None
 
     def check(self) -> None:
         """この回に読み始めてよいか。"""
@@ -99,7 +95,10 @@ class _Reader:
             raise _StopError(why)
         self._save(path, State.READING)
         self.taken.pages += 1
-        return self.fetch(path)
+        try:
+            return self.fetch(path)
+        except PageLimitError as error:
+            raise _StopError(str(error)) from error
 
     def _stop_for(self, path: str, error: FetchError | PageError) -> _StopError:
         """読めなかったことを残し、この回を止める例外を返す。"""
@@ -107,7 +106,7 @@ class _Reader:
         self._save(path, State.REFUSED if refused else State.FAILED)
         return _StopError("断られた" if refused else f"読めない。{error}", alarming=True)
 
-    def robots(self) -> str:
+    def robots(self) -> Sequence[Rule]:
         """今日の robots.txt。決まりは変わるので、これだけは毎日1回読み直す。"""
         if self._robots is not None:
             return self._robots
@@ -116,7 +115,7 @@ class _Reader:
             why = "今日の robots.txt の中身が残っていない"
             raise _StopError(why)
         if known:
-            self._robots = str(json.loads(known.found))
+            self._robots = [(bool(x), str(y)) for x, y in json.loads(known.found)]
             return self._robots
         try:
             text = self._take(ROBOTS_PATH)
@@ -124,9 +123,10 @@ class _Reader:
             if error.status != NOT_FOUND and error.location != NOT_FOUND_PAGE:
                 raise self._stop_for(ROBOTS_PATH, error) from error
             text = ""
-        self._save(ROBOTS_PATH, State.READ, text)
-        self._robots = text
-        return text
+        # 本文は写しになるので残さない
+        self._robots = rules_of(text)
+        self._save(ROBOTS_PATH, State.READ, self._robots)
+        return self._robots
 
     def _read[T](self, path: str, read: Callable[[str], T]) -> T:
         """まだ読んでいないページを取り、決めた形に直す。"""
@@ -143,8 +143,12 @@ class _Reader:
         """その日の試合の番号。2球団の記号から引く。"""
         path = week_path(day)
         known = page_of(self.database, _SOURCE, path)
+        if known and not known.found:
+            # もう読み直さないので、この週の打席は読めないまま
+            why = "この週の日程は、前に読めなかったか、消した"
+            raise _StopError(why)
         if known:
-            week = json.loads(known.found) if known.found else {}
+            week = json.loads(known.found)
         else:
             read = self._read(path, lambda html: read_week(html, day))
             week = {
@@ -160,7 +164,7 @@ class _Reader:
         if known:
             return pitches_from(known)
         found = self._read(path, read_at_bat)
-        if not _agrees(found, game, spot):
+        if not agrees(found, game, spot):
             self._save(path, State.DIFFERENT)
             self.taken.different += 1
             return None
@@ -203,16 +207,3 @@ def pitches_from(page: Page) -> tuple[Pitch, ...] | None:
 
 def _pair_text(pair: Pair) -> str:
     return "-".join(sorted(pair))
-
-
-def _agrees(found: AtBat, game: GameRecord, spot: Spot) -> bool:
-    """同じ打者と投手の打席で、最後の球まであり、三振なら3球以上あるか。"""
-    names = {x.player_id: x.name for x in game.batting}
-    names |= {x.player_id: x.name for x in game.pitching}
-    play = spot.play
-    return (
-        same_name(names.get(play.batter_id, ""), found.batter)
-        and same_name(names.get(play.pitcher_id, ""), found.pitcher)
-        and (found.finished or play.kind in WALKS)
-        and (play.kind is not Kind.STRIKEOUT or len(found.pitches) >= LEAST_TO_STRIKE_OUT)
-    )

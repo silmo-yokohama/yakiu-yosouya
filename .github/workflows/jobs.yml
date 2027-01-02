@@ -16,7 +16,8 @@ on:
           pitches は、スポーツナビから、昨季の1日分の試合の選んだ打席だけを、その日の20枚まで読む（検証環境だけ）。
           pictures は、下の欄で渡したキャラクターの絵を置く。
           npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるのは、SilMo さんの OK をもらってから。
-          sportsnavi-on と sportsnavi-off は、スポーツナビだけのスイッチを入れる、切る
+          sportsnavi-on と sportsnavi-off は、スポーツナビだけのスイッチを入れる、切る（検証環境だけ）。
+          入れると、断られた印も外れる。断られたあとに入れ直すのは、SilMo さんの OK をもらってから
         type: choice
         options:
           [

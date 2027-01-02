@@ -6,10 +6,13 @@ Python に付いている読み方は、途中の「*」を読めないので使
 """
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
 ROBOTS_PATH = "/robots.txt"
 EVERYONE = "*"
+
+# 読んでよいかと、住所の形
+type Rule = tuple[bool, str]
 
 
 def _lines(text: str) -> Iterator[tuple[str, str]]:
@@ -19,8 +22,12 @@ def _lines(text: str) -> Iterator[tuple[str, str]]:
             yield name.strip().lower(), value.strip()
 
 
-def _rules(text: str) -> Iterator[tuple[bool, str]]:
-    """名前を名乗らない読み手に向けた決まり。読んでよいかと、住所の形。"""
+def rules_of(text: str) -> tuple[Rule, ...]:
+    """名前を名乗らない読み手に向けた決まり。"""
+    return tuple(_rules(text))
+
+
+def _rules(text: str) -> Iterator[Rule]:
     agents: set[str] = set()
     naming = False
     for name, value in _lines(text):
@@ -40,7 +47,7 @@ def _matches(shape: str, path: str) -> bool:
     return bool(re.match(".*".join(re.escape(x) for x in body.split("*")) + end, path))
 
 
-def is_allowed(text: str, path: str) -> bool:
+def is_allowed(rules: Iterable[Rule], path: str) -> bool:
     """いちばん長く合う決まりに従う。長さが同じなら、読んでよいほうを取る（RFC 9309）。"""
-    found = [(len(shape), allow) for allow, shape in _rules(text) if _matches(shape, path)]
+    found = [(len(shape), allow) for allow, shape in rules if _matches(shape, path)]
     return max(found)[1] if found else True

@@ -5,11 +5,10 @@
 import re
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass
 from datetime import date, timedelta
 
 from yakiu.domain.game import GameKey, Side
-from yakiu.domain.pitches import Pitch, Spot
+from yakiu.domain.pitches import AtBat, Pitch, Spot
 from yakiu.domain.teams import SHORT_NAMES
 from yakiu.sources.page import Node, PageError, number, parse
 
@@ -32,21 +31,15 @@ _NAME_CLASSES = ("bb-scheduleTable__homeName", "bb-scheduleTable__awayName")
 _BATTER, _PITCHER = "打者", "投手"
 _KIND, _SPEED_HEAD, _NUMBER, _RESULT = "球種", "球速", "投球数", "結果"
 # 打席が続いている球の結果
-_GOING_ON = frozenset({"ボール", "見逃し", "空振り", "ファウル"})
+_BALL = "ボール"
+_GOING_ON = frozenset({_BALL, "見逃し", "空振り", "ファウル"})
+# 四球の打席の、最後の球の書き方
+_WALK = "四球"
+# 1試合の球団の数
+_TEAMS = 2
 _HALVES = {Side.VISITOR: 1, Side.HOME: 2}
 
 type Pair = frozenset[str]
-
-
-@dataclass(frozen=True, slots=True)
-class AtBat:
-    """打席のページから読んだもの。名前は、NPB公式の打席と同じかを確かめるために使う。"""
-
-    batter: str
-    pitcher: str
-    pitches: tuple[Pitch, ...]
-    # 最後の球で、打席が終わっているか。途中で盗塁などがあると、そこまでのページかもしれない
-    finished: bool
 
 
 def week_of(day: date) -> tuple[date, ...]:
@@ -98,7 +91,7 @@ def _games_of(body: Node) -> Mapping[Pair, str]:
         links = (_GAME.search(x.attrs.get("href", "")) for x in row.find_all("a"))
         numbers = {x[1] for x in links if x}
         # 球団の対抗戦ではない試合と、番号の付いていない試合は読まない
-        if len(pair) == len(_HALVES) and len(numbers) == 1:
+        if len(pair) == _TEAMS and len(numbers) == 1:
             found.append((pair, numbers.pop()))
     times = Counter(pair for pair, _ in found)
     return {pair: no for pair, no in found if times[pair] == 1}
@@ -129,8 +122,8 @@ def _by_head(head: Node, row: Node) -> Mapping[str, str]:
     return found
 
 
-def _pitches(page: Node) -> tuple[tuple[Pitch, ...], bool]:
-    """1球ごとの球種と球速と、最後の球で打席が終わったか。"""
+def _pitches(page: Node) -> tuple[tuple[Pitch, ...], int, bool]:
+    """1球ごとの球種と球速、ボールの数、最後の球で打席が終わったか。"""
     tables = [
         rows
         for table in page.find_all("table")
@@ -142,19 +135,20 @@ def _pitches(page: Node) -> tuple[tuple[Pitch, ...], bool]:
         raise PageError(message)
     head, *rows = tables[0]
     found = []
-    last = ""
+    results = []
     for count, row in enumerate(rows, 1):
         # 「投球数」の左のますが、その打席の何球目か。右は、その投手の通算
         cells = _by_head(head, row)
         if number(cells.get(_NUMBER, ""), _NUMBER) != count:
             message = "1球ごとの表に抜けがある"
             raise PageError(message)
-        last = cells.get(_RESULT, "")
+        results.append(cells.get(_RESULT, ""))
         found.append(Pitch(_kind(cells.get(_KIND, "")), _speed(cells.get(_SPEED_HEAD, ""))))
     if not found:
         message = "1球も読めない"
         raise PageError(message)
-    return tuple(found), last not in _GOING_ON
+    balls = results.count(_BALL) + results.count(_WALK)
+    return tuple(found), balls, results[-1] not in _GOING_ON
 
 
 def _kind(text: str) -> str:

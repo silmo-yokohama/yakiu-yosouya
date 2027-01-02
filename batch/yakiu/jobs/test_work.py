@@ -24,6 +24,7 @@ from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import last_day, save_game
 from yakiu.store.pages import Page, State, is_refused, page_of, save_page
+from yakiu.store.switches import is_enabled
 
 
 class Office:
@@ -308,15 +309,22 @@ def test_1球ごとの記録は検証環境でその日の記録があるとき�
     assert office.pages == []
 
 
-@pytest.mark.parametrize(("here", "found"), [(Place.STAGING, ""), (Place.PRODUCTION, "1")])
-def test_スポーツナビを切っても試合の記録は残る(here: Place, found: str) -> None:
-    office = _navi(here)
+def test_スポーツナビを切っても試合の記録は残る() -> None:
+    office = _navi()
     save_page(office.database, Source.SPORTSNAVI, "/a", DAY, Page(State.READ, "1"))
     run(office.desk, {"job": "switch", "source": "sportsnavi", "enabled": False})
     assert last_day(office.database, DAY) == DAY
     assert SITE_FILE not in office.data
     page = page_of(office.database, Source.SPORTSNAVI, "/a")
-    assert page == Page(State.READ, found)
+    assert page == Page(State.READ, "")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_スポーツナビのスイッチは本番では動かない(*, enabled: bool) -> None:
+    office = _navi(Place.PRODUCTION)
+    with pytest.raises(PermissionError):
+        run(office.desk, {"job": "switch", "source": "sportsnavi", "enabled": enabled})
+    assert not is_enabled(office.database, Source.SPORTSNAVI)
 
 
 def test_スポーツナビを入れ直すと断られた印が外れる() -> None:

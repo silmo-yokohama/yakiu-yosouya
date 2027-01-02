@@ -6,9 +6,9 @@ import pytest
 
 from tests.samples import DAY, navi_at_bat_html, navi_week_html
 from yakiu.domain.game import Kind, PlateAppearance, Side
-from yakiu.domain.pitches import Pitch, Spot
+from yakiu.domain.pitches import AtBat, Pitch, Spot
 from yakiu.sources.page import PageError
-from yakiu.sources.sportsnavi import AtBat, at_bat_path, read_at_bat, read_week, week_path
+from yakiu.sources.sportsnavi import at_bat_path, read_at_bat, read_week, week_path
 
 PITCHES = (("ストレート", "150km/h"), ("フォーク", "138km/h"))
 
@@ -52,7 +52,11 @@ def test_回と表裏と何人目かで打席の住所を作る(
 def test_打者と投手と球種と球速を読む(*, bottom: bool) -> None:
     found = read_at_bat(navi_at_bat_html("見本 太郎", "見本 投手", *PITCHES, bottom=bottom))
     assert found == AtBat(
-        "見本太郎", "見本投手", (Pitch("ストレート", 150), Pitch("フォーク", 138)), finished=True
+        "見本太郎",
+        "見本投手",
+        (Pitch("ストレート", 150), Pitch("フォーク", 138)),
+        balls=1,
+        ended=True,
     )
 
 
@@ -79,4 +83,10 @@ def test_決めた形と違えば推測で読まない(html: str) -> None:
 
 def test_最後の球で終わっていない打席を見分ける() -> None:
     html = navi_at_bat_html("見本", "投手", *PITCHES, last="ファウル")
-    assert not read_at_bat(html).finished
+    assert not read_at_bat(html).ended
+
+
+@pytest.mark.parametrize("last", ["ボール", "四球"])
+def test_四球の最後の球もボールに数える(last: str) -> None:
+    html = navi_at_bat_html("見本", "投手", *PITCHES, *PITCHES, last=last)
+    assert read_at_bat(html).balls == 4

@@ -2,7 +2,15 @@
 # 設計: ARC-services
 import pytest
 
-from yakiu.sources.fetch import INTERVAL_SECONDS, NPB_HOST, FetchError, PageLimitError, Pages, Reply
+from yakiu.sources.fetch import (
+    INTERVAL_SECONDS,
+    MAX_BYTES,
+    NPB_HOST,
+    FetchError,
+    PageLimitError,
+    Pages,
+    Reply,
+)
 
 
 class FakeSite:
@@ -55,3 +63,9 @@ def test_つながらなければ失敗する() -> None:
 def test_文字を読めないページは取れなかったと見なす() -> None:
     with pytest.raises(FetchError):
         Pages(NPB_HOST, 1, lambda _: None, lambda _host, _path: Reply(200, b"\xff"))("/a")
+
+
+def test_大きすぎるページは取れなかったと見なす() -> None:
+    body = b"a" * (MAX_BYTES + 1)
+    with pytest.raises(FetchError):
+        Pages(NPB_HOST, 1, lambda _: None, lambda _host, _path: Reply(200, body))("/a")

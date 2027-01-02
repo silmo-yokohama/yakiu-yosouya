@@ -8,8 +8,10 @@ from dataclasses import dataclass
 from yakiu.domain.game import OUTS_PER_INNING, GameRecord, Kind, PlateAppearance
 from yakiu.domain.moments import deciding_play, halves_of
 
-# 三振に要る、いちばん少ない球数
+# 三振に要る、いちばん少ない球数（PRC-pitches）
 LEAST_TO_STRIKE_OUT = 3
+# 四球になるボールの数（PRC-pitches）
+BALLS_TO_WALK = 4
 # 取得元によって使い分けの違う、同じ字
 _SAME_LETTERS = str.maketrans("髙﨑", "高崎")
 
@@ -20,6 +22,19 @@ class Pitch:
 
     kind: str
     speed: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class AtBat:
+    """取得元が出している1打席。名前は、NPB公式の打席と同じかを確かめるために使う。"""
+
+    batter: str
+    pitcher: str
+    pitches: tuple[Pitch, ...]
+    # ボールの数
+    balls: int
+    # 最後の球の結果が、ボールや空振りではなく、打席の終わりを表しているか
+    ended: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +53,8 @@ def spots_to_read(game: GameRecord) -> tuple[tuple[Spot, ...], ...]:
     halves = halves_of(game)
     deciding = deciding_play(game)
     found: list[tuple[Spot, ...]] = []
-    if deciding:
+    # 申告敬遠には、投げた球がない
+    if deciding and deciding.kind is not Kind.INTENTIONAL_WALK:
         order = halves[(deciding.side, deciding.inning)].index(deciding) + 1
         found.append((Spot(deciding, order),))
     found += [
@@ -70,3 +86,23 @@ def same_name(known: str, shown: str) -> bool:
     """
     short, full = ("".join(x.split()).translate(_SAME_LETTERS) for x in (known, shown))
     return bool(short) and full.startswith(short)
+
+
+def agrees(found: AtBat, game: GameRecord, spot: Spot) -> bool:
+    """NPB公式の打席と同じ打者と投手で、最後の球まであるか。違えば使わない。"""
+    names = {x.player_id: x.name for x in game.batting}
+    names |= {x.player_id: x.name for x in game.pitching}
+    play = spot.play
+    return (
+        same_name(names.get(play.batter_id, ""), found.batter)
+        and same_name(names.get(play.pitcher_id, ""), found.pitcher)
+        and _is_whole(found, play.kind)
+    )
+
+
+def _is_whole(found: AtBat, kind: Kind) -> bool:
+    """打席の途中までのページではないか。途中で盗塁などがあると、そこで切れているかもしれない。"""
+    if kind is Kind.WALK:
+        return found.balls == BALLS_TO_WALK
+    enough = kind is not Kind.STRIKEOUT or len(found.pitches) >= LEAST_TO_STRIKE_OUT
+    return found.ended and enough

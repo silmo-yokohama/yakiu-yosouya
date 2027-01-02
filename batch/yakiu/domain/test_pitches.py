@@ -3,9 +3,17 @@ from dataclasses import replace
 
 import pytest
 
-from tests.records import record
+from tests.records import batting, nine, pitching, record
 from yakiu.domain.game import GameRecord, InningRuns, Kind, PlateAppearance, Side
-from yakiu.domain.pitches import Pitch, Spot, same_name, spots_to_read, worth_going_on
+from yakiu.domain.pitches import (
+    AtBat,
+    Pitch,
+    Spot,
+    agrees,
+    same_name,
+    spots_to_read,
+    worth_going_on,
+)
 
 K, OUT, HIT = Kind.STRIKEOUT, Kind.FLY_OUT, Kind.SINGLE
 
@@ -76,3 +84,34 @@ def test_4球以上使った打席が出たら続きを読まない(pitches: int
 )
 def test_名字だけでも同じ人と見る(known: str, shown: str, *, same: bool) -> None:
     assert same_name(known, shown) is same
+
+
+def test_申告敬遠で決まった試合は読む打席がない() -> None:
+    plays = _plays(Side.HOME, 7, HIT, Kind.INTENTIONAL_WALK, rbi=1)
+    assert spots_to_read(_game(plays, score=(1, 0))) == ()
+
+
+@pytest.mark.parametrize(
+    ("kind", "pitches", "balls", "ended", "same"),
+    [
+        (HIT, 1, 0, True, True),
+        # 打席の途中までのページ
+        (HIT, 1, 1, False, False),
+        (Kind.WALK, 5, 4, False, True),
+        (Kind.WALK, 4, 4, True, True),
+        (Kind.WALK, 4, 3, False, False),
+        (K, 3, 0, True, True),
+        (K, 2, 0, True, False),
+    ],
+)
+def test_最後の球までそろった打席だけを使う(
+    kind: Kind, pitches: int, balls: int, *, ended: bool, same: bool
+) -> None:
+    (play,) = _plays(Side.HOME, 7, kind)
+    game = replace(
+        _game((play,)),
+        batting=batting(Side.HOME, nine()),
+        pitching=(pitching(Side.VISITOR, 1, "甲", 24, 1),),
+    )
+    found = AtBat("選手1", "甲", (Pitch("", None),) * pitches, balls, ended=ended)
+    assert agrees(found, game, Spot(play, 1)) is same

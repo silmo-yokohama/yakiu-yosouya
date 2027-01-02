@@ -12,6 +12,8 @@ TIMEOUT_SECONDS = 30
 # 相手のサーバーに続けて負担をかけないための間隔（ARC-services）
 INTERVAL_SECONDS = 5.0
 OK = 200
+# 1枚の大きさの上限。今のページは、大きくても数百KB
+MAX_BYTES = 10_000_000
 # 読むなと言われたと見る返事。ほかの失敗は、落ちているだけかもしれない
 REFUSALS = frozenset({401, 403, 429, 451})
 
@@ -46,7 +48,9 @@ def open_page(host: str, path: str) -> Reply:
     try:
         connection.request("GET", path, headers={"User-Agent": "Mozilla/5.0 (compatible)"})
         response = connection.getresponse()
-        return Reply(response.status, response.read(), response.getheader("Location", ""))
+        return Reply(
+            response.status, response.read(MAX_BYTES + 1), response.getheader("Location", "")
+        )
     finally:
         connection.close()
 
@@ -80,6 +84,9 @@ class Pages:
         if reply.status != OK:
             message = f"{path} が {reply.status} を返した"
             raise FetchError(message, reply.status, reply.location)
+        if len(reply.body) > MAX_BYTES:
+            message = f"{path} が大きすぎる"
+            raise FetchError(message)
         try:
             return reply.body.decode("utf-8")
         except UnicodeDecodeError as error:

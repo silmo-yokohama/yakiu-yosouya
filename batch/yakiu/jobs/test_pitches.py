@@ -1,5 +1,6 @@
 # 仕様: PRC-pitches, PRC-stop
 # 設計: DAT-pages
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -11,7 +12,7 @@ from yakiu.domain.game import GameRecord, InningRuns, Kind, PlateAppearance, Sid
 from yakiu.domain.pitches import Pitch
 from yakiu.domain.source import Source
 from yakiu.jobs.pitches import PAGES_A_DAY, Taken, pitches_from, take_pitches
-from yakiu.sources.fetch import FetchError
+from yakiu.sources.fetch import FetchError, PageLimitError
 from yakiu.sources.sportsnavi import NOT_FOUND_PAGE, week_path
 from yakiu.store.pages import Page, State, page_of, save_page, states_on
 from yakiu.store.switches import set_enabled
@@ -69,8 +70,8 @@ class Navi:
             raise FetchError(message, page, self.location)
         return page
 
-    def take(self, today: date = TODAY) -> Taken:
-        return take_pitches(self.database, self.fetch, [_game()], today)
+    def take(self, today: date = TODAY, games: Sequence[GameRecord] = ()) -> Taken:
+        return take_pitches(self.database, self.fetch, games or [_game()], today)
 
 
 def test_決勝点の打席を先に読み三者三振の回は順に読む() -> None:
@@ -122,7 +123,7 @@ def test_1日の枚数で止め次の日に続きを読む() -> None:
 
 
 @pytest.mark.parametrize("path", [ROBOTS, SCHEDULE, DECIDING])
-@pytest.mark.parametrize("status", [401, 403, 429])
+@pytest.mark.parametrize("status", [401, 403, 429, 451])
 def test_断られたらスイッチを入れ直すまで読まない(path: str, status: int) -> None:
     navi = Navi()
     navi.pages[path] = status
@@ -201,3 +202,54 @@ def test_日程にない試合は飛ばす() -> None:
     navi = Navi()
     navi.pages[SCHEDULE] = navi_week_html(OPENING, (102, "巨人", "阪神"))
     assert navi.take() == Taken(pages=2)
+
+
+def test_決勝点の打席を全部の試合で先に読む() -> None:
+    struck = _game().plays[1:]
+    other = replace(record(1, "g", "t", (0, 0), plays=struck), pitching=_game().pitching)
+    other = replace(other, key=replace(other.key, game_date=OPENING), batting=_game().batting)
+    navi = Navi()
+    navi.pages[SCHEDULE] = navi_week_html(OPENING, (101, "DeNA", "広島"), (102, "巨人", "阪神"))
+    for number in range(PAGES_A_DAY - 3):
+        save_page(navi.database, Source.SPORTSNAVI, f"/{number}", TODAY, Page(State.READ, ""))
+    navi.take(games=[other, _game()])
+    assert navi.asked == [ROBOTS, SCHEDULE, DECIDING]
+
+
+def test_robotsを読む途中で打ち切られた日はもう読まず次の日に読み直す() -> None:
+    navi = Navi()
+    save_page(navi.database, Source.SPORTSNAVI, ROBOTS, TODAY, Page(State.READING, ""))
+    taken = navi.take()
+    assert taken.stopped
+    assert not taken.alarming
+    assert navi.asked == []
+    assert navi.take(TOMORROW).at_bats == 4
+    assert navi.asked[0] == ROBOTS
+
+
+def test_robotsは本文ではなく決まりだけを残す() -> None:
+    navi = Navi()
+    navi.take()
+    page = page_of(navi.database, Source.SPORTSNAVI, ROBOTS)
+    assert page == Page(State.READ, '[[false, "/private/"]]')
+
+
+def test_日程を読めなかった週は次の日に止めたわけを返す() -> None:
+    navi = Navi()
+    navi.pages[SCHEDULE] = 500
+    assert navi.take().alarming
+    navi.asked.clear()
+    taken = navi.take(TOMORROW)
+    assert "日程" in taken.stopped
+    assert not taken.alarming
+    assert navi.asked == []
+
+
+def test_窓口の枚数を使い切っても失敗にしない() -> None:
+    def full(_: str) -> str:
+        message = "20枚まで取った"
+        raise PageLimitError(message)
+
+    navi = Navi()
+    taken = take_pitches(navi.database, full, [_game()], TODAY)
+    assert (taken.stopped, taken.alarming) == ("20枚まで取った", False)

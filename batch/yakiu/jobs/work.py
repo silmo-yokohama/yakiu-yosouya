@@ -82,6 +82,10 @@ def _switch(desk: Desk, event: Event) -> Answer:
     if not isinstance(enabled, bool):
         message = "enabled には true か false を渡す"
         raise TypeError(message)
+    if source is Source.SPORTSNAVI and desk.gate.here is not Place.STAGING:
+        # 本番で使い始めるのは T8 で、SilMo さんの OK をもらってから
+        message = "スポーツナビのスイッチは検証環境だけ"
+        raise PermissionError(message)
     database = desk.gate.open()
     set_enabled(database, source, enabled=enabled)
     if desk.put_data is not None:
@@ -96,7 +100,7 @@ def _switch(desk: Desk, event: Event) -> Answer:
     if source is Source.SPORTSNAVI:
         if enabled:
             lift_refusal(database, source)
-        elif desk.gate.here is Place.STAGING:
+        else:
             forget_found(database, source)
     return {source.value: is_enabled(database, source)}
 

@@ -1,7 +1,7 @@
 # 仕様: PRC-pitches
 import pytest
 
-from yakiu.sources.robots import is_allowed
+from yakiu.sources.robots import is_allowed, rules_of
 
 TEXT = """
 # 架空の見本
@@ -33,17 +33,17 @@ Sitemap: https://example.com/sitemap.xml
     ],
 )
 def test_名乗らない読み手に向けた決まりの長く合うほうに従う(path: str, *, allowed: bool) -> None:
-    assert is_allowed(TEXT, path) is allowed
+    assert is_allowed(rules_of(TEXT), path) is allowed
 
 
 def test_決まりがなければ読んでよい() -> None:
-    assert is_allowed("", "/a")
-    assert is_allowed("User-agent: ExampleBot\nDisallow: /", "/a")
+    assert is_allowed(rules_of(""), "/a")
+    assert is_allowed(rules_of("User-agent: ExampleBot\nDisallow: /"), "/a")
 
 
 def test_全部を断っていれば読まない() -> None:
-    assert not is_allowed("User-Agent: *\nDisallow: /", "/npb/schedule/?date=2031-05-03")
+    assert not is_allowed(rules_of("User-Agent: *\nDisallow: /"), "/npb/schedule/?date=2031-05-03")
 
 
 def test_長さが同じなら読んでよいほうを取る() -> None:
-    assert is_allowed("User-agent: *\nDisallow: /a\nAllow: /a", "/a")
+    assert is_allowed(rules_of("User-agent: *\nDisallow: /a\nAllow: /a"), "/a")
