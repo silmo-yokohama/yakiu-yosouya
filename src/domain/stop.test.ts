@@ -78,3 +78,19 @@ test("計算と逆にしたわけは、止めた材料だけを外して残す",
     stopped.games.flatMap((game) => game.prediction?.reversedBy ?? []),
   ).toEqual([]);
 });
+
+test("抜けた選手の項目を足す前に書き出したデータも読める", () => {
+  const old = {
+    ...site,
+    games: site.games.map((game) => {
+      if (!game.prediction) return game;
+      const prediction = { ...game.prediction };
+      delete prediction.absences;
+      return { ...game, prediction };
+    }),
+  };
+  const found = withoutStopped(old, []).games.flatMap(
+    (game) => game.prediction?.absences ?? [],
+  );
+  expect(found).toEqual([]);
+});

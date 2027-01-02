@@ -52,6 +52,7 @@ export function withoutStopped(
     return {
       ...p,
       materials,
+      absences: (p.absences ?? []).filter(ok),
       // 並んだ材料を足しても合わない合計は出さない
       expected: whole ? p.expected : null,
       reversedBy: p.reversedBy.filter((label) => !removed.includes(label)),

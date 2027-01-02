@@ -10,7 +10,8 @@ import pytest
 from tests.records import batting, nine, record
 from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.estimate import Material, Part
-from yakiu.domain.game import GameRecord, InningRuns, Side, Status
+from yakiu.domain.game import GameRecord, InningRuns, MoveKind, RosterMove, Side, Status
+from yakiu.domain.notes import Link
 from yakiu.domain.writing import Fact
 from yakiu.jobs.site import prediction_of, result_of
 from yakiu.store.test_writings import NOW, NPB, PREDICTION
@@ -65,6 +66,34 @@ def test_欠場の増減があれば行を足し合計を見込みに合わせ�
     assert (last["label"], last["runs"]) == ("欠場と代わりの選手", {"home": -0.2, "visitor": 0})
     # WAR は BASEMENT の数字なので、どちらの取得元を止めても消える
     assert last["sources"] == ["npb", "basement"]
+
+
+def test_抜けた選手に理由と出典を付け分からなければ空にする() -> None:
+    link = Link("見本スポーツ", "https://example.com/1", "example.com")
+    move = RosterMove(DAY, "db", MoveKind.REMOVED, "1", "見本 太郎", "投手", "腰の張り", (link,))
+    other = replace(move, team="c", name="見本 次郎", reason="", links=())
+    stored = _stored(
+        replace(PREDICTION, parts=PARTS, absent={Side.HOME: (move,), Side.VISITOR: (other,)})
+    )
+    found = json.loads(json.dumps(prediction_of(stored.predicted_at, stored.prediction)))
+    first, last = found["absences"]
+    assert first == {
+        "side": "home",
+        "name": "見本 太郎",
+        "position": "投手",
+        "removedOn": DAY.isoformat(),
+        "reason": "腰の張り",
+        "links": [{"name": "見本スポーツ", "url": "https://example.com/1", "site": "example.com"}],
+        "sources": ["npb"],
+    }
+    assert (last["side"], last["reason"], last["links"]) == ("visitor", None, [])
+
+
+def test_抜けた選手の項目がない前の予想も読める() -> None:
+    stored = _stored(replace(PREDICTION, parts=PARTS))
+    body = json.loads(stored.prediction)
+    del body["absent"]
+    assert prediction_of(stored.predicted_at, json.dumps(body))["absences"] == []
 
 
 def test_理由にだけ使う材料は文があるものだけを並べる() -> None:
