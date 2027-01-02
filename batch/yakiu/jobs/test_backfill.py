@@ -7,6 +7,7 @@ import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win, schedule_html, schedule_row
 from yakiu.jobs.backfill import (
+    LAST_SEASON,
     PAGES_A_DAY,
     Library,
     Progress,
@@ -74,11 +75,16 @@ class World:
     def collect(self, today: date = TODAY) -> Progress:
         library = Library(self, self.open_pages, today)
         self.outcome = Outcome()
-        try:
-            return collect(self.database, library, self.outcome, self.season, teams=TEAMS)
-        finally:
-            self.taken = library.taken
-            tell_new_problems(self, self.outcome, self.mails.append)
+        done = collect(self.database, library, self.outcome, self.season, teams=TEAMS)
+        self.taken = library.taken
+        tell_new_problems(self, self.outcome, self.mails.append)
+        return done
+
+
+def test_集める範囲と1日の枚数は仕様のとおり() -> None:
+    assert PAGES_A_DAY == 50
+    assert (LAST_SEASON.year, LAST_SEASON.games) == (2026, 858)
+    assert LAST_SEASON.first_part == date(2026, 7, 5)
 
 
 def test_古い日から集めて公式の結果と合うかを数える() -> None:
@@ -93,7 +99,7 @@ def test_古い日から集めて公式の結果と合うかを数える() -> No
 
 def test_1日の枚数で止まり次の日に続きから取る() -> None:
     world = World(3)
-    world.used_today(PAGES_A_DAY - 2)
+    world.used_today(48)
     done = world.collect()
     assert world.asked == [SCHEDULE, box(1)]
     assert (world.limits, world.taken, done) == ([2], 2, Progress(2, 1, []))
@@ -146,15 +152,6 @@ def test_読めない言葉の試合は残さず写しから読み直せる() ->
     world.shelf[f"npb.jp{box(1)}"] = good
     assert world.collect(TODAY + timedelta(days=1)).left == 0
     assert world.asked == asked
-
-
-def test_途中で止まった回でもそれまでに残せなかった試合を知らせる() -> None:
-    world = World(2)
-    world.site[box(1)] = world.site[box(1)].replace("右中２①", "右中？①")
-    del world.site[box(2)]
-    with pytest.raises(FetchError):
-        world.collect()
-    assert len(world.mails) == 1
 
 
 def test_残せない理由が変わったらもう一度知らせる() -> None:

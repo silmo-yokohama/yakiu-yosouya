@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Protocol
 
-from yakiu.domain.game import Competition, ScheduledGame, Status
+from yakiu.domain.game import ScheduledGame, Status
+from yakiu.domain.season import COUNTED
 from yakiu.domain.teams import TEAMS
 from yakiu.jobs.ingest import Outcome, Tools, take_game
 from yakiu.sources.fetch import NPB_HOST, FetchError, PageLimitError
@@ -115,7 +116,7 @@ class Progress:
 
 def _differs(row: ScheduledGame, score: FinalScore) -> bool:
     return (row.home_runs, row.visitor_runs) != (score.home_runs, score.visitor_runs) or (
-        score.competition not in (Competition.REGULAR, Competition.INTERLEAGUE)
+        score.competition not in COUNTED
     )
 
 

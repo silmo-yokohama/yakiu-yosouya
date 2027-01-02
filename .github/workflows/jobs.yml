@@ -11,7 +11,7 @@ on:
           usage は使った量を見る。stops は止める仕掛けをわざと超えさせる。build はページを組み立てる。
           probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）。
           backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
-          npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る
+          npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるときは SilMo さんの承認を待つ
         type: choice
         options: [usage, stops, build, probe, backfill, npb-on, npb-off]
         required: true
@@ -19,8 +19,22 @@ on:
 permissions: {}
 
 jobs:
+  # 本番で取り込みを入れるときだけ、SilMo さんの承認を待つ。切るほうは待たせない
+  approve:
+    if: github.ref == 'refs/heads/main' && inputs.job == 'npb-on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: aws-apply
+    steps:
+      - run: echo 承認された
+
+  # 承認の環境を付けると借りられる役割が変わるので、承認の job とは分ける
   run:
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+    needs: approve
+    if: >-
+      !cancelled()
+      && contains(fromJSON('["success", "skipped"]'), needs.approve.result)
+      && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

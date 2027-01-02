@@ -169,3 +169,20 @@ def test_記録集めは数と読めない言葉だけを返し理由はメー�
         "残せない試合があった（prod） 見本2: 続きあり\n見本3: 得点が合わない（3 と 2）",
         "公式の結果と合わない試合（prod） 見本4",
     ]
+
+
+def test_記録集めが途中で止まってもそれまでに残せなかった試合を知らせる(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def collect(_database: Database, _library: Library, outcome: Outcome) -> Progress:
+        outcome.rejected["見本1"] = ("打点が合わない",)
+        message = "断られた"
+        raise FetchError(message)
+
+    monkeypatch.setattr(work, "collect", collect)
+    office = Office(copies=EmptyShelf())
+    with pytest.raises(FetchError):
+        run(office.desk, {"job": "backfill"})
+    first, second = office.alerts
+    assert first == "残せない試合があった（prod） 見本1: 打点が合わない"
+    assert "更新に失敗した（prod）" in second
