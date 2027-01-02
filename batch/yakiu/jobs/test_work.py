@@ -12,7 +12,7 @@ from tests.samples import DAY, TEAMS, MemoryDatabase, claude_reply, home_win
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
-from yakiu.jobs.backfill import Library, Progress, Shelf
+from yakiu.jobs.backfill import Library, Progress, SeasonError, Shelf
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.preview import Shown
@@ -20,6 +20,7 @@ from yakiu.jobs.work import Desk, UnknownJobError, run
 from yakiu.jobs.writing import Done, Studio
 from yakiu.sources.fetch import FetchError
 from yakiu.sources.npb_box import read_box
+from yakiu.sources.page import PageError
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.games import last_day, save_game
@@ -206,6 +207,7 @@ def test_記録集めは数と読めない言葉だけを返し理由はメー�
         return Progress(left=9, left_in_first_part=4, differing=["見本4"])
 
     monkeypatch.setattr(work, "collect", collect)
+    monkeypatch.setattr(work, "collect_duels", lambda _database, _page: 2)
     office = Office(copies=EmptyShelf())
     assert run(office.desk, {"job": "backfill"}) == {
         "取ったページ": 0,
@@ -215,6 +217,7 @@ def test_記録集めは数と読めない言葉だけを返し理由はメー�
         "7月5日までの残り": 4,
         "全部の残り": 9,
         "公式の結果と合わない試合": 1,
+        "相手別の勝敗の残りの年": 2,
     }
     assert office.alerts == [
         "残せない試合があった（prod） 見本2: 続きあり\n見本3: 得点が合わない（3 と 2）",
@@ -231,12 +234,46 @@ def test_記録集めが途中で止まってもそれまでに残せなかっ�
         raise FetchError(message)
 
     monkeypatch.setattr(work, "collect", collect)
+    monkeypatch.setattr(work, "collect_duels", lambda _database, _page: 2)
     office = Office(copies=EmptyShelf())
     with pytest.raises(FetchError):
         run(office.desk, {"job": "backfill"})
     first, second = office.alerts
     assert first == "残せない試合があった（prod） 見本1: 打点が合わない"
     assert "更新に失敗した（prod）" in second
+
+
+@pytest.mark.parametrize("error", [PageError("見出しが違う"), SeasonError("858に足りない")])
+def test_相手別の勝敗を読めなくても試合の記録は集める(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(_database: Database, _page: object) -> int:
+        raise error
+
+    monkeypatch.setattr(work, "collect_duels", broken)
+    monkeypatch.setattr(work, "collect", lambda *_: Progress(3, 1, []))
+    office = Office(copies=EmptyShelf())
+    answer = run(office.desk, {"job": "backfill"})
+    assert isinstance(answer, dict)
+    assert (answer["全部の残り"], answer["相手別の勝敗の残りの年"]) == (3, None)
+    assert office.alerts == [f"相手別の勝敗を読めない（prod） {error}"]
+
+
+def test_前の年の相手別の勝敗を試合より先に集める(monkeypatch: pytest.MonkeyPatch) -> None:
+    order: list[str] = []
+
+    def duels(_database: Database, _page: object) -> int:
+        order.append("相手別")
+        return 0
+
+    def games(*_: object) -> Progress:
+        order.append("試合")
+        return Progress(3, 1, [])
+
+    monkeypatch.setattr(work, "collect_duels", duels)
+    monkeypatch.setattr(work, "collect", games)
+    run(Office(copies=EmptyShelf()).desk, {"job": "backfill"})
+    assert order == ["相手別", "試合"]
 
 
 def test_試しに書かせるのは検証環境だけで置き場がなければ始めない() -> None:

@@ -13,8 +13,10 @@ from zoneinfo import ZoneInfo
 from yakiu.domain.forecast import book_of
 from yakiu.domain.teams import LEAGUE_OF, TEAMS, League
 from yakiu.domain.usage import Place
-from yakiu.jobs.backfill import LAST_SEASON, Shelf, restore
+from yakiu.jobs.aside import take_aside
+from yakiu.jobs.backfill import LAST_SEASON, CopiesOnly, Shelf, restore
 from yakiu.jobs.backfill import Season as Collected
+from yakiu.jobs.duels import collect_duels
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.replay import replay
 from yakiu.jobs.routine import request_text
@@ -80,6 +82,10 @@ def preview(  # noqa: PLR0913 試すときの置き換えを、名前つきで�
     if not rows:
         message = "記録のそろった日がない"
         raise RuntimeError(message)
+    # 写しのない年か、読めない年で終わる。相性の話が出ないだけで、予想は書ける。知らせは本番が出す
+    take_aside(
+        lambda: collect_duels(database, CopiesOnly(shelf).page, teams=teams), lambda _why: None
+    )
     opening = rows[0].key.game_date
     day = _playable(database, opening, rows[-1].key.game_date, wanted)
     whole = replay(database, day, since=opening)

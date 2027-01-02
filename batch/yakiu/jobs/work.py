@@ -11,7 +11,15 @@ from datetime import UTC, date, datetime, timedelta
 from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR
 from yakiu.domain.usage import Place
-from yakiu.jobs.backfill import LAST_SEASON, Library, Shelf, collect, tell_new_problems
+from yakiu.jobs.aside import take_aside
+from yakiu.jobs.backfill import (
+    LAST_SEASON,
+    Library,
+    Shelf,
+    collect,
+    tell_new_problems,
+)
+from yakiu.jobs.duels import collect_duels
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.pitches import take_pitches
@@ -141,7 +149,10 @@ def _backfill(desk: Desk, _: Event) -> Answer:
     outcome = Outcome()
     title = f"残せない試合があった（{desk.gate.here}）"
     try:
-        done = collect(desk.gate.open(), library, outcome)
+        database = desk.gate.open()
+        # 枚数が少なく、早く終わるので先に読む。合わせて1日の枚数までなのは、library が数える
+        years_left = _duels(desk, database, library)
+        done = collect(database, library, outcome)
     finally:
         # 途中で止まった回でも、そこまでに残せなかった試合を知らせる
         tell_new_problems(desk.copies, outcome, lambda text: desk.alert(title, text))
@@ -155,7 +166,16 @@ def _backfill(desk: Desk, _: Event) -> Answer:
         f"{LAST_SEASON.first_part:%-m月%-d日}までの残り": done.left_in_first_part,
         "全部の残り": done.left,
         "公式の結果と合わない試合": len(done.differing),
+        "相手別の勝敗の残りの年": years_left,
     }
+
+
+def _duels(desk: Desk, database: Database, library: Library) -> int | None:
+    """相手別の勝敗を集め、残りの年の数を返す。"""
+    title = f"相手別の勝敗を読めない（{desk.gate.here}）"
+    return take_aside(
+        lambda: collect_duels(database, library.page), lambda why: desk.alert(title, why)
+    )
 
 
 def _claude(desk: Desk, _: Event) -> Answer:

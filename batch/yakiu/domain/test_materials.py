@@ -2,16 +2,18 @@
 """架空の試合から、材料の文と有利なほうを出す。"""
 
 from dataclasses import replace
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pytest
 
 from tests.records import OPENING, play, record
+from yakiu.domain.duels import Ledger, PastGame, PitcherYear
 from yakiu.domain.estimate import Estimate, Material, Part
 from yakiu.domain.forecast import Forecast
 from yakiu.domain.game import (
     Competition,
     DayPlan,
+    Decision,
     GameKey,
     GameRecord,
     Kind,
@@ -154,6 +156,30 @@ def test_先発の今日の相手との成績は2試合から書く() -> None:
     assert (fact.favors, fact.material) == (None, Material.STARTER)
 
 
+@pytest.mark.parametrize(
+    ("decisions", "found"),
+    [
+        ((Decision.WIN, Decision.NONE), "勝敗は勝ち越し"),
+        ((Decision.LOSS, Decision.NONE), "勝敗は負け越し"),
+        ((Decision.WIN, Decision.LOSS), "勝敗は五分"),
+        # 勝ち負けが付いていなければ、五分とも言わない
+        ((Decision.NONE, Decision.NONE), None),
+    ],
+)
+def test_今季の相手との勝敗も勝ち越しかをプログラムが書く(
+    decisions: tuple[Decision, Decision], found: str | None
+) -> None:
+    games = []
+    for day, decision in zip((1, 8), decisions, strict=True):
+        game = record(day, "db", "c", (1, 0))
+        lines = (
+            replace(x, decision=decision) if x.player_id == "先発甲" else x for x in game.pitching
+        )
+        games.append(replace(game, pitching=tuple(lines)))
+    (fact,) = (x for x in _materials(*games).facts if "先発甲の今季の広島戦" in x.text)
+    assert found in fact.text if found else "勝敗は" not in fact.text
+
+
 def test_ビジターの先発も書きほかの相手に投げていなければ比べない() -> None:
     (fact,) = (
         x
@@ -161,6 +187,23 @@ def test_ビジターの先発も書きほかの相手に投げていなけれ�
         if "広島の先発 先発乙の今季のDeNA戦: 2試合に登板" in x.text
     )
     assert "ほかの相手" not in fact.text
+
+
+def test_前の年までの勝敗を話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    won = PastGame("g", date(year, 5, 1), "db", "c", PLAN.place, 2, 1, "先発甲", "別の 投手")
+    ledger = Ledger((won, won), (PitcherYear(year, "db", "先発甲", sure=True),))
+    found = materials_of(PLAN, (), (), FORECAST, {}, ledger=ledger)
+    facts = [x for x in found.facts if "前の年まで" in x.text]
+    assert [x.text.split(": ")[0] for x in facts] == [
+        "DeNAの先発 先発甲の前の年までの広島戦",
+        f"DeNAの先発 先発甲の前の年までの{PLAN.place}での試合",
+        "前の年までの広島との対戦成績",
+    ]
+    assert all("2勝0敗" in x.text for x in facts)
+    # 計算と逆にする理由には使わない
+    assert {x.favors for x in facts} == {None}
+    assert found.edges == materials_of(PLAN, (), (), FORECAST, {}).edges
 
 
 def test_今日の相手にいたころの登板は相手との成績に数えない() -> None:

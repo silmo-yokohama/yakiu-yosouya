@@ -4,7 +4,7 @@ from dataclasses import replace
 from tests.records import batting, nine, play, record
 from yakiu.domain.game import DayPlan, InningRuns, Kind, Side, Starter
 from yakiu.domain.lineup import Batter
-from yakiu.domain.materials import versus_head
+from yakiu.domain.materials import duel_head, ground_head, versus_head
 from yakiu.domain.recap import recap_of
 from yakiu.domain.source import Source
 from yakiu.domain.writing import Fact, Reason
@@ -55,10 +55,17 @@ def test_予告どおりに投げた先発だけ相手との成績を入れる()
         Fact(f"f{i}", f"{versus_head(plan, x)}: 3試合に登板", frozenset({Source.NPB}))
         for i, x in enumerate(plan.starters, 1)
     ]
+    before += [
+        Fact("f4", f"{head(plan, x)}: 2勝1敗", frozenset({Source.NPB}))
+        for head in (duel_head, ground_head)
+        for x in plan.starters
+    ]
     other = Fact("f3", "広島の先発 先発乙: 前の登板から中6日", frozenset({Source.NPB}))
     found = [x for x in recap_of(game, plan, {}, [], [*before, other]) if "試合前まで" in x.text]
     assert [x.text for x in found] == [
-        "試合前までの成績。広島の先発 先発乙の今季のDeNA戦: 3試合に登板"
+        "試合前までの成績。広島の先発 先発乙の今季のDeNA戦: 3試合に登板",
+        "試合前までの成績。広島の先発 先発乙の前の年までのDeNA戦: 2勝1敗",
+        "試合前までの成績。広島の先発 先発乙の前の年までの見本での試合: 2勝1敗",
     ]
     assert found[0].sources == {Source.NPB}
 
