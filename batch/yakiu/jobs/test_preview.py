@@ -22,9 +22,11 @@ from yakiu.jobs.preview import NOTICE, Shown, preview
 from yakiu.jobs.test_writing import CLEAN, PREDICTION
 from yakiu.jobs.writing import Studio
 from yakiu.sources.fetch import NPB_HOST
+from yakiu.sources.sportsnavi import week_path
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
 from yakiu.store.notes import save_absence
 from yakiu.store.notices import save_moves
+from yakiu.store.pages import Page, State, save_page
 from yakiu.store.spending import book_for
 from yakiu.store.switches import set_enabled
 from yakiu.store.writings import comments_between, stored_on
@@ -33,6 +35,8 @@ from yakiu.writer.ask import Pen
 GAMES = 5
 # 画面の側のテスト（src/data/site.test.ts）も読む、架空のデータ。形を変えたら書き直す
 SAMPLE = Path(__file__).parents[3] / "src/data/sample/written.json"
+# 架空の試合の、決勝点の打席のページ
+DECIDING = "/npb/game/101/score?index=0120300"
 # リーグを引くために、記号だけは本物と同じものを使う
 CODES = {"kmm": "db", "ymn": "c"}
 
@@ -131,10 +135,24 @@ PACIFIC = {"comment": {"text": "まだ0勝0敗、ここからや", "facts": ["f1
 REPLIES = (WITH_FIGURES, CLEAN, REVIEW, CLEAN, CENTRAL, CLEAN, PACIFIC, CLEAN)
 
 
+def _save_pitches(database: MemoryDatabase, day: date) -> None:
+    """決勝点の打席だけを、スポーツナビから読んである形にする。"""
+    set_enabled(database, Source.SPORTSNAVI, enabled=True)
+    found = {
+        week_path(day): {str(day): {"c-db": "101"}},
+        DECIDING: [{"kind": "架空の見本", "speed": 138}],
+    }
+    for path, each in found.items():
+        save_page(database, Source.SPORTSNAVI, path, day, Page(State.READ, json.dumps(each)))
+
+
 def test_記録のそろった最後の日を書いて画面のデータにする() -> None:
     world = World()
-    done = world.preview(*REPLIES)
-    assert done.day == DAY + timedelta(days=GAMES - 2)
+    day = DAY + timedelta(days=GAMES - 2)
+    _save_pitches(world.database, day)
+    extra = {"extra": {"text": "架空の見本の138kmや", "facts": ["f1"]}}
+    done = world.preview(*REPLIES[:4], extra, CLEAN, *REPLIES[4:])
+    assert done.day == day
     assert [len(x.written) for x in (done.predictions, done.reviews, done.comments)] == [1, 1, 2]
     (text,) = world.put
     site = json.loads(text)["site"]

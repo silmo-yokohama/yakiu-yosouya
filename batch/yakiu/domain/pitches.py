@@ -4,9 +4,10 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 
 from yakiu.domain.game import OUTS_PER_INNING, GameRecord, Kind, PlateAppearance
-from yakiu.domain.moments import deciding_play, halves_of
+from yakiu.domain.moments import deciding_play, halves_of, player_names
 
 # 三振に要る、いちばん少ない球数（PRC-pitches）
 LEAST_TO_STRIKE_OUT = 3
@@ -45,20 +46,36 @@ class Spot:
     order: int
 
 
-def spots_to_read(game: GameRecord) -> tuple[tuple[Spot, ...], ...]:
-    """読みに行く打席を、大事な順に。1つの並びは、先頭から読み、要らないと分かったら途中でやめる。
+class Scene(StrEnum):
+    """読みに行く場面の種類。"""
+
+    DECIDING = "deciding"
+    # 1人の投手が、打者3人を全員三振にした回
+    STRUCK_OUT = "struck_out"
+
+
+@dataclass(frozen=True, slots=True)
+class Group:
+    """1つの場面の、読む順に並べた打席。"""
+
+    scene: Scene
+    spots: tuple[Spot, ...]
+
+
+def spots_to_read(game: GameRecord) -> tuple[Group, ...]:
+    """読みに行く打席を、大事な順に。1つの場面は、先頭から読み、要らないと分かったら途中でやめる。
 
     NPB公式の記録で場面を選んでから読むのは、読むページを減らすため。
     """
     halves = halves_of(game)
     deciding = deciding_play(game)
-    found: list[tuple[Spot, ...]] = []
+    found: list[Group] = []
     # 申告敬遠には、投げた球がない
     if deciding and deciding.kind is not Kind.INTENTIONAL_WALK:
         order = halves[(deciding.side, deciding.inning)].index(deciding) + 1
-        found.append((Spot(deciding, order),))
+        found.append(Group(Scene.DECIDING, (Spot(deciding, order),)))
     found += [
-        tuple(Spot(x, order) for order, x in enumerate(plays, 1))
+        Group(Scene.STRUCK_OUT, tuple(Spot(x, order) for order, x in enumerate(plays, 1)))
         for plays in halves.values()
         if _all_struck_out(plays)
     ]
@@ -74,9 +91,9 @@ def _all_struck_out(plays: Sequence[PlateAppearance]) -> bool:
     )
 
 
-def worth_going_on(spots: Sequence[Spot], pitches: Sequence[Pitch]) -> bool:
-    """この打席を読んだあとも、並びの続きを読むか。4球以上なら、もうイマキュレートイニングではない。"""
-    return len(spots) > 1 and len(pitches) == LEAST_TO_STRIKE_OUT
+def worth_going_on(scene: Scene, pitches: Sequence[Pitch]) -> bool:
+    """この打席を読んだあとも、場面の続きを読むか。4球以上なら、もうイマキュレートイニングではない。"""
+    return scene is Scene.STRUCK_OUT and len(pitches) == LEAST_TO_STRIKE_OUT
 
 
 def same_name(known: str, shown: str) -> bool:
@@ -90,8 +107,7 @@ def same_name(known: str, shown: str) -> bool:
 
 def agrees(found: AtBat, game: GameRecord, spot: Spot) -> bool:
     """NPB公式の打席と同じ打者と投手で、最後の球まであるか。違えば使わない。"""
-    names = {x.player_id: x.name for x in game.batting}
-    names |= {x.player_id: x.name for x in game.pitching}
+    names = player_names(game)
     play = spot.play
     return (
         same_name(names.get(play.batter_id, ""), found.batter)

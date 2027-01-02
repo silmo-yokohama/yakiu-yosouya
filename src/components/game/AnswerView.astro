@@ -1,11 +1,12 @@
 ---
-// 仕様: SCR-game, PRC-results
+// 仕様: SCR-game, PRC-results, PRC-pitches
 // 試合後の言い訳と、予想のどこが当たったか
 import Character from "../Character.astro";
 import Prose from "../Prose.astro";
 import { seerFace } from "../../domain/faces";
 import { answerName, markOf } from "../../domain/games";
 import type { Game, Result } from "../../domain/site";
+import { ORIGINS } from "../../domain/sources";
 
 interface Props {
   game: Game;
@@ -44,6 +45,16 @@ const predicted = game.prediction?.score;
       </ul>
     )}
     {writing?.body && <Prose text={writing.body.text} />}
+    {writing?.extra && (
+      <aside>
+        <h3>おまけの一言</h3>
+        <Prose text={writing.extra.text} />
+        <p class="source">
+          1球ごとの記録:{" "}
+          <a href={ORIGINS.sportsnavi.url}>{ORIGINS.sportsnavi.name}</a>
+        </p>
+      </aside>
+    )}
     {!writing && (
       <p>
         今日は文章の用意ができていないので、
@@ -90,5 +101,14 @@ const predicted = game.prediction?.score;
     font-size: 28px;
     font-weight: 900;
     line-height: 1.15;
+  }
+  aside {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 2.5px dashed var(--ink);
+  }
+  .source {
+    margin-top: 6px;
+    font-size: 12px;
   }
 </style>

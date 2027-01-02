@@ -19,11 +19,13 @@ from yakiu.writer.ask import Pen, UnusableReplyError
 from yakiu.writer.check import DroppedWritingError
 from yakiu.writer.compose import (
     CommentBrief,
+    ExtraBrief,
     Matchup,
     PredictionBrief,
     ResultBrief,
     Today,
     comment,
+    extra,
     predict,
     review,
 )
@@ -351,6 +353,29 @@ def test_言い訳は500字まで() -> None:
     claude = ScriptedClaude(_result(body=_cited("あ" * 501)), _result(), CLEAN)
     review(Pen(claude.client, Book()), RESULT)
     assert "500字まで" in _sent(claude, 1)
+
+
+PITCHES = (Fact("f1", "最後の球はフォーク、138km", frozenset({Source.NPB, Source.SPORTSNAVI})),)
+EXTRA = ExtraBrief(MATCHUP, PITCHES, "すまん、外した")
+
+
+@pytest.mark.parametrize("cited", [("f1",), ()])
+def test_おまけの一言には必ずスポーツナビの印が付く(cited: tuple[str, ...]) -> None:
+    claude = ScriptedClaude({"extra": _cited("あのフォークは打てん", *cited)}, CLEAN)
+    assert extra(Pen(claude.client, Book()), EXTRA) == Line(
+        "あのフォークは打てん", PITCHES[0].sources
+    )
+    assert "すまん、外した" in _sent(claude, 0)
+
+
+@pytest.mark.parametrize(
+    ("text", "found"), [("150kmや", "「150」が"), (f"138km{'あ' * 80}", "80字まで")]
+)
+def test_おまけの一言も数字と長さを確かめる(text: str, found: str) -> None:
+    good = {"extra": _cited("138kmやぞ", "f1")}
+    claude = ScriptedClaude({"extra": _cited(text, "f1")}, good, CLEAN)
+    extra(Pen(claude.client, Book()), EXTRA)
+    assert found in _sent(claude, 1)
 
 
 @pytest.mark.parametrize(

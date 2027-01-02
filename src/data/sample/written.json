@@ -445,6 +445,10 @@
               "text": "ワイの読みどおりや\n点は入らんかったけどな",
               "sources": ["npb"]
             },
+            "extra": {
+              "text": "架空の見本の138kmや",
+              "sources": ["npb", "sportsnavi"]
+            },
             "fans": {
               "home": {
                 "text": "勝ったからヨシ",
@@ -672,6 +676,6 @@
   "switches": {
     "npb": true,
     "basement": false,
-    "sportsnavi": false
+    "sportsnavi": true
   }
 }

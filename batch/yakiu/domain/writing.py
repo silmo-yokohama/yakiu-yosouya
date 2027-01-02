@@ -167,6 +167,8 @@ class ResultWriting:
     body: Line
     fan_home: Line
     fan_visitor: Line
+    # 1球ごとの記録で足す「おまけの一言」。材料がなければ空
+    extra: Line | None = None
 
 
 def sources_of(facts: Sequence[Fact], cited: Sequence[str]) -> frozenset[Source]:

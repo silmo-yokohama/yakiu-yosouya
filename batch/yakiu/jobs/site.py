@@ -230,7 +230,12 @@ def result_of(game: GameRecord, stored: Stored, at: datetime) -> Json | None:
             )
         ),
         "writing": writing
-        and {**{x: writing[x] for x in ("headline", "points", "body")}, "fans": _fans(writing)},
+        and {
+            **{x: writing[x] for x in ("headline", "points", "body")},
+            # 項目を足す前に残した答え合わせにはない
+            "extra": writing.get("extra"),
+            "fans": _fans(writing),
+        },
     }
 
 

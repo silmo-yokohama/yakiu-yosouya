@@ -16,6 +16,7 @@ from yakiu.domain.pick import MANY_RUNS, REVERSE_BELOW, REVERSE_MATERIALS
 from yakiu.domain.writing import Fact
 from yakiu.writer.style import (
     COMMENT_LIMIT,
+    EXTRA_LIMIT,
     PREDICTION_LIMIT,
     RESULT_LIMIT,
     Passage,
@@ -130,6 +131,17 @@ body か fan_home、fan_visitor で、いちばん珍しいものに触れる
 読みの外れの認め方、場面の切り出し方、ほめ方、締め方を、どれも変える。\
 中の選手、数字、出来事は、この試合の文に使わない
 - body では、いちばん大事な所を *星印* で囲める。1つの段落に1か所まで。行をまたがない
+"""
+
+EXTRA_ROLE = f"""{_VOICE}
+# 頼みごと
+終わった1試合の答え合わせに付ける「おまけの一言」を、{EXTRA_LIMIT}字以内で1つ書く。
+
+- 材料は、投げた球の記録。その中のいちばん面白い話を1つだけ話す
+- 球の話なら、球種か球速を入れる。イマキュレートイニングの話なら、そのすごさを話す
+- 打たれた投手も、打ち取られた打者も責めない
+- 「すぐ上に出る言い訳」は、同じ話の繰り返しを避けるためだけに見る。\
+中の数字と出来事を、この文に使わない
 """
 
 COMMENT_ROLE = f"""{_VOICE}

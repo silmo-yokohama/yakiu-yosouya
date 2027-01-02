@@ -7,7 +7,9 @@ from tests.records import batting, nine, pitching, record
 from yakiu.domain.game import GameRecord, InningRuns, Kind, PlateAppearance, Side
 from yakiu.domain.pitches import (
     AtBat,
+    Group,
     Pitch,
+    Scene,
     Spot,
     agrees,
     same_name,
@@ -41,12 +43,16 @@ def _game(*plays: tuple[PlateAppearance, ...], score: tuple[int, int] = (0, 0)) 
 
 def test_決勝点の打席をその回の何人目かと一緒に選ぶ() -> None:
     plays = _plays(Side.HOME, 7, Kind.DOUBLE, HIT, OUT, rbi=1)
-    assert spots_to_read(_game(plays, score=(1, 0))) == ((Spot(plays[1], 2),),)
+    assert spots_to_read(_game(plays, score=(1, 0))) == (
+        Group(Scene.DECIDING, (Spot(plays[1], 2),)),
+    )
 
 
 def test_三者連続三振の回は3打席を順に選ぶ() -> None:
     plays = _plays(Side.VISITOR, 3, K, K, K)
-    assert spots_to_read(_game(plays)) == (tuple(Spot(x, i) for i, x in enumerate(plays, 1)),)
+    assert spots_to_read(_game(plays)) == (
+        Group(Scene.STRUCK_OUT, tuple(Spot(x, i) for i, x in enumerate(plays, 1))),
+    )
 
 
 @pytest.mark.parametrize(
@@ -66,10 +72,14 @@ def test_イマキュレートイニングになりえない回は読まない(
     assert spots_to_read(_game(plays)) == ()
 
 
-@pytest.mark.parametrize(("pitches", "going"), [(3, True), (4, False)])
-def test_4球以上使った打席が出たら続きを読まない(pitches: int, *, going: bool) -> None:
-    spots = [Spot(x, i) for i, x in enumerate(_plays(Side.HOME, 1, K, K, K), 1)]
-    assert worth_going_on(spots, [Pitch("", None)] * pitches) is going
+@pytest.mark.parametrize(
+    ("scene", "pitches", "going"),
+    [(Scene.STRUCK_OUT, 3, True), (Scene.STRUCK_OUT, 4, False), (Scene.DECIDING, 3, False)],
+)
+def test_4球以上使った打席が出たら続きを読まない(
+    scene: Scene, pitches: int, *, going: bool
+) -> None:
+    assert worth_going_on(scene, [Pitch("", None)] * pitches) is going
 
 
 @pytest.mark.parametrize(
