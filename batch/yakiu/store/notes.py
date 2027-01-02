@@ -44,7 +44,7 @@ def save_stories(
     database: Database, game_id: str, stories: Sequence[Story], found_on: date
 ) -> None:
     """1試合の因縁を、渡したものに入れ替える。空なら、前の分を消す。"""
-    body = [{x: y for x, y in asdict(one).items() if x != "game_id"} for one in stories]
+    body = [_body(one) for one in stories]
     with transaction(database) as cursor:
         if not stories:
             cursor.execute("DELETE FROM stories WHERE game_id = %s", (game_id,))
@@ -71,13 +71,12 @@ def stories_of(database: Database, game_id: str) -> tuple[Story, ...]:
 
 def save_kpt(database: Database, one: Kpt, game_date: date, written_on: date) -> None:
     """反省を残す。書き直すと、新しい方になる。"""
-    body = {x: y for x, y in asdict(one).items() if x != "game_id"}
     with transaction(database) as cursor:
         cursor.execute(
             "INSERT INTO kpts (game_id, game_date, written_on, body) VALUES (%s, %s, %s, %s) "
             "ON CONFLICT (game_id) DO UPDATE SET written_on = excluded.written_on, "
             "body = excluded.body",
-            (one.game_id, game_date, written_on, json.dumps(body, ensure_ascii=False)),
+            (one.game_id, game_date, written_on, json.dumps(_body(one), ensure_ascii=False)),
         )
 
 
@@ -89,3 +88,8 @@ def without_kpt(database: Database) -> Mapping[str, date]:
             "ON k.game_id = r.game_id WHERE k.game_id IS NULL"
         )
         return {str(x[0]): day_of(x[1]) for x in cursor.fetchall()}
+
+
+def _body(one: Kpt | Story) -> dict[str, object]:
+    """試合の番号は行の鍵にあるので、中身には入れない。"""
+    return {x: y for x, y in asdict(one).items() if x != "game_id"}

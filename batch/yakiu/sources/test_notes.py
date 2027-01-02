@@ -2,6 +2,7 @@
 # 設計: ARC-notes, ARC-guards
 # 架空の見本。選手、番号、報道は、どれも作り物
 import json
+from collections import Counter
 from datetime import date
 from http.client import IncompleteRead
 from unittest.mock import Mock
@@ -27,6 +28,7 @@ KPT: dict[str, object] = {
 }
 
 TODAY = "2031-05-04-db-c-05"
+NEXT_GAME = "2031-05-04-t-g-05"
 STORY: dict[str, object] = {
     "gameId": TODAY,
     "fact": "見本太郎は2029年に首位打者、去年までの相手と対戦",
@@ -36,7 +38,9 @@ STORY: dict[str, object] = {
 
 def _read(body: object) -> Notes:
     text = json.dumps(body, ensure_ascii=False).encode()
-    notes = read_notes(text, DAY, players={"90000001", "90000002"}, games={GAME}, playing={TODAY})
+    notes = read_notes(
+        text, DAY, players={"90000001", "90000002"}, games={GAME}, playing={TODAY, NEXT_GAME}
+    )
     assert notes is not None
     return notes
 
@@ -299,4 +303,15 @@ def test_因縁は同じ文をまとめ先に書かれた8つまで使う() -> N
     notes = _read(_file(stories=rows))
     assert len(notes.stories) == 8
     assert notes.stories[-1].fact == "架空の因縁その6"
+    assert notes.dropped == 2
+
+
+def test_因縁の上限と重なりは試合ごとに数える() -> None:
+    rows = [
+        {**STORY, "gameId": game_id, "fact": f"架空の因縁その{x}"}
+        for game_id in (TODAY, NEXT_GAME)
+        for x in range(9)
+    ]
+    notes = _read(_file(stories=rows))
+    assert Counter(x.game_id for x in notes.stories) == {TODAY: 8, NEXT_GAME: 8}
     assert notes.dropped == 2
