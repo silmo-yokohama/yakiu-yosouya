@@ -22,7 +22,14 @@ from yakiu.domain.game import (
     Status,
 )
 from yakiu.domain.lineup import Batter
-from yakiu.domain.materials import Materials, innings_text, lineup_rows, materials_of, rate_text
+from yakiu.domain.materials import (
+    Materials,
+    day_text,
+    innings_text,
+    lineup_rows,
+    materials_of,
+    rate_text,
+)
 from yakiu.domain.odds import score_odds
 
 KEY = GameKey(OPENING + timedelta(days=70), "db", "c", 9)
@@ -201,6 +208,20 @@ def test_相手の先発がまだなら対戦なしにする() -> None:
     plan = replace(PLAN, starters=())
     rows = lineup_rows(plan, {Side.HOME: [Batter("選手1", "選手1", doubtful=False)]}, [])
     assert rows[Side.HOME][0].versus_starter == "対戦なし"
+
+
+def test_抜けた選手にだけ理由か確認できずを付ける() -> None:
+    day = KEY.game_date - timedelta(days=1)
+    moves = (
+        RosterMove(day, "db", MoveKind.REMOVED, "1", "見本 太郎", "投手", "右ひじの張り"),
+        RosterMove(day, "db", MoveKind.REMOVED, "2", "見本 次郎", "捕手"),
+        RosterMove(day, "db", MoveKind.REGISTERED, "3", "見本 三郎", "投手"),
+    )
+    when = day_text(day)
+    assert (
+        f"見本 太郎（投手）を{when}に抹消（報道による理由: 右ひじの張り）、"
+        f"見本 次郎（捕手）を{when}に抹消（理由は確認できず）、見本 三郎（投手）を{when}に登録"
+    ) in _texts(_materials(moves=moves)).splitlines()[-1]
 
 
 def test_公示は直近1週間だけを載せる() -> None:

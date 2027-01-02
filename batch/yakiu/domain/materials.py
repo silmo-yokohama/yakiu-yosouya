@@ -1,4 +1,4 @@
-# 仕様: PRC-materials, PRC-pick, PRC-estimate
+# 仕様: PRC-materials, PRC-notes, PRC-pick, PRC-estimate
 """前の日までの記録から、1試合ぶんの判断材料を、数字の入った短い文と図にまとめる。
 
 AI に計算させないため、文に出す数字は全部ここで出す。数字の後ろには、必ず言葉を付ける。
@@ -535,12 +535,19 @@ def _move_facts(plan: DayPlan, moves: Iterable[RosterMove]) -> Iterator[_Finding
     words = {MoveKind.REGISTERED: "登録", MoveKind.REMOVED: "抹消"}
     for _, team in _sides(plan):
         each = "、".join(
-            f"{x.name}（{x.position}）を{day_text(x.move_date)}に{words[x.kind]}"
+            f"{x.name}（{x.position}）を{day_text(x.move_date)}に{words[x.kind]}{_why(x)}"
             for x in recent
             if x.team == team
         )
         if each:
-            yield _Finding(f"{_name(team)}の公示: {each}。理由は確認できず")
+            yield _Finding(f"{_name(team)}の公示: {each}")
+
+
+def _why(move: RosterMove) -> str:
+    """抜けた理由。報道で分かったものだけを事実として書く。"""
+    if move.kind is not MoveKind.REMOVED:
+        return ""
+    return f"（報道による理由: {move.reason}）" if move.reason else "（理由は確認できず）"
 
 
 def renumbered(facts: Iterable[Fact]) -> tuple[Fact, ...]:

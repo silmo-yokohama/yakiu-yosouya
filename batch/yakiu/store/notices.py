@@ -1,5 +1,5 @@
-# 仕様: PRC-materials, PRC-replay
-# 設計: DAT-starters, DAT-moves
+# 仕様: PRC-materials, PRC-notes, PRC-replay
+# 設計: DAT-starters, DAT-moves, DAT-absences
 """予告先発と公示を書く、読む。"""
 
 from collections.abc import Iterable
@@ -58,13 +58,15 @@ def save_moves(database: Database, moves: Iterable[RosterMove]) -> None:
 
 
 def moves_between(database: Database, first: date, before: date) -> tuple[RosterMove, ...]:
-    """first から before の前の日までの公示。"""
+    """first から before の前の日までの公示。抜けた理由は、before の朝までに分かった分だけ。"""
     with transaction(database) as cursor:
         cursor.execute(
-            "SELECT move_date, team, kind, player_id, name, position FROM roster_moves "
-            "WHERE move_date >= %s AND move_date < %s "
-            "ORDER BY move_date, team, kind, player_id",
-            (first, before),
+            "SELECT m.move_date, m.team, m.kind, m.player_id, m.name, m.position, a.fact "
+            "FROM roster_moves m LEFT JOIN absence_reasons a ON m.kind = %s "
+            "AND a.player_id = m.player_id AND a.removed_on = m.move_date AND a.found_on <= %s "
+            "WHERE m.move_date >= %s AND m.move_date < %s "
+            "ORDER BY m.move_date, m.team, m.kind, m.player_id",
+            (MoveKind.REMOVED.value, before, first, before),
         )
         rows = cursor.fetchall()
     moves = []
@@ -80,6 +82,7 @@ def moves_between(database: Database, first: date, before: date) -> tuple[Roster
                 player_id=str(row[3]),
                 name=str(row[4]),
                 position=str(row[5]),
+                reason="" if row[6] is None else str(row[6]),
             )
         )
     return tuple(moves)
