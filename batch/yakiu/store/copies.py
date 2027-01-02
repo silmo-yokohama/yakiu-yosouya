@@ -12,9 +12,11 @@ if TYPE_CHECKING:
     from types_boto3_ssm import SSMClient
 
 ENCODING = "utf-8"
-# 組み立ての側（infra/build/data.mjs）も、この2つの名前で読む
+# 組み立ての側（infra/build/data.mjs）も、この3つの名前で読む
 SITE_FILE = "site.json"
 SWITCHES_FILE = "switches.json"
+# 次の朝の予定タスクに頼むこと（ARC-notes）
+ROUTINE_FILE = "routine.json"
 
 
 class Body(Protocol):

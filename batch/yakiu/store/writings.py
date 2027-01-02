@@ -1,5 +1,5 @@
 # 仕様: PRC-morning, PRC-results, PRC-standings, PRC-replay
-# 設計: DAT-predictions, DAT-reviews, DAT-comments
+# 設計: DAT-predictions, DAT-reviews, DAT-comments, DAT-kpts
 """公開した予想、答え合わせ、順位表の一言を書く、読む。"""
 
 import json
@@ -94,13 +94,14 @@ def _plain(value: object) -> object:
 
 
 def clear_day(database: Database, here: Place, day: date) -> None:
-    """その日の予想、答え合わせ、一言を消す。公開しない再生でだけ使う（PRC-replay）。"""
+    """その日の予想、答え合わせ、反省、一言を消す。公開しない再生でだけ使う（PRC-replay）。"""
     if here is Place.PRODUCTION:
         message = "公開した予想は消さない"
         raise PermissionError(message)
     with transaction(database) as cursor:
         cursor.execute("DELETE FROM predictions WHERE game_date = %s", (day,))
         cursor.execute("DELETE FROM reviews WHERE game_date = %s", (day,))
+        cursor.execute("DELETE FROM kpts WHERE game_date = %s", (day,))
         cursor.execute("DELETE FROM league_comments WHERE comment_date = %s", (day,))
 
 

@@ -1,5 +1,5 @@
 # 仕様: PRC-stop
-# 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments
+# 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences, DAT-kpts
 """検証環境に写した記録と、そこから作った予想や文を全部消す。本番では使わない。"""
 
 from yakiu.domain.usage import Place
@@ -13,6 +13,7 @@ _TABLES = (
     "starters",
     "predictions",
     "reviews",
+    "kpts",
     # 途中で止まっても続きから消せるように、試合の行は最後にする
     "games",
 )
@@ -25,6 +26,7 @@ def forget_records(database: Database, here: Place) -> None:
         raise PermissionError(message)
     with transaction(database) as cursor:
         cursor.execute("DELETE FROM league_comments")
+        cursor.execute("DELETE FROM absence_reasons")
         cursor.execute("SELECT game_id FROM games")
         games = [str(row[0]) for row in cursor.fetchall()]
         cursor.execute("SELECT DISTINCT move_date FROM roster_moves")

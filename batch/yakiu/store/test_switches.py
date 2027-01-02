@@ -4,7 +4,7 @@ import pytest
 
 from tests.samples import MemoryDatabase
 from yakiu.domain.source import Source
-from yakiu.store.switches import is_enabled, set_enabled
+from yakiu.store.switches import is_enabled, set_enabled, switches_of
 
 
 def test_件がなければ止まっている() -> None:
@@ -14,6 +14,7 @@ def test_件がなければ止まっている() -> None:
 def test_取得元ごとに入れて切れる() -> None:
     database = MemoryDatabase()
     set_enabled(database, Source.NPB, enabled=True)
+    assert switches_of(database) == {Source.NPB: True, Source.BASEMENT: False}
     assert is_enabled(database, Source.NPB)
     assert not is_enabled(database, Source.BASEMENT)
     set_enabled(database, Source.NPB, enabled=False)

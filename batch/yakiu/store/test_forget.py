@@ -1,5 +1,5 @@
 # 仕様: PRC-stop
-# 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments
+# 設計: DAT-games, DAT-moves, DAT-predictions, DAT-reviews, DAT-comments, DAT-absences, DAT-kpts
 from dataclasses import replace
 from datetime import timedelta
 
@@ -13,7 +13,9 @@ from yakiu.sources.npb_box import read_box
 from yakiu.store.database import transaction
 from yakiu.store.forget import forget_records
 from yakiu.store.games import last_day, save_game
+from yakiu.store.notes import save_absence, save_kpt
 from yakiu.store.notices import save_moves, save_starters
+from yakiu.store.test_notes import KPT, REASON
 from yakiu.store.test_writings import LINE, NOW, PREDICTION
 from yakiu.store.writings import Review, save_comment, save_prediction, save_review
 
@@ -41,9 +43,11 @@ def test_写した記録の表が全部空になる() -> None:
         save_starters(database, [Starter(game_id, Side.HOME, "見本 太郎", "1")])
         save_prediction(database, replace(PREDICTION, game_id=game_id), NOW)
         save_review(database, Review(game_id, DAY, Mark.MISS, None), NOW)
+        save_kpt(database, replace(KPT, game_id=game_id), DAY, DAY)
         day = DAY + timedelta(days=number)
         save_moves(database, [RosterMove(day, "db", MoveKind.REGISTERED, "1", "見本 太郎", "投手")])
     save_comment(database, "central", DAY, LINE)
+    save_absence(database, REASON, DAY, DAY)
     # 空の表があると、消し忘れても気づけない
     assert all(_counts(database).values()), _counts(database)
     forget_records(database, Place.STAGING)
