@@ -13,9 +13,7 @@ setting() {
 }
 url="$(setting site-url)"
 password="$(setting site-password)"
-echo "::add-mask::${url}"
-echo "::add-mask::$(cut -d/ -f3 <<<"${url}")"
-echo "::add-mask::${password}"
+mask_site "${url}" "${password}"
 
 expect() {
   local name="$1" wanted="$2" got="$3"
@@ -28,7 +26,7 @@ expect() {
 # 作ったばかりの住所は、引けるまで少しかかる
 status() { curl --retry 5 --retry-all-errors -s -o /dev/null -w '%{http_code}' --max-time 30 "$@"; }
 # 合言葉は、動いているコマンドの一覧に出ないよう、標準入力で渡す
-status_with() { status -K - "${url}" <<<"user = \"fan:$1\""; }
+status_with() { status -K - "${url}" <<<"user = \"${site_user}:$1\""; }
 
 expect "合言葉なし" 401 "$(status "${url}")"
 expect "違う合言葉" 401 "$(status_with wrong)"
@@ -41,7 +39,7 @@ done
 # まだ何も置いていない環境は404になる
 expect "正しい合言葉" "200|404" "${answer}"
 
-bucket="$(program_setting "${place}" SITE_BUCKET)"
+bucket="$(program_setting "${place}" build SITE_BUCKET)"
 expect "S3 を直接" 403 "$(status "https://${bucket}.s3.${AWS_REGION}.amazonaws.com/index.html")"
 for name in batch build; do
   urls="$(aws lambda list-function-url-configs --function-name "$(program_name "${place}" "${name}")" --query 'length(FunctionUrlConfigs)' --output text)"

@@ -15,7 +15,7 @@ source "${here}/common.sh"
 # 当て終えた infra.yml が、もう一度ここを呼ぶ。検証環境は、release の設定を当てる道がないので見ない
 applied_mark() {
   local bucket
-  bucket="$(program_setting prod CODE_BUCKET)" && aws s3 cp --only-show-errors "$(mark_address "${bucket}")" -
+  bucket="$(program_setting prod build CODE_BUCKET)" && aws s3 cp --only-show-errors "$(mark_address "${bucket}")" -
 }
 if [ "${place}" = prod ]; then
   if ! applied="$(applied_mark 2>&1)"; then
@@ -29,7 +29,7 @@ if [ "${place}" = prod ]; then
   fi
 fi
 
-bucket="$(program_setting "${place}" CODE_BUCKET)"
+bucket="$(program_setting "${place}" build CODE_BUCKET)"
 for name in batch build; do
   key="$(program_key "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "${name}")"
   function="$(program_name "${place}" "${name}")"
