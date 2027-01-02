@@ -2,7 +2,13 @@
 // 有利不利の表、文の分け方、数字の書き方
 import { expect, test } from "vitest";
 
-import { averageText, savingsText, scoreText, signed } from "./format";
+import {
+  averageText,
+  isWideScore,
+  savingsText,
+  scoreText,
+  signed,
+} from "./format";
 import { linePoints } from "./line-figure";
 import { materialBoard } from "./materials";
 import type { Material } from "./site";
@@ -99,4 +105,10 @@ test("折れ線は、いちばん大きい値がいちばん上に来る", () =>
 
 test("負の数が混ざっても、折れ線が図の外に出ない", () => {
   expect(linePoints([1, -5]).map((point) => point.y)).toEqual([38, 122]);
+});
+
+test("どちらかが2桁の点なら、字を小さくする", () => {
+  expect(isWideScore({ home: 9, visitor: 9 })).toBe(false);
+  expect(isWideScore({ home: 10, visitor: 0 })).toBe(true);
+  expect(isWideScore({ home: 0, visitor: 10 })).toBe(true);
 });

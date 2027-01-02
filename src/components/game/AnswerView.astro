@@ -14,6 +14,7 @@ interface Props {
 }
 const { game, result } = Astro.props;
 const { writing, lineupHits } = result;
+const mark = markOf(game);
 const predicted = game.prediction?.score;
 const LINEUP = 9;
 ---
@@ -22,7 +23,7 @@ const LINEUP = 9;
   <div class="wrap">
     <div class="head">
       <div>
-        <h2>{answerName(markOf(game))}</h2>
+        <h2>{answerName(mark)}</h2>
         {writing?.headline && <p class="headline">{writing.headline.text}</p>}
       </div>
       {predicted && (
@@ -48,7 +49,7 @@ const LINEUP = 9;
     {!writing && (
       <p>
         今日は文章の用意ができていないので、
-        {game.prediction?.score ? "結果と採点" : "結果"}だけを出しています
+        {mark ? "結果と採点" : "結果"}だけを出しています
       </p>
     )}
     {lineupHits && (

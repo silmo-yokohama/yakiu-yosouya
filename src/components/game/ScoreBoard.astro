@@ -4,7 +4,7 @@
 import TeamTag from "../TeamTag.astro";
 import ChanceBar from "./ChanceBar.astro";
 import { clock } from "../../domain/dates";
-import { scoreText } from "../../domain/format";
+import { isWideScore, scoreText } from "../../domain/format";
 import {
   boardKicker,
   finalOf,
@@ -34,8 +34,7 @@ const final = finalOf(game);
 const answered = final !== null;
 const kicker = boardKicker(game);
 const score = final?.score ?? prediction?.score ?? null;
-// 2桁の点は、同じ大きさではスマホの幅に収まらない
-const wide = score !== null && Math.max(score.home, score.visitor) > 9;
+const wide = score !== null && isWideScore(score);
 ---
 
 <div class="board">
@@ -131,12 +130,13 @@ const wide = score !== null && Math.max(score.home, score.visitor) > 9;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 12px;
+    gap: min(12px, 2.5vw);
     line-height: 1;
   }
   .score b {
     flex: none;
-    font: 700 92px/1 var(--number);
+    /* 長い球団名どうしでも、札が点に重ならない大きさ */
+    font: 700 min(92px, 22vw) / 1 var(--number);
     white-space: nowrap;
   }
   .score i {
@@ -147,7 +147,7 @@ const wide = score !== null && Math.max(score.home, score.visitor) > 9;
       gap: 8px;
     }
     .score.wide b {
-      font-size: 62px;
+      font-size: min(62px, 14vw);
     }
     .score.wide i {
       font-size: 36px;
