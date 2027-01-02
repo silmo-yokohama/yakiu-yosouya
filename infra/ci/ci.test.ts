@@ -532,3 +532,50 @@ describe("infra.yml の承認の仕掛け", () => {
     );
   });
 });
+
+describe("合言葉のメール", () => {
+  /** changed は、合言葉を最後に変えた時刻 */
+  function mail(changed: Date, confirmed = "1") {
+    command(
+      "aws",
+      `case "$*" in
+  *site-password*) echo '{"Parameter":{"Value":"架空の合言葉","LastModifiedDate":"${changed.toISOString()}"}}' ;;
+  *site-url*) echo '{"Parameter":{"Value":"https://sample.example/"}}' ;;
+  *get-function-configuration*) echo topic ;;
+  *get-topic-attributes*) echo ${confirmed} ;;
+  *publish*) for word in "$@"; do case "$word" in file://*) cp "\${word#file://}" "${folder}/sent" ;; esac; done ;;
+esac`,
+    );
+    const result = run("mail-site.sh", ["stg"]);
+    const sent = join(folder, "sent");
+    return {
+      ...result,
+      sent: existsSync(sent) ? readFileSync(sent, "utf8") : undefined,
+    };
+  }
+  /** 隠す印の行は、GitHub が記録に出さない */
+  const shown = (text: string) =>
+    text
+      .split("\n")
+      .filter((line) => !line.startsWith("::add-mask::"))
+      .join("\n");
+
+  it("変わった回は、押すだけで開く住所を送り、記録には出さない", () => {
+    const { status, stdout, stderr, sent } = mail(new Date());
+    expect(status).toBe(0);
+    expect(sent).toContain("https://fan:架空の合言葉@sample.example/");
+    expect(shown(stdout) + stderr).not.toMatch(/架空の合言葉|sample\.example/);
+  });
+
+  it("変わっていない回は送らない", () => {
+    const { status, sent } = mail(new Date(Date.now() - 2 * 3600 * 1000));
+    expect(status).toBe(0);
+    expect(sent).toBeUndefined();
+  });
+
+  it("宛先が確かめられていなければ、送らずに失敗にする", () => {
+    const { status, sent } = mail(new Date(), "0");
+    expect(status).toBe(1);
+    expect(sent).toBeUndefined();
+  });
+});

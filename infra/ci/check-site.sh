@@ -32,8 +32,14 @@ status_with() { status -K - "${url}" <<<"user = \"fan:$1\""; }
 
 expect "合言葉なし" 401 "$(status "${url}")"
 expect "違う合言葉" 401 "$(status_with wrong)"
+# 変えたばかりの合言葉は、世界中の入口に行き渡るまで少しかかる。3分まで待つ
+for _ in {1..18}; do
+  answer="$(status_with "${password}")"
+  [ "${answer}" = 401 ] || break
+  sleep 10
+done
 # まだ何も置いていない環境は404になる
-expect "正しい合言葉" "200|404" "$(status_with "${password}")"
+expect "正しい合言葉" "200|404" "${answer}"
 
 bucket="$(program_setting "${place}" SITE_BUCKET)"
 expect "S3 を直接" 403 "$(status "https://${bucket}.s3.${AWS_REGION}.amazonaws.com/index.html")"

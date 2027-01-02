@@ -3,13 +3,15 @@
 
 # ---- 合言葉 ----
 
-# 英小文字と数字だけで16文字。スマホで打てて、総当たりでは当たらない長さ
+# 検証環境は数字6桁。スマホで打ちやすくする。総当たりは下の too-many-requests で遅くする
+# 本番は英小文字と数字で16文字
 resource "random_password" "site" {
-  length  = 16
+  length  = var.place == "stg" ? 6 : 16
+  lower   = var.place != "stg"
   upper   = false
   special = false
 
-  # 合言葉を入れ替えるときは、この数を1つ増やす
+  # 合言葉を入れ替えるときは、この数を1つ増やす。両方の環境で変わり、メールで届く（infra/ci/mail-site.sh）
   keepers = { version = 1 }
 }
 

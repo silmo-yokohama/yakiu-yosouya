@@ -57,7 +57,9 @@ main に入ると本番が、`release/` で始まるブランチに push する�
 
 ## サイトの住所と合言葉を見る
 
-SilMo さんが、AWS の画面で見る。合言葉はチャット、PR、記録に書かない。
+合言葉が変わると、住所、ユーザー名、合言葉が SilMo さんへメールで届く。件名は `yakiu-stg site` か `yakiu-prod site`。合言葉はチャット、PR、記録に書かない。
+
+メールがないときは、SilMo さんが AWS の画面で見る。
 
 1. [東京のパラメータストア](https://ap-northeast-1.console.aws.amazon.com/systems-manager/parameters?region=ap-northeast-1) を開く
 2. 本番は `/yakiu/prod/site-url`、検証環境は `/yakiu/stg/site-url` を押し、住所を写す
@@ -66,7 +68,7 @@ SilMo さんが、AWS の画面で見る。合言葉はチャット、PR、記�
 
 ## 合言葉を入れ替える
 
-[site.tf](../../infra/site.tf) の `keepers` の数を1つ増やす PR を出し、[構成を変える](#構成を変える) のとおり当てる。両方の環境の合言葉が変わる。
+[site.tf](../../infra/site.tf) の `keepers` の数を1つ増やす PR を出し、[構成を変える](#構成を変える) のとおり当てる。両方の環境の合言葉が変わり、メールで届く。入口の確かめで止まったときは、1時間のうちに当て直すと届く。
 
 ## 手で動かす
 
