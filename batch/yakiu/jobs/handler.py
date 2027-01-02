@@ -16,6 +16,7 @@ from yakiu.sources.fetch import NpbPages
 from yakiu.store.clusters import read_clusters
 from yakiu.store.connect import connect
 from yakiu.store.usage import read_usage
+from yakiu.writer import claude
 
 # 読めるかを見る仕事で取るのは1枚だけ
 PROBE_PAGES = 1
@@ -38,6 +39,12 @@ def handler(event: Event, _context: object) -> Answer:
             for place in Place
         }
 
+    def ask_claude() -> tuple[int, int]:
+        # 番号は、手で置く（docs/operations/runbook.md）
+        ids = claude.read_ids(boto3.client("ssm"), f"/yakiu/{here}/claude-ids")
+        usage = claude.check(claude.connect(boto3.client("sts"), ids)).usage
+        return usage.input_tokens, usage.output_tokens
+
     def alert(subject: str, text: str) -> None:
         # SNS の件名は英数字だけなので、日本語は本文に入れる
         boto3.client("sns").publish(
@@ -52,6 +59,7 @@ def handler(event: Event, _context: object) -> Answer:
                 connect=lambda: connect(boto3.client("dsql"), mine, region),
             ),
             fetch=NpbPages(PROBE_PAGES, time.sleep),
+            ask_claude=ask_claude,
             alert=alert,
             today=now.astimezone(ZoneInfo("Asia/Tokyo")).date(),
         ),

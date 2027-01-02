@@ -114,7 +114,8 @@ Astro の側（`src/`）:
 
 ### Claude API
 
-- **つなぎ方:** `writer` の層から呼ぶ。鍵の文字は作らず、Lambda の役割を身分証にする（Workload Identity Federation）
+- **つなぎ方:** `writer` の層から呼ぶ。鍵の文字は作らず、Lambda の役割を身分証にする（Workload Identity Federation）。作りは [claude.py](../../batch/yakiu/writer/claude.py)
+- **つなぐ先の番号:** 組織、つなぐ決まり、書き手、作業場所の4つ。鍵ではないが公開の記録に出さず、環境ごとに AWS のパラメータストアに手で置く（[手順](../operations/runbook.md#claude-api-につなぐ番号を置く)）
 - **本物で通らなかったとき:** 鍵を1つ作り、AWS のパラメータストアに置く
 - **渡すもの:** 計算の終わった数字と、傾向のまとめ。AI に計算はさせない
 - **落ちているとき:** 判断材料と計算の結果だけを出す

@@ -30,6 +30,8 @@ class Desk:
 
     gate: Gate
     fetch: Callable[[str], str]
+    # Claude API を1回呼び、入れた量と出た量（トークン）を返す
+    ask_claude: Callable[[], tuple[int, int]]
     # 件名と中身を、メールで知らせる
     alert: Callable[[str, str], None]
     today: date
@@ -66,11 +68,18 @@ def _probe(desk: Desk, _: Event) -> Answer:
     return {"文字の数": len(desk.fetch(schedule_path(desk.today.replace(month=month, day=1))))}
 
 
+def _claude(desk: Desk, _: Event) -> Answer:
+    """鍵なしで Claude API を呼べるかを見る。返った文は返さない。"""
+    given, written = desk.ask_claude()
+    return {"入れた量": given, "出た量": written}
+
+
 JOBS: Mapping[str, Callable[[Desk, Event], Answer]] = {
     "migrate": _migrate,
     "usage": _usage,
     "switch": _switch,
     "probe": _probe,
+    "claude": _claude,
 }
 
 

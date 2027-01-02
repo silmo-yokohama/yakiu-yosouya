@@ -28,6 +28,7 @@ class Office:
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database),
             fetch=self.fetch,
+            ask_claude=lambda: (20, 5),
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
             today=today,
         )
@@ -97,6 +98,11 @@ def test_検証環境からは取得元を読みに行かない() -> None:
     with pytest.raises(PermissionError):
         run(office.desk, {"job": "probe"})
     assert office.pages == []
+
+
+@pytest.mark.parametrize("here", list(Place))
+def test_どちらの環境からもAIを呼べて使った量だけを返す(here: Place) -> None:
+    assert run(Office(here).desk, {"job": "claude"}) == {"入れた量": 20, "出た量": 5}
 
 
 def test_断られたら知らせて止まる() -> None:

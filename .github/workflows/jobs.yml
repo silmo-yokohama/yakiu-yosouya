@@ -9,9 +9,9 @@ on:
       job:
         description: >-
           usage は使った量を見る。stops は止める仕掛けをわざと超えさせる。build はページを組み立てる。
-          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）
+          probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）。claude は Claude API を1回だけ呼べるかを見る
         type: choice
-        options: [usage, stops, build, probe]
+        options: [usage, stops, build, probe, claude]
         required: true
 
 permissions: {}

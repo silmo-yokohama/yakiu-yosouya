@@ -64,6 +64,19 @@ SilMo さんが、AWS の画面で見る。合言葉はチャット、PR、記�
 | `stops`  | 使った量と、同時に動く数を、わざと超えさせて止まるかを見る                                       |
 | `build`  | ページを組み立て直す                                                                             |
 | `probe`  | NPB公式の日程を1枚だけ読めるかを見る。本番だけ。試合のない月は、その年の試合のある月の日程を読む |
+| `claude` | 鍵なしで Claude API を呼べるかを見る。短い文を1回だけ書かせ、使った量だけを返す                  |
+
+## Claude API につなぐ番号を置く
+
+SilMo さんが、環境ごとに1回だけ置く。鍵ではないが、リポジトリ、PR、issue には書かない。
+
+1. [東京のパラメータストア](https://ap-northeast-1.console.aws.amazon.com/systems-manager/parameters?region=ap-northeast-1) を開き、**パラメータの作成** を押す
+2. 名前に、検証環境は `/yakiu/stg/claude-ids`、本番は `/yakiu/prod/claude-ids` と入れる
+3. 利用枠は **標準**、タイプは **文字列** のままにする
+4. 値に、`organization`、`rule`、`account`、`workspace` の4つを持つ JSON を貼り、**パラメータを作成** を押す
+5. [手で動かす](#手で動かす) の `claude` で、つながるかを見る
+
+断られた理由は、Claude の開発者の画面の [つなぐ設定の履歴](https://platform.claude.com/keys/workload-identity?tab=history) に出る。
 
 ## 止まったとき
 
@@ -84,6 +97,7 @@ SilMo さんが、AWS の画面で見る。合言葉はチャット、PR、記�
 3. 承認を押す。CloudFront の配信が止まるのを待つので、数十分かかる
 4. もう片方の環境も同じようにする
 5. 役割、予算、知らせの宛先、設定の控えは infra が持つ。なくすときは infra の担当に頼む
+6. 手で置いた [Claude API につなぐ番号](#claude-api-につなぐ番号を置く) は残る。いらなければ、AWS の画面で消す
 
 消したあとに main の `infra/` が変わると、また作られる。やめるときは、先に `infra.yml` の `push` を外す。
 
@@ -101,4 +115,4 @@ SilMo さんが、AWS の画面で見る。合言葉はチャット、PR、記�
 
 データベースを使い始めた直後は、使った量が0と出て `stops` が失敗する。20分ほどあけて流し直すと通った。
 
-まだ確かめていないもの: 請求で止まるか、全部消すこと。
+まだ確かめていないもの: 請求で止まるか、Claude API を呼べるか、全部消すこと。
