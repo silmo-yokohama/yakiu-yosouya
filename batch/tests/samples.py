@@ -198,9 +198,13 @@ def home_win(day: date = DAY, round_no: int = 4) -> str:
 
 
 def schedule_row(
-    day: date, round_no: int, score: tuple[int, int] | None = None, cancel: str = ""
+    day: date,
+    round_no: int,
+    score: tuple[int, int] | None = None,
+    cancel: str = "",
+    decided: tuple[str, str] | None = None,
 ) -> str:
-    """日程の1行。score はホーム、ビジターの順。"""
+    """日程の1行。score はホーム、ビジターの順。decided は勝ち投手と負け投手。"""
     inner = f'<div class="cancel">{cancel}</div>' if cancel else ""
     if score:
         inner = (
@@ -208,9 +212,11 @@ def schedule_row(
             f'<div class="score2">{score[1]}</div>'
         )
     link = f"/scores/{day.year}/{day:%m%d}/kmm-ymn-{round_no:02}/"
+    marks = zip(("勝：", "敗："), decided, strict=True) if decided else ()
+    pits = "".join(f'<div class="pit">\n {mark}{name} </div>' for mark, name in marks)
     return f"""<tr id="date{day:%m%d}"><td><div class="team1">カモメ</div>
 <a href="{link}">{inner}</a><div class="team2">ヤマネコ</div></td>
-<td><div class="place">見　本</div><div class="time">14:00</div></td></tr>"""
+<td><div class="place">見　本</div><div class="time">14:00</div></td><td>{pits}</td></tr>"""
 
 
 def empty_row(day: date) -> str:
@@ -222,6 +228,30 @@ def schedule_html(*rows: str, year: int = DAY.year) -> str:
     titles = ["月日", "対戦カード", "球場・開始時間 ", "備考", "予告先発／責任投手"]
     return f"""<!-- 架空の見本 --><h4>{year}年</h4><div id="schedule_detail"><table>
 <thead><tr>{_cells(titles, "th")}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>"""
+
+
+def pitchers_html(team: str, *rows: tuple[str, int, int], year: int = DAY.year) -> str:
+    """架空の「球団別の個人投手成績」のページ。rows は名前、勝ち、負け。"""
+    body = "".join(
+        f"<tr><td><sup>*</sup>{name}</td>{_cells(['20', str(won), str(lost), '0'])}</tr>"
+        for name, won, lost in rows
+    )
+    return f"""<!-- 架空の見本 --><h3><span>{year}年度 {team}</span></h3>
+<table><tr>{_cells(["選手", "登板", "勝利", "敗北", "セーブ"], "th")}</tr>{body}</table>"""
+
+
+def award_html(player: str, title: str, *details: str) -> str:
+    """架空の、表彰選手1人ぶん。"""
+    lines = "".join(f'<dd class="comment">{x}</dd>' for x in details)
+    return f"""<a href="https://npb.jp/bis/players/{player}.html"><div><h6>{title}</h6>
+<dl><dt class="name">見本 太郎</dt><dd class="team">（見本）</dd>{lines}
+<dd class="team_img_1"><img src="見本.gif"></dd></dl></div></a>"""
+
+
+def awards_html(year: int, *winners: str) -> str:
+    """架空の「表彰選手」のページ。"""
+    return f"""<!-- 架空の見本 --><h3><span>{year}年度 表彰選手（見本リーグ）</span></h3>
+<h6>最優秀監督賞</h6><a href="/bis/teams/見本.html"><h6>優秀監督賞</h6></a>{"".join(winners)}"""
 
 
 def starters_html(day: date, *units: str) -> str:

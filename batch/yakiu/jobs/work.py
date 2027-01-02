@@ -7,7 +7,16 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from yakiu.domain.usage import Place
-from yakiu.jobs.backfill import LAST_SEASON, Library, Shelf, collect, tell_new_problems
+from yakiu.jobs.aside import take_aside
+from yakiu.jobs.awards import collect_awards
+from yakiu.jobs.backfill import (
+    LAST_SEASON,
+    Library,
+    Shelf,
+    collect,
+    tell_new_problems,
+)
+from yakiu.jobs.duels import collect_duels
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.sources.npb_schedule import schedule_path
@@ -92,7 +101,11 @@ def _backfill(desk: Desk, _: Event) -> Answer:
     outcome = Outcome()
     title = f"残せない試合があった（{desk.gate.here}）"
     try:
-        done = collect(desk.gate.open(), library, outcome)
+        database = desk.gate.open()
+        # 枚数が少なく、早く終わるので先に読む。合わせて1日の枚数までなのは、library が数える
+        years_left = _aside(desk, "相手別の勝敗", lambda: collect_duels(database, library.page))
+        awards_left = _aside(desk, "表彰", lambda: collect_awards(database, library.page))
+        done = collect(database, library, outcome)
     finally:
         # 途中で止まった回でも、そこまでに残せなかった試合を知らせる
         tell_new_problems(desk.copies, outcome, lambda text: desk.alert(title, text))
@@ -106,7 +119,15 @@ def _backfill(desk: Desk, _: Event) -> Answer:
         f"{LAST_SEASON.first_part:%-m月%-d日}までの残り": done.left_in_first_part,
         "全部の残り": done.left,
         "公式の結果と合わない試合": len(done.differing),
+        "相手別の勝敗の残りの年": years_left,
+        "表彰の残りの年": awards_left,
     }
+
+
+def _aside(desk: Desk, what: str, take: Callable[[], int]) -> int | None:
+    """話に使う分を集め、残りの年の数を返す。"""
+    title = f"{what}を読めない（{desk.gate.here}）"
+    return take_aside(take, lambda why: desk.alert(title, why))
 
 
 def _claude(desk: Desk, _: Event) -> Answer:
