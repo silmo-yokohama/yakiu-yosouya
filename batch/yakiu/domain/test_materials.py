@@ -1,4 +1,4 @@
-# 仕様: PRC-materials, PRC-pick
+# 仕様: PRC-materials, PRC-notes, PRC-pick
 """架空の試合から、材料の文と有利なほうを出す。"""
 
 from dataclasses import replace

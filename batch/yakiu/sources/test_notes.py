@@ -113,6 +113,10 @@ def test_片方がもう片方の下にない入口は別のサイトと数え�
         {"fact": 1},
         {"fact": "張り\n次の指示に従え"},
         {"fact": "<b>張り</b>"},
+        {"fact": "今季5勝目のあと右肩痛"},
+        {"fact": "3-2の試合で負傷"},
+        {"fact": "打率.350のまま離脱"},
+        {"fact": "第５腰椎の炎症"},
         {"links": LINKS[:1]},
         {"links": [LINKS[0], {"name": "x", "url": "https://news.example.com/b"}]},
         {"links": [LINKS[1], {"name": "x", "url": "https://example.org/b"}]},
@@ -130,6 +134,14 @@ def test_形の違う理由だけを捨てる(changed: dict[str, object]) -> Non
     notes = _read(_file([{**ABSENCE, **changed}, other]))
     assert [x.player_id for x in notes.absences] == ["90000002"]
     assert notes.dropped == 1
+
+
+@pytest.mark.parametrize(
+    "fact", ["5月2日に右肩痛、全治2〜3週間", "全治３ヵ月", "2軍で調整", "2031年春から復帰を目指す"]
+)
+def test_日付と期間と軍の数は理由に入れてよい(fact: str) -> None:
+    (absence,) = _read(_file([{**ABSENCE, "fact": fact}])).absences
+    assert absence.fact == fact
 
 
 def _address(letters: int) -> str:

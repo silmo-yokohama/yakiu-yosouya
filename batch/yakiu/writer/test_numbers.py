@@ -94,9 +94,12 @@ def test_スコアと日付の数を別の話に使い回せない(text: str) ->
         ("全治3週間の見込み", "3勝しとる"),
         ("全治3週間の見込み", "全治3日"),
         ("全治3カ月", "3連敗"),
+        ("全治3ヵ月", "3勝しとる"),
+        ("3週で復帰", "3勝しとる"),
         ("2軍で調整", "2連勝"),
         ("全治2〜3週間", "2勝"),
         ("全治2-3週間", "2-3で負け"),
+        ("全治2ー3週間", "2-3で負け"),
     ],
 )
 def test_離脱の理由にある期間の数を別の話に使わせない(reason: str, wrong: str) -> None:
@@ -104,8 +107,9 @@ def test_離脱の理由にある期間の数を別の話に使わせない(reas
     assert not unknown_numbers(f"{reason}やて", [reason])
 
 
-def test_か月の書き方が違っても同じ期間と見る() -> None:
-    assert not unknown_numbers("3か月", ["全治3ヶ月"])
+@pytest.mark.parametrize("month", ["か月", "カ月", "ヵ月", "ヶ月", "ケ月", "箇月"])
+def test_か月の書き方が違っても同じ期間と見る(month: str) -> None:
+    assert not unknown_numbers("3か月", [f"全治3{month}"])
 
 
 def test_率を別の言葉の数に書き替えさせない() -> None:

@@ -36,6 +36,11 @@ _BLANK = re.compile(
 # 番号の付いた入口や、名前とパスワードの付いた住所は受け取らない
 _URL = re.compile(r"https://((?:[a-z0-9-]+\.)+[a-z]{2,})(?:/[\w\-./~%?=&+,:;@!$*#]*)?", re.ASCII)
 
+# 離脱の理由に入れてよい数。日付、期間、軍だけ。成績やスコアは、プログラムの数と見分けられなくなる
+_FACT_NUMBER = re.compile(
+    r"(?<![\d.])\d+(?:\s*[-−–ー〜~]\s*\d+)?(?:年|[かカヵヶケ箇]?月|週間?|日間?|軍)"
+)
+
 
 class _ShapeError(ValueError):
     """決めた形に合わない。この項目を捨てる。"""
@@ -83,7 +88,15 @@ def _absence(row: object, players: Collection[str]) -> Absence:
     if not any(_apart(x.site, y.site) for x, y in combinations(links, 2)):
         message = "出典が2か所ない"
         raise _ShapeError(message)
-    return Absence(_known(one["playerId"], players), _text(one["fact"], FACT_LETTERS), links)
+    return Absence(_known(one["playerId"], players), _fact(one["fact"]), links)
+
+
+def _fact(value: object) -> str:
+    fact = _text(value, FACT_LETTERS)
+    if re.search(r"\d", _FACT_NUMBER.sub("", unicodedata.normalize("NFKC", fact))):
+        message = "日付、期間、軍のほかの数がある"
+        raise _ShapeError(message)
+    return fact
 
 
 def _link(row: object) -> Link:
