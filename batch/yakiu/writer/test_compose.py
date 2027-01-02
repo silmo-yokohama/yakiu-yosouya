@@ -204,6 +204,21 @@ def test_因縁の中の数は根拠に挙げた文でだけ書ける() -> None:
     assert pen.misses == [("予想", frozenset({Miss.NUMBER}))]
 
 
+@pytest.mark.parametrize("facts", [(), ("f1",)])
+def test_根拠に挙げ忘れた因縁も出典を出す(facts: tuple[str, ...]) -> None:
+    told = _draft(say=_cited("古巣相手やぞ、燃えるやろ", *facts))
+    missed = {**CLEAN, "uncited": [{"place": "say", "facts": ["f4"]}]}
+    writing = predict(Pen(ScriptedClaude(told, missed).client, Book()), TOLD).writing
+    assert [x.text for x in writing.stories] == ["先発は2028年まで相手の選手"]
+
+
+def test_画面に出さないわけだけが挙げた因縁は出さない() -> None:
+    told = _draft(reason=_cited("古巣やからな", "f4"))
+    written = predict(Pen(ScriptedClaude(told, CLEAN).client, Book()), TOLD)
+    assert written.why is None
+    assert written.writing.stories == ()
+
+
 def test_因縁を理由のまとめの根拠にしたら書き直させる() -> None:
     reason = {"favors": "home", "title": "古巣", "note": "燃えるやろ", "facts": ["f1", "f4"]}
     pen = Pen(ScriptedClaude(_draft(reasons=[reason]), _draft(), CLEAN).client, Book())

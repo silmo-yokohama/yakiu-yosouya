@@ -107,6 +107,13 @@ test("抜けた選手の項目を足す前に書き出したデータも読め�
   expect(found).toEqual([]);
 });
 
+test("NPB を止めて文が消えても、報道から調べた因縁は残す", () => {
+  const stories = (data: Pick<Site, "games">) =>
+    data.games.flatMap((game) => game.prediction?.writing?.stories ?? []);
+  expect(stories(site).length).toBeGreaterThan(0);
+  expect(stories(withoutStopped(site, ["npb"]))).toEqual(stories(site));
+});
+
 test("使った因縁の項目を足す前に書き出したデータも読める", () => {
   const text = JSON.stringify(site, (key, value: unknown) =>
     key === "stories" ? undefined : value,

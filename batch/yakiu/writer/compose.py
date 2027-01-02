@@ -347,6 +347,16 @@ def _line(passage: Passage, facts: Sequence[Fact]) -> Line:
     return Line(passage.text, sources_of(facts, passage.cited))
 
 
+def _told(facts: Sequence[Fact], shown: Sequence[Passage]) -> tuple[Told, ...]:
+    """画面に出る文が話した因縁。根拠の挙げ忘れも数える。"""
+    used = {x for passage in shown for x in (*passage.cited, *passage.missed)}
+    return tuple(
+        Told(x.text.removeprefix(STORY_LABEL), x.links)
+        for x in facts
+        if x.links and x.fact_id in used
+    )
+
+
 def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> WrittenPrediction:
     draft, found, facts = checked.draft, checked.passages, brief.facts
     figures = {x.fact_id: x for x in facts if x.figure}
@@ -386,11 +396,7 @@ def _prediction(checked: Checked[PredictionDraft], brief: PredictionBrief) -> Wr
             fan_home=line("fan_home"),
             fan_visitor=line("fan_visitor"),
             timid=draft.timid,
-            stories=tuple(
-                Told(x.text.removeprefix(STORY_LABEL), x.links)
-                for x in facts
-                if x.links and any(x.fact_id in one.cited for one in found.values())
-            ),
+            stories=_told(facts, [x for x in found.values() if x.place != "reason" or pick.reason]),
         ),
     )
 
