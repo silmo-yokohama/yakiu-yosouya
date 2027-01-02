@@ -27,7 +27,14 @@ from yakiu.domain.writing import (
 from yakiu.writer.ask import Pen
 from yakiu.writer.check import Checked, Passages, Task, write
 from yakiu.writer.numbers import amounts
-from yakiu.writer.prompts import COMMENT_ROLE, PREDICTION_ROLE, RESULT_ROLE, listed, request_text
+from yakiu.writer.prompts import (
+    COMMENT_ROLE,
+    EXTRA_ROLE,
+    PREDICTION_ROLE,
+    RESULT_ROLE,
+    listed,
+    request_text,
+)
 from yakiu.writer.style import (
     COMMENT_LIMIT,
     EXTRA_LIMIT,
@@ -42,8 +49,6 @@ from yakiu.writer.style import (
 
 # 理屈から予想までの長さに数える場所
 _COUNTED = ("sections", "closing")
-# 1球ごとの記録で書く「おまけの一言」の場所の名前
-_EXTRA = "extra"
 _DECIDED = "決まった"
 _DECIDED_WORDS = re.compile("決ま|決定|確定")
 # 画面に出す採点の言葉（SCR-common）
@@ -111,7 +116,6 @@ class ResultDraft:
     headline: Cited
     points: tuple[PointDraft, ...]
     body: Cited
-    extra: Cited
     fan_home: Cited
     fan_visitor: Cited
 
@@ -119,6 +123,11 @@ class ResultDraft:
 @dataclass(frozen=True, slots=True)
 class CommentDraft:
     comment: Cited
+
+
+@dataclass(frozen=True, slots=True)
+class ExtraDraft:
+    extra: Cited
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,8 +184,16 @@ class ResultBrief:
     openings: tuple[str, ...] = ()
     # 同じ日の、ほかの試合の答え合わせの文。同じ言い回しを続けないために見せる
     told: tuple[str, ...] = ()
-    # 1球ごとの記録。ほかの文に混ざると、止めたときに一緒に消えるので、extra でだけ使わせる
-    extras: tuple[Fact, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ExtraBrief:
+    """おまけの一言を書かせるのに渡すもの。facts は、1球ごとの記録から作ったものだけ。"""
+
+    matchup: Matchup
+    facts: tuple[Fact, ...]
+    # すぐ上に出る言い訳。同じ話の繰り返しを避けるために見せる
+    body: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -380,20 +397,18 @@ def review(pen: Pen, brief: ResultBrief) -> ResultWriting:
         ("採点", _MARKS[brief.mark]),
         ("もう使った書き出し", listed(brief.openings)),
         ("今日もう書いた答え合わせ", listed(brief.told)),
-        ("おまけの一言に使う材料", listed([x.fact_id for x in brief.extras])),
     ]
-    facts = (*brief.facts, *brief.extras)
     checked = write(
         pen,
         Task(
             purpose="答え合わせ",
             role=RESULT_ROLE,
-            text=request_text(parts, facts),
+            text=request_text(parts, brief.facts),
             shape=ResultDraft,
-            facts=facts,
+            facts=brief.facts,
             known=lambda _: known,
-            passages=lambda draft: _result_passages(draft, brief),
-            problems=lambda draft, found: tuple(_result_problems(draft, found, brief)),
+            passages=_result_passages,
+            problems=lambda draft, _: () if draft.points else (Problem(Miss.EMPTY, "points が空"),),
         ),
     )
     found = checked.passages
@@ -411,20 +426,7 @@ def review(pen: Pen, brief: ResultBrief) -> ResultWriting:
         body=line("body"),
         fan_home=line("fan_home"),
         fan_visitor=line("fan_visitor"),
-        extra=_line(found[_EXTRA], facts) if _EXTRA in found else None,
     )
-
-
-def _result_problems(draft: ResultDraft, found: Passages, brief: ResultBrief) -> Iterator[Problem]:
-    if not draft.points:
-        yield Problem(Miss.EMPTY, "points が空")
-    extras = {x.fact_id for x in brief.extras}
-    for place, passage in found.items():
-        used = extras & set(passage.cited)
-        if place == _EXTRA and not used:
-            yield Problem(Miss.EVIDENCE, f"{place}: おまけの一言の材料を、根拠に挙げていない")
-        if place != _EXTRA and used:
-            yield Problem(Miss.EVIDENCE, f"{place}: おまけの一言の材料は、{_EXTRA} でだけ使う")
 
 
 def _point_place(index: int, point: PointDraft) -> str:
@@ -432,17 +434,38 @@ def _point_place(index: int, point: PointDraft) -> str:
     return f"points{index}{'○' if point.hit else '×'}"
 
 
-def _result_passages(draft: ResultDraft, brief: ResultBrief) -> tuple[Passage, ...]:
-    # 材料がないのに書いた一言は、書き直させずに捨てる
-    shown = bool(brief.extras and draft.extra.text.strip())
+def _result_passages(draft: ResultDraft) -> tuple[Passage, ...]:
     return (
         _passage("headline", draft.headline),
         *(Passage(_point_place(i, x), x.label, x.facts) for i, x in enumerate(draft.points)),
         _passage("body", draft.body, limit=RESULT_LIMIT, marks=True),
         _passage("fan_home", draft.fan_home, limit=FAN_LIMIT),
         _passage("fan_visitor", draft.fan_visitor, limit=FAN_LIMIT),
-        *([_passage(_EXTRA, draft.extra, limit=EXTRA_LIMIT)] if shown else []),
     )
+
+
+def extra(pen: Pen, brief: ExtraBrief) -> Line:
+    """答え合わせの下に付ける、おまけの一言を書かせる。
+
+    答え合わせとは別に頼む。1球ごとの記録がほかの文に混ざると、止めても消せず、
+    この一言が確かめを通らないと、答え合わせまで外れるため。
+    """
+    checked = write(
+        pen,
+        Task(
+            purpose="おまけの一言",
+            role=EXTRA_ROLE,
+            text=request_text(
+                [("試合", brief.matchup.text), ("すぐ上に出る言い訳", brief.body)], brief.facts
+            ),
+            shape=ExtraDraft,
+            facts=brief.facts,
+            known=lambda _: (brief.matchup.text,),
+            passages=lambda draft: (_passage("extra", draft.extra, limit=EXTRA_LIMIT),),
+            problems=lambda _, __: (),
+        ),
+    )
+    return _line(checked.passages["extra"], brief.facts)
 
 
 def comment(pen: Pen, brief: CommentBrief) -> Line:

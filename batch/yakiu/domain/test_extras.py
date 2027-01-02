@@ -30,7 +30,7 @@ def _game() -> GameRecord:
 
 
 GAME = _game()
-DECIDING, STRUCK = spots_to_read(GAME)
+DECIDING, STRUCK = (x.spots for x in spots_to_read(GAME))
 
 
 def _texts(known: dict[Spot, tuple[Pitch, ...]]) -> list[str]:
@@ -66,3 +66,11 @@ def test_3人とも3球三振ならイマキュレートイニングと言う() 
 def test_1人でも3球でないか読めていなければ言わない(pitches: int) -> None:
     known = dict.fromkeys(STRUCK[:2], (FAST,) * 3) | {STRUCK[2]: (FAST,) * pitches}
     assert _texts(known) == []
+
+
+def test_両方ある試合では番号を分けて並べる() -> None:
+    known = {DECIDING[0]: (Pitch("フォーク", 138),), **dict.fromkeys(STRUCK, (FAST,) * 3)}
+    found = extras_of(GAME, known)
+    assert [x.fact_id for x in found] == ["f1", "f2"]
+    assert "フォーク" in found[0].text
+    assert "イマキュレートイニング" in found[1].text

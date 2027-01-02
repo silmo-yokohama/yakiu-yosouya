@@ -20,6 +20,7 @@ from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
 from yakiu.domain.scoring import grade, score_of
 from yakiu.domain.teams import LEAGUE_NAMES, LEAGUE_OF, SHORT_NAMES, League
+from yakiu.domain.writing import Line, ResultWriting
 from yakiu.jobs.pitches import known_pitches
 from yakiu.jobs.replay import Morning
 from yakiu.store.database import Database
@@ -41,11 +42,13 @@ from yakiu.store.writings import (
 from yakiu.writer.ask import NoWritingError, Pen, StoppedWritingError
 from yakiu.writer.compose import (
     CommentBrief,
+    ExtraBrief,
     Matchup,
     PredictionBrief,
     ResultBrief,
     Today,
     comment,
+    extra,
     predict,
     review,
 )
@@ -53,6 +56,8 @@ from yakiu.writer.compose import (
 # 1試合の途中で Lambda に打ち切られないように、始める前に残しておく秒数。
 # ふつうは2分ほどとみた仮の長さ。返事の遅れと書き直しが全部重なると足りない。費用の検証で測って直す
 SPARE_SECONDS = 600
+# おまけの一言を始める前に残しておく秒数。打ち切られると、書けた答え合わせも残せない。仮の長さ
+EXTRA_SECONDS = 300
 # 同じ理屈や書き出し、同じ一言を避ける期間（一言は PRC-standings）
 MEMORY = timedelta(days=7)
 
@@ -235,10 +240,9 @@ def write_reviews(
             ),
             review_openings(studio.database, day - MEMORY, day),
             review_texts(studio.database, day),
-            extras_of(game, known_pitches(studio.database, game)),
         )
         try:
-            writing = review(studio.pen, brief)
+            written = review(studio.pen, brief)
         except NoWritingError as error:
             # 額の線に届いたときは、次の回でも書けない
             if not last_try and not isinstance(error, StoppedWritingError):
@@ -248,8 +252,21 @@ def write_reviews(
             done.bare[game_id] = str(error)
         else:
             done.written.append(game_id)
+            writing = replace(written, extra=_extra(studio, game, written))
         save_review(studio.database, Review(game_id, day, mark, writing), studio.now())
     return done
+
+
+def _extra(studio: Studio, game: GameRecord, writing: ResultWriting) -> Line | None:
+    """おまけの一言。材料か時間がないか、書けなければ空。なくても答え合わせは出す（PRC-pitches）。"""
+    facts = extras_of(game, known_pitches(studio.database, game))
+    if not facts or studio.remaining() < EXTRA_SECONDS:
+        return None
+    brief = ExtraBrief(_matchup(game.key, game.place), facts, writing.body.text)
+    try:
+        return extra(studio.pen, brief)
+    except NoWritingError:
+        return None
 
 
 def write_comments(

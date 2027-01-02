@@ -122,6 +122,16 @@ def test_答え合わせがまだなら結果を取り込んだ時刻を出す()
     assert (again["updatedAt"], again["writing"]) == ("2031-05-03T22:30", None)
 
 
+def test_おまけの一言の項目がない前の答え合わせも読める() -> None:
+    line = {"text": "x", "sources": ["npb"]}
+    old = {"headline": line, "points": [], "body": line, "fan_home": line, "fan_visitor": line}
+    found = result_of(GAME, replace(_stored(PREDICTION), review=json.dumps(old)), AT)
+    assert found is not None
+    writing = found["writing"]
+    assert isinstance(writing, dict)
+    assert writing["extra"] is None
+
+
 def test_7回を終えたときの得点は8回からの分を入れない() -> None:
     assert _after_seventh(0, 1, 0, 0, 0, 0, 1, 1) == {"home": 2, "visitor": 0}
 

@@ -119,7 +119,6 @@ REVIEW = {
     "headline": {"text": "勝敗は当てたで", "facts": ["f1"]},
     "points": [{"label": "接戦の読みは当たり", "hit": True, "facts": ["f1"]}],
     "body": {"text": "ワイの読みどおりや。点は入らんかったけどな", "facts": ["f1"]},
-    "extra": {"text": "", "facts": []},
     "fan_home": {"text": "勝ったからヨシ", "facts": ["f1"]},
     "fan_visitor": {"text": "打ってくれ", "facts": ["f1"]},
 }
@@ -151,8 +150,8 @@ def test_記録のそろった最後の日を書いて画面のデータにす�
     world = World()
     day = DAY + timedelta(days=GAMES - 2)
     _save_pitches(world.database, day)
-    extra = {**REVIEW, "extra": {"text": "架空の見本の138kmや", "facts": ["p1"]}}
-    done = world.preview(*(extra if x is REVIEW else x for x in REPLIES))
+    extra = {"extra": {"text": "架空の見本の138kmや", "facts": ["f1"]}}
+    done = world.preview(*REPLIES[:4], extra, CLEAN, *REPLIES[4:])
     assert done.day == day
     assert [len(x.written) for x in (done.predictions, done.reviews, done.comments)] == [1, 1, 2]
     (text,) = world.put

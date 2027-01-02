@@ -12,7 +12,9 @@ from datetime import date
 
 from yakiu.domain.game import GameRecord
 from yakiu.domain.pitches import (
+    Group,
     Pitch,
+    Scene,
     Spot,
     agrees,
     spots_to_read,
@@ -139,8 +141,9 @@ class _Reader:
         except (FetchError, PageError) as error:
             raise self._stop_for(path, error) from error
 
-    def games(self, day: date) -> Mapping[str, str]:
-        """その日の試合の番号。2球団の記号から引く。"""
+    def number(self, game: GameRecord) -> str | None:
+        """その試合の、スポーツナビでの番号。日程になければ空。"""
+        day = game.key.game_date
         path = week_path(day)
         known = page_of(self.database, _SOURCE, path)
         if known and not known.found:
@@ -148,15 +151,14 @@ class _Reader:
             why = "この週の日程は、前に読めなかったか、消した"
             raise _StopError(why)
         if known:
-            week = json.loads(known.found)
-        else:
-            read = self._read(path, lambda html: read_week(html, day))
-            week = {
-                x.isoformat(): {_pair_text(pair): no for pair, no in games.items()}
-                for x, games in read.items()
-            }
-            self._save(path, State.READ, week)
-        return dict(week.get(day.isoformat(), {}))
+            return _number_in(json.loads(known.found), game)
+        read = self._read(path, lambda html: read_week(html, day))
+        week = {
+            x.isoformat(): {_pair_text(pair): no for pair, no in games.items()}
+            for x, games in read.items()
+        }
+        self._save(path, State.READ, week)
+        return _number_in(week, game)
 
     def at_bat(self, path: str, game: GameRecord, spot: Spot) -> Sequence[Pitch] | None:
         """1打席ぶん。NPB公式の記録と合わなければ、使わずに空を返す。"""
@@ -178,39 +180,38 @@ def take_pitches(
 ) -> Taken:
     """games の中の選んだ打席を、今日の枚数まで読む。続きは、次に動かしたときに読む。"""
     reader = _Reader(database, fetch, today)
-    groups = [(game, spots) for game in games for spots in spots_to_read(game)]
+    groups = [(game, group) for game in games for group in spots_to_read(game)]
     try:
         reader.check()
         # 決勝点の打席を、全部の試合で先に読む
-        for game, spots in sorted(groups, key=lambda x: len(x[1])):
-            number = reader.games(game.key.game_date).get(_pair_text(pair_of(game.key)))
+        for game, group in sorted(groups, key=lambda x: x[1].scene is not Scene.DECIDING):
+            number = reader.number(game)
             if number:
-                _read_group(reader, number, game, spots)
+                _read_group(reader, number, game, group)
     except _StopError as error:
         reader.taken.stopped, reader.taken.alarming = str(error), error.alarming
     return reader.taken
 
 
-def _read_group(reader: _Reader, number: str, game: GameRecord, spots: Sequence[Spot]) -> None:
-    for spot in spots:
+def _read_group(reader: _Reader, number: str, game: GameRecord, group: Group) -> None:
+    for spot in group.spots:
         pitches = reader.at_bat(at_bat_path(number, spot), game, spot)
-        if pitches is None or not worth_going_on(spots, pitches):
+        if pitches is None or not worth_going_on(group.scene, pitches):
             return
 
 
 def known_pitches(database: Database, game: GameRecord) -> Mapping[Spot, Sequence[Pitch]]:
     """もう読んである打席だけ。スポーツナビには読みに行かない。止めているときは空。"""
-    week = page_of(database, _SOURCE, week_path(game.key.game_date))
-    if not is_enabled(database, _SOURCE) or not week or not week.found:
+    if not is_enabled(database, _SOURCE):
         return {}
-    games = json.loads(week.found).get(game.key.game_date.isoformat(), {})
-    number = games.get(_pair_text(pair_of(game.key)))
+    week = page_of(database, _SOURCE, week_path(game.key.game_date))
+    number = _number_in(json.loads(week.found), game) if week and week.found else None
     if not number:
         return {}
     pages = {
         spot: page_of(database, _SOURCE, at_bat_path(number, spot))
-        for spots in spots_to_read(game)
-        for spot in spots
+        for group in spots_to_read(game)
+        for spot in group.spots
     }
     found = {spot: pitches_from(page) for spot, page in pages.items() if page}
     return {spot: pitches for spot, pitches in found.items() if pitches}
@@ -221,6 +222,11 @@ def pitches_from(page: Page) -> tuple[Pitch, ...] | None:
     if page.state is not State.READ or not page.found:
         return None
     return tuple(Pitch(**x) for x in json.loads(page.found))
+
+
+def _number_in(week: Mapping[str, Mapping[str, str]], game: GameRecord) -> str | None:
+    """残した1週間の日程から引く、試合の番号。"""
+    return week.get(game.key.game_date.isoformat(), {}).get(_pair_text(pair_of(game.key)))
 
 
 def _pair_text(pair: Pair) -> str:

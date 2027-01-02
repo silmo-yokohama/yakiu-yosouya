@@ -19,11 +19,13 @@ from yakiu.writer.ask import Pen, UnusableReplyError
 from yakiu.writer.check import DroppedWritingError
 from yakiu.writer.compose import (
     CommentBrief,
+    ExtraBrief,
     Matchup,
     PredictionBrief,
     ResultBrief,
     Today,
     comment,
+    extra,
     predict,
     review,
 )
@@ -332,7 +334,6 @@ def _result(**changed: object) -> dict[str, object]:
         "points": [{"label": "先発の読みは外れ", "hit": False, "facts": ["f1"]}],
         "body": _cited("外れや\n1-6は草\n*5点差* って何"),
         "fan_home": _cited("1-6はつらい"),
-        "extra": _cited(""),
         "fan_visitor": _cited("6点取ったぞ"),
         **changed,
     }
@@ -354,52 +355,27 @@ def test_言い訳は500字まで() -> None:
     assert "500字まで" in _sent(claude, 1)
 
 
-PITCH = Fact("p1", "最後の球はフォーク、138km", frozenset({Source.NPB, Source.SPORTSNAVI}))
-WITH_PITCH = replace(RESULT, extras=(PITCH,))
-EXTRA = _cited("138kmのフォークは打てん", "p1")
+PITCHES = (Fact("f1", "最後の球はフォーク、138km", frozenset({Source.NPB, Source.SPORTSNAVI})),)
+EXTRA = ExtraBrief(MATCHUP, PITCHES, "すまん、外した")
 
 
-def test_1球ごとの記録はおまけの一言にだけ使う() -> None:
-    claude = ScriptedClaude(_result(extra=EXTRA), CLEAN)
-    writing = review(Pen(claude.client, Book()), WITH_PITCH)
-    assert writing.extra == Line("138kmのフォークは打てん", PITCH.sources)
-    # 根拠を挙げていない文にも、スポーツナビの印を付けない。付くと、止めたときに一緒に消える
-    assert Source.SPORTSNAVI not in writing.body.sources
+@pytest.mark.parametrize("cited", [("f1",), ()])
+def test_おまけの一言には必ずスポーツナビの印が付く(cited: tuple[str, ...]) -> None:
+    claude = ScriptedClaude({"extra": _cited("あのフォークは打てん", *cited)}, CLEAN)
+    assert extra(Pen(claude.client, Book()), EXTRA) == Line(
+        "あのフォークは打てん", PITCHES[0].sources
+    )
+    assert "すまん、外した" in _sent(claude, 0)
 
 
 @pytest.mark.parametrize(
-    ("changed", "found"),
-    [
-        ({"body": _cited("138kmで外れや", "p1"), "extra": EXTRA}, "extra でだけ使う"),
-        ({"extra": _cited("ええ球やった", "f1")}, "根拠に挙げていない"),
-        ({"extra": _cited(f"138km{'あ' * 80}", "p1")}, "80字まで"),
-    ],
+    ("text", "found"), [("150kmや", "「150」が"), (f"138km{'あ' * 80}", "80字まで")]
 )
-def test_おまけの一言の決まりに合わなければ書き直させる(
-    changed: dict[str, object], found: str
-) -> None:
-    claude = ScriptedClaude(_result(**changed), _result(extra=EXTRA), CLEAN)
-    review(Pen(claude.client, Book()), WITH_PITCH)
+def test_おまけの一言も数字と長さを確かめる(text: str, found: str) -> None:
+    good = {"extra": _cited("138kmやぞ", "f1")}
+    claude = ScriptedClaude({"extra": _cited(text, "f1")}, good, CLEAN)
+    extra(Pen(claude.client, Book()), EXTRA)
     assert found in _sent(claude, 1)
-
-
-def test_確かめ役が本文に1球ごとの記録を見つけたら書き直させる() -> None:
-    body = _result(body=_cited("フォークで外れや", "f1"), extra=EXTRA)
-    told = {**CLEAN, "uncited": [{"place": "body", "facts": ["p1"]}]}
-    claude = ScriptedClaude(body, told, _result(extra=EXTRA), CLEAN)
-    review(Pen(claude.client, Book()), WITH_PITCH)
-    assert "extra でだけ使う" in _sent(claude, 2)
-
-
-@pytest.mark.parametrize("brief", [RESULT, WITH_PITCH])
-def test_おまけの一言は空でもよい(brief: ResultBrief) -> None:
-    claude = ScriptedClaude(_result(), CLEAN)
-    assert review(Pen(claude.client, Book()), brief).extra is None
-
-
-def test_材料がないのに書いたおまけの一言は捨てる() -> None:
-    claude = ScriptedClaude(_result(extra=_cited("999kmや")), CLEAN)
-    assert review(Pen(claude.client, Book()), RESULT).extra is None
 
 
 @pytest.mark.parametrize(

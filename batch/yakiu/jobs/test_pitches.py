@@ -1,5 +1,6 @@
 # 仕様: PRC-pitches, PRC-stop
 # 設計: DAT-pages
+import json
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import date, timedelta
@@ -95,6 +96,18 @@ def test_読んである打席を返しスイッチを切れば返さない() ->
     ]
     set_enabled(navi.database, Source.SPORTSNAVI, enabled=False)
     assert known_pitches(navi.database, game) == {}
+
+
+@pytest.mark.parametrize(
+    "week",
+    ["", "{}", json.dumps({str(OPENING): {"g-t": "101"}})],
+    ids=["消した", "日なし", "別の試合"],
+)
+def test_日程に試合の番号がなければ打席を返さない(week: str) -> None:
+    navi = Navi()
+    navi.take()
+    save_page(navi.database, Source.SPORTSNAVI, SCHEDULE, TOMORROW, Page(State.READ, week))
+    assert known_pitches(navi.database, _game()) == {}
 
 
 def test_一度読んだページはもう読まない() -> None:

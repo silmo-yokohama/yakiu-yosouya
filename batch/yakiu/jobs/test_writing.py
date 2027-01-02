@@ -5,17 +5,24 @@
 import json
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from itertools import chain, repeat
+
+import pytest
 
 from tests.records import OPENING, WITHOUT_DH, batting, nine, record
 from tests.samples import MemoryDatabase, ScriptedClaude
 from yakiu.domain.forecast import book_of
 from yakiu.domain.game import DayPlan, GameRecord, MoveKind, RosterMove, Side, Starter
 from yakiu.domain.scoring import Score
+from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR, MAIN_MODEL, Call, Tokens
 from yakiu.domain.teams import LEAGUE_OF, League
 from yakiu.domain.usage import Place
+from yakiu.domain.writing import Fact
+from yakiu.jobs import writing
 from yakiu.jobs.replay import Morning
 from yakiu.jobs.writing import (
+    EXTRA_SECONDS,
     SPARE_SECONDS,
     Studio,
     write_comments,
@@ -78,7 +85,6 @@ REVIEW: dict[str, object] = {
     "headline": _cited("すまん、外した"),
     "points": [{"label": "接戦の読みは外れ", "hit": False, "facts": ["f2"]}],
     "body": _cited("外れや。1-6は草"),
-    "extra": {"text": "", "facts": []},
     "fan_home": _cited("1-6はつらい"),
     "fan_visitor": _cited("6点取ったぞ"),
 }
@@ -191,6 +197,35 @@ def test_同じ日の次の答え合わせにはもう書いた文を見せる()
     assert "今日もう書いた答え合わせ" not in first
     # 書き出しの1行だけでなく、文の終わりまで見せる
     assert "1-6は草" in second.split("今日もう書いた答え合わせ")[1]
+
+
+PITCHES = (Fact("f1", "最後の球はフォーク、138km", frozenset({Source.SPORTSNAVI})),)
+EXTRA = {"extra": {"text": "138kmやぞ", "facts": ["f1"]}}
+WRONG_EXTRA = {"extra": {"text": "150kmやぞ", "facts": ["f1"]}}
+
+
+@pytest.mark.parametrize(
+    ("replies", "seconds", "shown"),
+    [
+        ((EXTRA, CLEAN), 1800, "138kmやぞ"),
+        # 一言だけが確かめを通らないか、AI が使えないか、時間が足りない
+        ((WRONG_EXTRA, WRONG_EXTRA), 1800, None),
+        ((TimeoutError("x"),), 1800, None),
+        ((), EXTRA_SECONDS - 1, None),
+    ],
+)
+def test_おまけの一言が書けなくても答え合わせは残す(
+    monkeypatch: pytest.MonkeyPatch, replies: tuple[object, ...], seconds: float, shown: str | None
+) -> None:
+    monkeypatch.setattr(writing, "extras_of", lambda *_: PITCHES)
+    database = _predicted()
+    left = chain([1800], repeat(seconds))
+    studio = replace(_studio(database, REVIEW, CLEAN, *replies), remaining=lambda: next(left))
+    done = write_reviews(studio, RESULTS[:1], last_try=False)
+    assert (len(done.written), done.bare) == (1, {})
+    review = json.loads(stored_on(database, DAY)[RESULTS[0].key.game_id].review or "")
+    assert review["body"]["text"] == "外れや\n1-6は草"
+    assert (review["extra"] and review["extra"]["text"]) == shown
 
 
 def test_書けない答え合わせは次の回に回し最後の回なら採点だけを残す() -> None:

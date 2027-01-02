@@ -4,7 +4,8 @@
 import "./global.css";
 import { ADDRESS } from "../domain/address";
 import { PICTURES } from "../domain/pictures";
-import type { Site, Source } from "../domain/site";
+import type { Site } from "../domain/site";
+import { ORIGINS } from "../domain/sources";
 
 interface Props {
   title: string;
@@ -16,11 +17,6 @@ const { title, description, site } = Astro.props;
 const NAME = "やきう予想屋";
 const FONTS =
   "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=M+PLUS+Rounded+1c:wght@900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap";
-const SOURCE_NAMES: Record<Source, string> = {
-  npb: "NPB公式サイト",
-  basement: "BASEMENT",
-  sportsnavi: "スポーツナビ",
-};
 ---
 
 <!doctype html>
@@ -56,13 +52,13 @@ const SOURCE_NAMES: Record<Source, string> = {
         {site.stopped.length > 0 && (
           <p>
             いまは
-            {site.stopped.map((source) => SOURCE_NAMES[source]).join("と")}
+            {site.stopped.map((source) => ORIGINS[source].name).join("と")}
             の数字を出していません
           </p>
         )}
         <p>
-          データの取得元: <a href="https://npb.jp/">NPB公式サイト</a>、
-          <a href="https://npbbasement.com/">BASEMENT</a>
+          データの取得元: <a href={ORIGINS.npb.url}>{ORIGINS.npb.name}</a>、
+          <a href={ORIGINS.basement.url}>{ORIGINS.basement.name}</a>
         </p>
         <p>
           予想と文章は、AIがなんJ民の口調で書いています。ファンの吹き出しもAIが書いたもので、実在の人の声ではありません

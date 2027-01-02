@@ -1,11 +1,12 @@
 ---
-// 仕様: SCR-game, PRC-results
+// 仕様: SCR-game, PRC-results, PRC-pitches
 // 試合後の言い訳と、予想のどこが当たったか
 import Character from "../Character.astro";
 import Prose from "../Prose.astro";
 import { seerFace } from "../../domain/faces";
 import { answerName, markOf } from "../../domain/games";
 import type { Game, Result } from "../../domain/site";
+import { ORIGINS } from "../../domain/sources";
 
 interface Props {
   game: Game;
@@ -50,7 +51,7 @@ const predicted = game.prediction?.score;
         <Prose text={writing.extra.text} />
         <p class="source">
           1球ごとの記録:{" "}
-          <a href="https://baseball.yahoo.co.jp/npb/">スポーツナビ</a>
+          <a href={ORIGINS.sportsnavi.url}>{ORIGINS.sportsnavi.name}</a>
         </p>
       </aside>
     )}
