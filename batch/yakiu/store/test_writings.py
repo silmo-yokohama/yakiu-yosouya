@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tests.samples import DAY, MemoryDatabase
+from yakiu.domain.estimate import Material, Part
 from yakiu.domain.game import Side, Starter
 from yakiu.domain.lineup import Batter
 from yakiu.domain.odds import Chance
@@ -37,6 +38,7 @@ from yakiu.store.writings import (
     save_comment,
     save_prediction,
     save_review,
+    stored_on,
     used_since,
 )
 
@@ -65,12 +67,15 @@ WRITTEN = WrittenPrediction(
 PREDICTION = Prediction(
     game_id="g1",
     game_date=DAY,
-    home=3.9,
-    visitor=3.6,
+    base=3.5,
+    parts=(Part(Material.TEAM, 0.4, 0.1),),
     chance=Chance(50, 41, 9),
+    top_scores=((Score(3, 2), 5.9),),
+    big_margin=30.5,
     includes_last_season=False,
     starters=(STARTER,),
     lineups=LINEUPS,
+    batters={},
     facts=(Fact("f1", "防御率1.50", NPB),),
     written=WRITTEN,
 )
@@ -105,6 +110,23 @@ def test_再生ではその日の分を消してから書き直す() -> None:
     assert reviewed_since(database, DAY) == frozenset()
     assert save_prediction(database, replace(PREDICTION, written=None), NOW)
     assert reading_of(database, "g1") == Reading(None, (STARTER,), LINEUPS, ())
+
+
+def test_書き出すのはその日の予想で答え合わせがまだなら空になる() -> None:
+    database = MemoryDatabase()
+    for name, day in (("g1", DAY), ("g2", DAY), ("g3", DAY + timedelta(days=1))):
+        save_prediction(database, replace(PREDICTION, game_id=name, game_date=day), NOW)
+    save_review(database, Review("g1", DAY, Mark.MISS, None), NOW + timedelta(hours=11))
+    found = stored_on(database, DAY)
+    assert list(found) == ["g1", "g2"]
+    assert found["g1"].reviewed_at == NOW + timedelta(hours=11)
+    # 文を書けなかった採点は、中身のない JSON で残る
+    assert found["g1"].review == "null"
+    assert (found["g2"].predicted_at, found["g2"].reviewed_at, found["g2"].review) == (
+        NOW,
+        None,
+        None,
+    )
 
 
 def test_文のない試合は使った理屈に数えない() -> None:

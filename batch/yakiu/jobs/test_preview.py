@@ -1,0 +1,164 @@
+# 仕様: PRC-replay, PRC-morning, PRC-results, PRC-stop
+# 設計: ARC-pages, DAT-predictions, DAT-reviews, DAT-comments
+"""架空の写しと架空の Claude API で、画面に渡すデータができるまでを見る。"""
+
+import json
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from tests.samples import DAY, TEAMS, MemoryDatabase, ScriptedClaude, home_win, schedule_html
+from tests.samples import schedule_row as row
+from yakiu.domain.source import Source
+from yakiu.domain.usage import Place
+from yakiu.jobs.backfill import Season
+from yakiu.jobs.ingest import StoppedError
+from yakiu.jobs.preview import NOTICE, Shown, preview
+from yakiu.jobs.test_writing import CLEAN, PREDICTION
+from yakiu.jobs.writing import Studio
+from yakiu.sources.fetch import NPB_HOST
+from yakiu.store.spending import book_for
+from yakiu.store.switches import set_enabled
+from yakiu.store.writings import stored_on
+from yakiu.writer.ask import Pen
+
+GAMES = 5
+# 画面の側のテスト（src/data/site.test.ts）も読む、架空のデータ。形を変えたら書き直す
+SAMPLE = Path(__file__).parents[3] / "src/data/sample/written.json"
+# リーグを引くために、記号だけは本物と同じものを使う
+CODES = {"kmm": "db", "ymn": "c"}
+
+
+def _real(text: str) -> str:
+    for sample, code in CODES.items():
+        text = text.replace(sample, code)
+    # 書き出したデータを公開リポジトリに置くので、見本の印を入れる
+    return text.replace("見　本", "架空の見本")
+
+
+class Copies:
+    """集めてある写し。最後の試合の分はまだない。"""
+
+    def __init__(self, missing: int = GAMES) -> None:
+        days = [DAY + timedelta(days=x) for x in range(GAMES)]
+        rows = [row(day, n, (1, 0)) for n, day in enumerate(days, 1)]
+        self.files = {"/games/2031/schedule_05_detail.html": _real(schedule_html(*rows))} | {
+            f"/scores/2031/{day:%m%d}/db-c-{n:02}/box.html": _real(home_win(day, n))
+            for n, day in enumerate(days, 1)
+            if n != missing
+        }
+
+    def read(self, name: str) -> str | None:
+        return self.files.get(name.removeprefix(NPB_HOST))
+
+    def write(self, name: str, text: str) -> None:
+        raise AssertionError((name, text))
+
+
+class World:
+    def __init__(self, *, enabled: bool = True) -> None:
+        self.database = MemoryDatabase()
+        set_enabled(self.database, Source.NPB, enabled=enabled)
+        self.put: list[str] = []
+
+    def preview(self, *replies: object, copies: Copies | None = None, left: float = 1800) -> Shown:
+        pen = Pen(ScriptedClaude(*replies).client, book_for(self.database, Place.STAGING, DAY))
+        now = datetime(2032, 1, 10, tzinfo=UTC)
+        return preview(
+            Studio(self.database, pen, lambda: left, lambda: now),
+            copies or Copies(),
+            self.put.append,
+            here=Place.STAGING,
+            season=Season(2031, range(5, 6), GAMES, DAY),
+            teams={name: CODES[code] for name, code in TEAMS.items()},
+        )
+
+
+REVIEW = {
+    "headline": {"text": "勝敗は当てたで", "facts": ["f1"]},
+    "points": [{"label": "接戦の読みは当たり", "hit": True, "facts": ["f1"]}],
+    "body": {"text": "ワイの読みどおりや。点は入らんかったけどな", "facts": ["f1"]},
+    "fan_home": {"text": "勝ったからヨシ", "facts": ["f1"]},
+    "fan_visitor": {"text": "打ってくれ", "facts": ["f1"]},
+}
+# 図の2つの形が、画面の書き方に直ることも見る
+WITH_FIGURES = {
+    **PREDICTION,
+    "sections": [
+        {"title": "打線", "body": "先発に合っとる", "facts": ["f9"], "figure": "f9"},
+        {"title": "勢い", "body": "ここまで負けなしや", "facts": ["f15"], "figure": "f15"},
+    ],
+}
+CENTRAL = {"comment": {"text": "DeNA、4勝0敗は草", "facts": ["f1"]}}
+PACIFIC = {"comment": {"text": "まだ0勝0敗、ここからや", "facts": ["f1"]}}
+REPLIES = (WITH_FIGURES, CLEAN, REVIEW, CLEAN, CENTRAL, CLEAN, PACIFIC, CLEAN)
+
+
+def test_記録のそろった最後の日を書いて画面のデータにする() -> None:
+    world = World()
+    done = world.preview(*REPLIES)
+    assert done.day == DAY + timedelta(days=GAMES - 2)
+    assert [len(x.written) for x in (done.predictions, done.reviews, done.comments)] == [1, 1, 2]
+    (text,) = world.put
+    site = json.loads(text)["site"]
+    assert site["notice"] == NOTICE
+    (game,) = site["games"]
+    assert game["prediction"]["publishedAt"] == "2031-05-06T11:00"
+    assert game["result"]["updatedAt"] == "2031-05-06T22:00"
+    assert game["startsAt"] == "14:00"
+    assert json.loads(text) == json.loads(SAMPLE.read_text(encoding="utf-8"))
+
+
+def test_もう一度動かすと同じ日を書き直す() -> None:
+    world = World()
+    world.preview(*REPLIES)
+    assert len(world.preview(*REPLIES).predictions.written) == 1
+    assert len(world.put) == 2
+
+
+def test_文を書けなくても計算と材料を渡す() -> None:
+    world = World()
+    done = world.preview(*[TimeoutError("x")] * 3)
+    assert len(done.predictions.bare) == 1
+    (game,) = json.loads(world.put[0])["site"]["games"]
+    assert game["prediction"]["score"] is None
+    assert game["prediction"]["materials"]
+    assert game["prediction"]["writing"] is None
+    # 採点がなくても、結果は出す（SCR-game）
+    assert game["result"]["score"] == {"home": 1, "visitor": 0}
+    assert game["result"]["updatedAt"] == "2031-05-06T22:00"
+    assert game["result"]["writing"] is None
+
+
+def test_時間が足りなければ前の分を消さずに止まる() -> None:
+    world = World()
+    world.preview(*REPLIES)
+    with pytest.raises(TimeoutError):
+        world.preview(left=1)
+    assert len(world.put) == 1
+    assert len(stored_on(world.database, DAY + timedelta(days=GAMES - 2))) == 1
+
+
+def test_写しが1枚もなければ画面のデータを置かない() -> None:
+    world = World()
+    with pytest.raises(RuntimeError, match="そろった日"):
+        world.preview(copies=Copies(missing=1))
+    assert not world.put
+
+
+def test_取り込みのスイッチが切れていれば始めない() -> None:
+    world = World(enabled=False)
+    with pytest.raises(StoppedError):
+        world.preview()
+
+
+def test_得点の土台と増減を足すと見込みになる() -> None:
+    world = World()
+    world.preview(*REPLIES)
+    (game,) = json.loads(world.put[0])["site"]["games"]
+    told = game["prediction"]
+    for side in ("home", "visitor"):
+        total = sum(x["runs"][side] for x in told["materials"])
+        assert total == pytest.approx(told["expected"][side])
+    assert date.fromisoformat(game["date"]) == DAY + timedelta(days=GAMES - 2)

@@ -22,7 +22,7 @@ from yakiu.domain.game import (
     Status,
 )
 from yakiu.domain.lineup import Batter
-from yakiu.domain.materials import Materials, innings_text, materials_of, rate_text
+from yakiu.domain.materials import Materials, innings_text, lineup_rows, materials_of, rate_text
 from yakiu.domain.odds import score_odds
 
 KEY = GameKey(OPENING + timedelta(days=70), "db", "c", 9)
@@ -35,15 +35,25 @@ PLAN = DayPlan(
     ),
 )
 FORECAST = Forecast(
-    Estimate(3.5, (Part(Material.TEAM, 0.3, 0.0), Part(Material.STARTER, 0.01, 0.0))),
+    Estimate(
+        3.5,
+        (
+            Part(Material.TEAM, 0.3, 0.0),
+            Part(Material.STARTER, 0.01, 0.0),
+            # まだ計算していない欠場は、いつも0で入ってくる
+            Part(Material.ABSENCE, 0.0, 0.0),
+        ),
+    ),
     score_odds(3.81, 3.5),
     includes_last_season=True,
 )
 
 
-def _materials(*past: GameRecord, moves: tuple[RosterMove, ...] = ()) -> Materials:
+def _materials(
+    *past: GameRecord, moves: tuple[RosterMove, ...] = (), forecast: Forecast = FORECAST
+) -> Materials:
     lineups = {Side.HOME: [Batter("選手1", "選手1", doubtful=False)]}
-    return materials_of(PLAN, past, moves, FORECAST, lineups)
+    return materials_of(PLAN, past, moves, forecast, lineups)
 
 
 def _texts(found: Materials) -> str:
@@ -57,6 +67,15 @@ def test_計算の結果を点で書き互角を分ける() -> None:
     assert "先発と相手打線: 互角" in text
     # 欠場はまだ計算していないので、互角とも書かない
     assert "欠場" not in text
+
+
+@pytest.mark.parametrize(
+    ("home", "visitor", "text"), [(0.0, -0.2, "DeNAが0.20点有利"), (-0.1, 0.0, "広島が0.10点有利")]
+)
+def test_欠場はどちらかの増減を計算したら書く(home: float, visitor: float, text: str) -> None:
+    parts = (*FORECAST.estimate.parts[:2], Part(Material.ABSENCE, home, visitor))
+    forecast = replace(FORECAST, estimate=Estimate(3.5, parts))
+    assert f"欠場と代わりの選手: {text}" in _texts(_materials(forecast=forecast))
 
 
 def test_勝ちの多いほうを相性と調子で有利と見る() -> None:
@@ -130,6 +149,32 @@ def test_打率の高い打者を直近5試合の打席から出す() -> None:
 
 def _has_hot(game: GameRecord) -> bool:
     return "打率の高い順" in _texts(_materials(game))
+
+
+def test_スタメンの行は直近5試合の打率と今日の先発との成績を持つ() -> None:
+    faced = [
+        replace(play(Side.HOME, x, 1, "選手1", kind), pitcher_id="先発乙")
+        for x, kind in enumerate((Kind.SINGLE, Kind.GROUND_OUT, Kind.WALK))
+    ]
+    # 6試合前の対戦。打率には数えず、今季の成績には数える
+    past = [record(0, "db", "c", (1, 0), plays=tuple(faced))]
+    past += [record(x, "db", "t", (1, 0)) for x in range(1, 5)]
+    last = (play(Side.HOME, 0, 1, "選手2", Kind.SINGLE), play(Side.HOME, 1, 2, "選手3", Kind.WALK))
+    past.append(record(5, "db", "t", (1, 0), plays=last))
+    nine = [Batter(x, x, doubtful=x == "選手3") for x in ("選手1", "選手2", "選手3")]
+    rows = lineup_rows(PLAN, {Side.HOME: nine}, past)[Side.HOME]
+    assert [(x.name, x.recent_average, x.versus_starter, x.doubtful) for x in rows] == [
+        ("選手1", None, "2打数1安打", False),
+        ("選手2", 1.0, "対戦なし", False),
+        # 四球だけなら打数は0
+        ("選手3", None, "対戦なし", True),
+    ]
+
+
+def test_相手の先発がまだなら対戦なしにする() -> None:
+    plan = replace(PLAN, starters=())
+    rows = lineup_rows(plan, {Side.HOME: [Batter("選手1", "選手1", doubtful=False)]}, [])
+    assert rows[Side.HOME][0].versus_starter == "対戦なし"
 
 
 def test_公示は直近1週間だけを載せる() -> None:

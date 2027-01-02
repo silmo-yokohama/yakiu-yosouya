@@ -119,6 +119,6 @@ export function withoutStopped(
         comment: keep(each.comment),
       })),
     },
-    preseason: preseason(site.preseason),
+    preseason: site.preseason && preseason(site.preseason),
   };
 }

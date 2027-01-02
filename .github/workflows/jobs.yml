@@ -12,9 +12,21 @@ on:
           probe は NPB公式のページを1枚だけ読めるかを見る（本番だけ）。
           backfill は昨季の記録を、その日の50枚まで集める（本番だけ）。
           claude は Claude API を1回だけ呼べるかを見る。
+          preview は昨季の数試合を AI に書かせ、ページに出す（検証環境だけ。AI の額がかかる）。
           npb-on と npb-off は、NPB公式の取り込みのスイッチを入れる、切る。本番で入れるのは、SilMo さんの OK をもらってから
         type: choice
-        options: [usage, stops, build, probe, backfill, claude, npb-on, npb-off]
+        options:
+          [
+            usage,
+            stops,
+            build,
+            probe,
+            backfill,
+            claude,
+            preview,
+            npb-on,
+            npb-off,
+          ]
         required: true
 
 permissions: {}
@@ -47,7 +59,17 @@ jobs:
           case "${JOB}" in
             stops) infra/ci/check-stops.sh "${PLACE}" ;;
             npb-on) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":true}' ;;
-            npb-off) infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":false}' ;;
+            npb-off)
+              # 記録を消す途中で失敗しても、表示は先に止める
+              status=0
+              infra/ci/invoke.sh "${PLACE}" batch '{"job":"switch","source":"npb","enabled":false}' || status=$?
+              infra/ci/invoke.sh "${PLACE}" build '{}'
+              exit "${status}"
+              ;;
+            preview)
+              infra/ci/invoke.sh "${PLACE}" batch '{"job":"preview"}'
+              infra/ci/invoke.sh "${PLACE}" build '{}'
+              ;;
             build) infra/ci/invoke.sh "${PLACE}" build '{}' ;;
             *) infra/ci/invoke.sh "${PLACE}" batch "{\"job\":\"${JOB}\"}" ;;
           esac

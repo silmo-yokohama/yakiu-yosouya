@@ -56,10 +56,10 @@ test("材料が欠けたら、並んだ数字と合わない合計を出さな�
 
 test("その数字を使っていないファンの文は、止めても残る", () => {
   const stopped = withoutStopped(site, ["npb", "basement"]);
-  const fans = stopped.preseason.leagues.flatMap((each) =>
+  const fans = stopped.preseason?.leagues.flatMap((each) =>
     each.teams.map((team) => team.fan),
   );
-  expect(fans.every((fan) => fan !== null)).toBe(true);
+  expect(fans?.every((fan) => fan !== null)).toBe(true);
 });
 
 test("スイッチが読めないときと、値がないときは、止まっている側に倒す", () => {

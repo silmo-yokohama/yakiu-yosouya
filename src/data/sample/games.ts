@@ -56,7 +56,7 @@ const VISITOR_NINE = [
 
 const MATERIALS: readonly Material[] = [
   {
-    label: "普段の得点",
+    label: "チームの力",
     kind: "base",
     inScore: true,
     runs: pair(3.42, 3.61),
@@ -70,7 +70,7 @@ const MATERIALS: readonly Material[] = [
     sources: NPB,
   },
   {
-    label: "先発投手",
+    label: "先発と相手打線",
     kind: "adjust",
     inScore: true,
     runs: pair(-0.12, -0.38),

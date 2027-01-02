@@ -15,7 +15,7 @@ from yakiu.jobs.ingest import Outcome, Tools, take_game
 from yakiu.sources.fetch import NPB_HOST, FetchError, PageLimitError
 from yakiu.sources.npb_schedule import read_month, schedule_path
 from yakiu.store.database import Database
-from yakiu.store.games import FinalScore, final_scores
+from yakiu.store.games import FinalScore, final_scores, save_schedule
 
 PAGES_A_DAY = 50
 # 知らせ終えた試合と理由を残すファイル
@@ -176,6 +176,46 @@ def collect(
             if row.key.game_id in done and _differs(row, done[row.key.game_id])
         ],
     )
+
+
+class _CopiesOnly:
+    """写しだけを読む。取得元には行かない。"""
+
+    def __init__(self, shelf: Shelf) -> None:
+        self._shelf = shelf
+
+    def page(self, path: str) -> str:
+        copy = self._shelf.read(f"{NPB_HOST}{path}")
+        if copy is None:
+            message = "写しがない"
+            raise PageLimitError(message)
+        return copy
+
+
+def restore(
+    database: Database,
+    shelf: Shelf,
+    outcome: Outcome,
+    season: Season = LAST_SEASON,
+    *,
+    teams: Mapping[str, str] = TEAMS,
+) -> tuple[ScheduledGame, ...]:
+    """集めてある写しから記録を作り直し、写しの続いている所までの日程を返す。
+
+    最後の日は、その日の試合が全部そろっていないことがあるので、入れない。
+    """
+    tools = Tools(database, _CopiesOnly(shelf).page, lambda _path, _html: None, teams)
+    rows = _regular_games(tools, season)
+    done = final_scores(database, season.year)
+    save_schedule(database, [x for x in rows if x.key.game_id not in done])
+    for row in rows:
+        if row.key.game_id in done:
+            continue
+        try:
+            take_game(tools, row, outcome, ended=row.key.game_date)
+        except PageLimitError:
+            return tuple(x for x in rows if x.key.game_date < row.key.game_date)
+    return rows
 
 
 def tell_new_problems(shelf: Shelf, outcome: Outcome, tell: Callable[[str], None]) -> None:

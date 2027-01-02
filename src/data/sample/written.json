@@ -1,0 +1,645 @@
+{
+  "site": {
+    "notice": "昨季の試合で、試しに書かせた予想です。まだ公開していません",
+    "today": "2031-05-06",
+    "season": {
+      "year": 2031,
+      "openingDay": "2031-05-03",
+      "finishedOn": null
+    },
+    "games": [
+      {
+        "id": "2031-05-06-db-c-04",
+        "date": "2031-05-06",
+        "startsAt": "14:00",
+        "park": "架空の見本",
+        "home": "db",
+        "visitor": "c",
+        "status": "final",
+        "starters": {
+          "home": "先発",
+          "visitor": "先発"
+        },
+        "prediction": {
+          "publishedAt": "2031-05-06T11:00",
+          "score": {
+            "home": 4,
+            "visitor": 3
+          },
+          "chance": {
+            "home": 63,
+            "visitor": 9,
+            "draw": 28
+          },
+          "expected": {
+            "home": 1.0300722222222223,
+            "visitor": 0.17509861111111108
+          },
+          "odds": [
+            {
+              "score": {
+                "home": 1,
+                "visitor": 0
+              },
+              "percent": 35.011608135033676
+            },
+            {
+              "score": {
+                "home": 0,
+                "visitor": 0
+              },
+              "percent": 24.759139151145934
+            },
+            {
+              "score": {
+                "home": 2,
+                "visitor": 0
+              },
+              "percent": 13.506247772832698
+            },
+            {
+              "score": {
+                "home": 0,
+                "visitor": 1
+              },
+              "percent": 7.318901784459141
+            },
+            {
+              "score": {
+                "home": 3,
+                "visitor": 0
+              },
+              "percent": 5.811863526343085
+            }
+          ],
+          "bigMargin": 4,
+          "ownOdds": 0.0067366805516001545,
+          "reversedBy": [],
+          "swing": null,
+          "includesLastSeason": false,
+          "materials": [
+            {
+              "label": "チームの力",
+              "kind": "base",
+              "inScore": true,
+              "runs": {
+                "home": 0.7672222222222222,
+                "visitor": 0.23986111111111108
+              },
+              "lead": "リーグの平均得点に、両チームの打線と守りの力を足し引きした数字",
+              "rows": [],
+              "lineup": null,
+              "method": "今季の平均得点、平均失点とリーグ平均の差を、半分だけ信じて足す",
+              "sources": ["npb"]
+            },
+            {
+              "label": "先発と相手打線",
+              "kind": "adjust",
+              "inScore": true,
+              "runs": {
+                "home": 0.06285000000000002,
+                "visitor": -0.0647625
+              },
+              "lead": "広島の先発 先発: 今季3試合に登板、0勝3敗、24回、防御率1.12、24奪三振\n広島の先発 先発の直近3試合の先発: 5月3日は8回で1失点、5月4日は8回で1失点、5月5日は8回で1失点。合わせて防御率1.12\n広島の先発 先発: 前の登板から中0日\n予測したスタメンの、先発との今季の成績: 合わせて72打数3安打、打率.042。見本3 9打数3安打、見本1 6打数0安打、見本2 6打数0安打\nDeNAの先発 先発: 今季3試合に登板、3勝0敗、27回、防御率0.00、27奪三振\nDeNAの先発 先発の直近3試合の先発: 5月3日は9回で0失点、5月4日は9回で0失点、5月5日は9回で0失点。合わせて防御率0.00\nDeNAの先発 先発: 前の登板から中0日\n予測したスタメンの、先発との今季の成績: 合わせて81打数0安打、打率.000。見本1 9打数0安打、見本2 9打数0安打、見本3 9打数0安打",
+              "rows": [],
+              "lineup": {
+                "visitor": [
+                  {
+                    "name": "見本1",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本2",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本3",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本4",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本5",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本6",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本7",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本8",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本9",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  }
+                ],
+                "home": [
+                  {
+                    "name": "見本1",
+                    "recentAverage": 0.0,
+                    "versusStarter": "6打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本2",
+                    "recentAverage": 0.0,
+                    "versusStarter": "6打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本3",
+                    "recentAverage": 0.3333333333333333,
+                    "versusStarter": "9打数3安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本4",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本5",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本6",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本7",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本8",
+                    "recentAverage": 0.0,
+                    "versusStarter": "9打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  },
+                  {
+                    "name": "見本9",
+                    "recentAverage": 0.0,
+                    "versusStarter": "6打数0安打",
+                    "doubtful": false,
+                    "hand": null
+                  }
+                ]
+              },
+              "method": "先発の力をリーグ平均と比べ、投げそうな回のぶんだけ、相手の得点を増減する",
+              "sources": ["npb"]
+            },
+            {
+              "label": "球場とホーム",
+              "kind": "adjust",
+              "inScore": true,
+              "runs": {
+                "home": 0.2,
+                "visitor": 0.0
+              },
+              "lead": "ホームのチームに差を付け、球場の点の入りやすさを足し引きする",
+              "rows": [],
+              "lineup": null,
+              "method": "ホームの差はどの試合も同じ。球場の点の入りやすさは両方に掛ける",
+              "sources": ["npb"]
+            },
+            {
+              "label": "今季の対戦",
+              "kind": "adjust",
+              "inScore": false,
+              "runs": {
+                "home": 0,
+                "visitor": 0
+              },
+              "lead": "今季の対戦成績: DeNAから見て3勝0敗。得点はDeNA 3点、広島 0点",
+              "rows": [],
+              "lineup": null,
+              "method": "点数に入れない",
+              "sources": ["npb"]
+            },
+            {
+              "label": "最近の勢い",
+              "kind": "adjust",
+              "inScore": false,
+              "runs": {
+                "home": 0,
+                "visitor": 0
+              },
+              "lead": "直近3試合の勝敗: DeNA 3勝0敗（得点3点、失点0点）、広島 0勝3敗（得点0点、失点3点）",
+              "rows": [],
+              "lineup": null,
+              "method": "点数に入れない",
+              "sources": ["npb"]
+            },
+            {
+              "label": "救援の疲れ",
+              "kind": "adjust",
+              "inScore": false,
+              "runs": {
+                "home": 0,
+                "visitor": 0
+              },
+              "lead": "救援の疲れ: DeNAは直近3試合でのべ0人、0回、0失点。広島は直近3試合でのべ0人、0回、0失点",
+              "rows": [],
+              "lineup": null,
+              "method": "点数に入れない",
+              "sources": ["npb"]
+            }
+          ],
+          "sabermetrics": null,
+          "writing": {
+            "teaser": {
+              "text": "先発が抑えて逃げ切るやろ",
+              "sources": ["npb"]
+            },
+            "say": {
+              "text": "4-3でいけるわ",
+              "sources": ["npb"]
+            },
+            "reasons": [
+              {
+                "favors": null,
+                "title": "五分",
+                "note": "どっちもどっち",
+                "sources": ["npb"]
+              }
+            ],
+            "sections": [
+              {
+                "title": "打線",
+                "body": "先発に合っとる",
+                "figure": {
+                  "title": "予測したスタメンの、先発との今季の成績",
+                  "rows": [
+                    {
+                      "label": "見本3",
+                      "atBats": 9,
+                      "hits": 3
+                    },
+                    {
+                      "label": "見本1",
+                      "atBats": 6,
+                      "hits": 0
+                    },
+                    {
+                      "label": "見本2",
+                      "atBats": 6,
+                      "hits": 0
+                    }
+                  ],
+                  "note": "",
+                  "kind": "hits"
+                },
+                "sources": ["npb"]
+              },
+              {
+                "title": "勢い",
+                "body": "ここまで負けなしや",
+                "figure": {
+                  "title": "直近3試合の勝敗",
+                  "rows": [
+                    {
+                      "label": "DeNA",
+                      "wins": 3,
+                      "losses": 0,
+                      "draws": 0
+                    },
+                    {
+                      "label": "広島",
+                      "wins": 0,
+                      "losses": 3,
+                      "draws": 0
+                    }
+                  ],
+                  "kind": "record"
+                },
+                "sources": ["npb"]
+              }
+            ],
+            "closing": {
+              "text": "4-3で勝ち",
+              "sources": ["npb"]
+            },
+            "risk": {
+              "text": "先発が崩れたら終わり",
+              "sources": ["npb"]
+            },
+            "fans": {
+              "home": {
+                "text": "4-3で頼む",
+                "sources": ["npb"]
+              },
+              "visitor": {
+                "text": "4-3は嫌や",
+                "sources": ["npb"]
+              }
+            }
+          }
+        },
+        "result": {
+          "updatedAt": "2031-05-06T22:00",
+          "score": {
+            "home": 1,
+            "visitor": 0
+          },
+          "afterSeventh": {
+            "home": 1,
+            "visitor": 0
+          },
+          "lineupHits": {
+            "home": 9,
+            "visitor": 9
+          },
+          "writing": {
+            "headline": {
+              "text": "勝敗は当てたで",
+              "sources": ["npb"]
+            },
+            "points": [
+              {
+                "hit": true,
+                "label": "接戦の読みは当たり",
+                "sources": ["npb"]
+              }
+            ],
+            "body": {
+              "text": "ワイの読みどおりや\n点は入らんかったけどな",
+              "sources": ["npb"]
+            },
+            "fans": {
+              "home": {
+                "text": "勝ったからヨシ",
+                "sources": ["npb"]
+              },
+              "visitor": {
+                "text": "打ってくれ",
+                "sources": ["npb"]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "standings": {
+      "through": "2031-05-06",
+      "sources": ["npb"],
+      "leagues": [
+        {
+          "league": "central",
+          "rows": [
+            {
+              "team": "db",
+              "wins": 4,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": ["win", "win", "win", "win"]
+            },
+            {
+              "team": "t",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 2.0,
+              "recent": []
+            },
+            {
+              "team": "g",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 2.0,
+              "recent": []
+            },
+            {
+              "team": "c",
+              "wins": 0,
+              "losses": 4,
+              "draws": 0,
+              "gap": 4.0,
+              "recent": ["loss", "loss", "loss", "loss"]
+            },
+            {
+              "team": "s",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 2.0,
+              "recent": []
+            },
+            {
+              "team": "d",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 2.0,
+              "recent": []
+            }
+          ],
+          "comment": {
+            "text": "DeNA、4勝0敗は草",
+            "sources": ["npb"],
+            "writtenOn": "2031-05-06"
+          },
+          "savings": [
+            {
+              "team": "t",
+              "points": []
+            },
+            {
+              "team": "g",
+              "points": []
+            },
+            {
+              "team": "db",
+              "points": [
+                {
+                  "date": "2031-05-03",
+                  "value": 1
+                },
+                {
+                  "date": "2031-05-04",
+                  "value": 2
+                },
+                {
+                  "date": "2031-05-05",
+                  "value": 3
+                },
+                {
+                  "date": "2031-05-06",
+                  "value": 4
+                }
+              ]
+            },
+            {
+              "team": "c",
+              "points": [
+                {
+                  "date": "2031-05-03",
+                  "value": -1
+                },
+                {
+                  "date": "2031-05-04",
+                  "value": -2
+                },
+                {
+                  "date": "2031-05-05",
+                  "value": -3
+                },
+                {
+                  "date": "2031-05-06",
+                  "value": -4
+                }
+              ]
+            },
+            {
+              "team": "s",
+              "points": []
+            },
+            {
+              "team": "d",
+              "points": []
+            }
+          ]
+        },
+        {
+          "league": "pacific",
+          "rows": [
+            {
+              "team": "h",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": []
+            },
+            {
+              "team": "l",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": []
+            },
+            {
+              "team": "f",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": []
+            },
+            {
+              "team": "b",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": []
+            },
+            {
+              "team": "m",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": []
+            },
+            {
+              "team": "e",
+              "wins": 0,
+              "losses": 0,
+              "draws": 0,
+              "gap": 0.0,
+              "recent": []
+            }
+          ],
+          "comment": {
+            "text": "まだ0勝0敗、ここからや",
+            "sources": ["npb"],
+            "writtenOn": "2031-05-06"
+          },
+          "savings": [
+            {
+              "team": "h",
+              "points": []
+            },
+            {
+              "team": "l",
+              "points": []
+            },
+            {
+              "team": "f",
+              "points": []
+            },
+            {
+              "team": "b",
+              "points": []
+            },
+            {
+              "team": "m",
+              "points": []
+            },
+            {
+              "team": "e",
+              "points": []
+            }
+          ]
+        }
+      ]
+    },
+    "preseason": null
+  },
+  "switches": {
+    "npb": true,
+    "basement": false
+  }
+}

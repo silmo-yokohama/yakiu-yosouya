@@ -5,6 +5,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from yakiu.domain.estimate import Material
 from yakiu.domain.game import Side
 from yakiu.domain.pick import Pick
 from yakiu.domain.source import Source
@@ -92,6 +93,8 @@ class Fact:
     # 有利になるほう。どちらとも言えなければ空
     favors: Side | None = None
     figure: Figure | None = None
+    # 材料ごとの有利不利（SCR-game）の、どの行に出すか。どこにも出さなければ空
+    material: Material | None = None
 
 
 @dataclass(frozen=True, slots=True)

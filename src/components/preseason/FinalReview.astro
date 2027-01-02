@@ -16,7 +16,7 @@ interface Props {
 const { site, linked = false } = Astro.props;
 const gaps = rankGaps(site.preseason, site.standings);
 const summary = rankSummary(gaps);
-const excuse = site.preseason.finalExcuse;
+const excuse = site.preseason?.finalExcuse;
 ---
 
 {summary.teams > 0 && (

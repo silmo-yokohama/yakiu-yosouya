@@ -1,21 +1,27 @@
 # 仕様: PRC-backfill, PRC-budget, PRC-stop, PRC-trouble
 # 設計: ARC-services, ARC-guards
+import json
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 
 import httpx2
 import pytest
 from anthropic import Anthropic
 
-from tests.samples import MemoryDatabase, claude_reply
+from tests.samples import DAY, TEAMS, MemoryDatabase, claude_reply, home_win
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
 from yakiu.jobs.backfill import Library, Progress, Shelf
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
+from yakiu.jobs.preview import Shown
 from yakiu.jobs.work import Desk, UnknownJobError, run
+from yakiu.jobs.writing import Done
 from yakiu.sources.fetch import FetchError
+from yakiu.sources.npb_box import read_box
+from yakiu.store.copies import SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
+from yakiu.store.games import last_day, save_game
 
 
 class Office:
@@ -29,18 +35,22 @@ class Office:
         copies: Shelf | None = None,
     ) -> None:
         self.alerts: list[str] = []
+        self.data: dict[str, str] = {}
         self.pages: list[str] = []
         self.limits: list[int] = []
         self.page = page
         self.claude_calls = 0
-        database = MemoryDatabase()
+        self.database = database = MemoryDatabase()
         used = {Place.PRODUCTION: Usage(1234.56, 2_000_000), Place.STAGING: Usage(4e-7, 1)}
         self.desk = Desk(
             gate=Gate(here, lambda: used, lambda: database, self.connect_claude),
             open_pages=self.open_pages,
             copies=copies,
+            put_data=self.data.__setitem__,
+            remaining=lambda: 1800,
             alert=lambda subject, text: self.alerts.append(f"{subject} {text}"),
             today=today,
+            now=lambda: datetime(2031, 5, 3, 2, tzinfo=UTC),
         )
 
     def open_pages(self, limit: int) -> Callable[[str], str]:
@@ -81,6 +91,17 @@ def test_スイッチを入れて切れる() -> None:
     on = {"job": "switch", "source": "npb", "enabled": True}
     assert run(office.desk, on) == {"npb": True}
     assert run(office.desk, {**on, "enabled": False}) == {"npb": False}
+    # 本番の記録は残し、書き出し済みの数字が次の組み立てで外れるようにする
+    assert json.loads(office.data[SWITCHES_FILE])["npb"] is False
+    assert SITE_FILE not in office.data
+
+
+def test_検証環境で切ると写した記録と画面のデータも消える() -> None:
+    office = Office(Place.STAGING)
+    save_game(office.database, read_box(home_win(), ended_on=DAY, teams=TEAMS))
+    run(office.desk, {"job": "switch", "source": "npb", "enabled": False})
+    assert office.data[SITE_FILE] == ""
+    assert last_day(office.database, DAY) is None
 
 
 def test_スイッチの向きがはっきりしなければ変えない() -> None:
@@ -207,3 +228,32 @@ def test_記録集めが途中で止まってもそれまでに残せなかっ�
     first, second = office.alerts
     assert first == "残せない試合があった（prod） 見本1: 打点が合わない"
     assert "更新に失敗した（prod）" in second
+
+
+def test_試しに書かせるのは検証環境だけで置き場がなければ始めない() -> None:
+    with pytest.raises(PermissionError):
+        run(Office().desk, {"job": "preview"})
+    office = Office(Place.STAGING)
+    with pytest.raises(RuntimeError, match="置き場"):
+        run(office.desk, {"job": "preview"})
+    assert office.claude_calls == 0
+
+
+def test_試した結果は数と額だけを返す(monkeypatch: pytest.MonkeyPatch) -> None:
+    done = Done(written=["g1"], bare={"g2": "見本の理由"})
+
+    def write(
+        _studio: object, _copies: object, put: Callable[[str], None], **_options: object
+    ) -> Shown:
+        put("{}")
+        return Shown(date(2031, 5, 3), done, Done(), Done())
+
+    monkeypatch.setattr(work, "preview", write)
+    office = Office(Place.STAGING, copies=EmptyShelf())
+    answer = run(office.desk, {"job": "preview"})
+    assert office.data == {SITE_FILE: "{}"}
+    assert answer["試した日"] == "2031-05-03"
+    counts = {"書けた": 1, "文を外した": 1, "飛ばした": 0, "時間が足りない": 0}
+    assert answer["予想"] == counts
+    assert answer["今月の額（ドル）"] == 0
+    assert "見本の理由" not in str(answer)

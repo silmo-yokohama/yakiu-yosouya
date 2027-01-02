@@ -9,7 +9,7 @@ import type { Site, Source } from "../domain/site";
 interface Props {
   title: string;
   description: string;
-  site: Pick<Site, "sample" | "stopped">;
+  site: Pick<Site, "notice" | "stopped">;
 }
 const { title, description, site } = Astro.props;
 
@@ -37,7 +37,7 @@ const SOURCE_NAMES: Record<Source, string> = {
     <link rel="stylesheet" href={FONTS} />
   </head>
   <body>
-    {site.sample && <p class="sample">架空の見本です。中身は全部作り物です</p>}
+    {site.notice && <p class="notice">{site.notice}</p>}
     <main>
       <slot />
     </main>
@@ -82,7 +82,7 @@ const SOURCE_NAMES: Record<Source, string> = {
 </html>
 
 <style>
-  .sample {
+  .notice {
     padding: 4px 18px;
     background: var(--ink);
     color: #fff;
