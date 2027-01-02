@@ -6,7 +6,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from tests.records import OPENING, play, record
+from tests.records import OPENING, pitching, play, record
 from yakiu.domain.awards import Award
 from yakiu.domain.duels import Ledger, PastGame, PitcherYear
 from yakiu.domain.estimate import Estimate, Material, Part
@@ -19,6 +19,7 @@ from yakiu.domain.game import (
     GameRecord,
     Kind,
     MoveKind,
+    Outing,
     RosterMove,
     Side,
     Starter,
@@ -206,6 +207,32 @@ def test_前の年までの勝敗を話の材料に入れる() -> None:
     # 計算と逆にする理由には使わない
     assert {x.favors for x in facts} == {None}
     assert found.edges == materials_of(PLAN, (), (), FORECAST, {}).edges
+
+
+def test_すぐ前の年の成績と相手との成績を話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    line = replace(
+        pitching(Side.HOME, 1, "先発甲", 18, 1), decision=Decision.WIN, hits=3, strikeouts=7
+    )
+    beaten = replace(line, decision=Decision.LOSS, earned_runs=4)
+    outings = (
+        *(Outing(year, "c", line), Outing(year, "c", line), Outing(year, "t", beaten)),
+        # 2年前の登板と、ほかの投手の登板は数えない
+        Outing(year - 1, "c", beaten),
+        Outing(year, "c", replace(beaten, player_id="別の人")),
+    )
+    found = materials_of(PLAN, (), (), FORECAST, {}, earlier=Earlier(outings=outings))
+    facts = [x for x in found.facts if f"{year}年" in x.text]
+    assert [x.text for x in facts] == [
+        f"DeNAの先発 先発甲の{year}年の成績: 3試合に登板、2勝1敗、18回、防御率3.00、21奪三振",
+        (
+            f"DeNAの先発 先発甲の{year}年の広島戦: 2試合に登板、2勝0敗、12回、防御率1.50、"
+            "14奪三振、被安打6本。勝敗は勝ち越し。ほかの相手には6回で防御率6.00"
+        ),
+    ]
+    assert {(x.favors, x.material) for x in facts} == {(None, Material.STARTER)}
+    one = Earlier(outings=outings[1:3])
+    assert "広島戦" not in _texts(materials_of(PLAN, (), (), FORECAST, {}, earlier=one))
 
 
 def test_先発とスタメンの表彰歴を話の材料に入れる() -> None:

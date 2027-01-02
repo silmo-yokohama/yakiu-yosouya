@@ -219,6 +219,15 @@ class PitchingLine:
 
 
 @dataclass(frozen=True, slots=True)
+class Outing:
+    """前の年の、投手が投げた1試合。"""
+
+    season: int
+    opponent: str
+    line: PitchingLine
+
+
+@dataclass(frozen=True, slots=True)
 class Starter:
     """1つの試合の、片方のチームの先発。"""
 

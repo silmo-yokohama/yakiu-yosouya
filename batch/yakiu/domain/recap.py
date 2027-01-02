@@ -18,6 +18,7 @@ from yakiu.domain.materials import (
     duel_head,
     ground_head,
     innings_text,
+    last_year_head,
     renumbered,
     starter_head,
     versus_head,
@@ -120,7 +121,8 @@ def _versus(game: GameRecord, plan: DayPlan, before: Sequence[Fact]) -> Iterator
     for starter in plan.starters:
         if not starter.player_id or starter.player_id != thrown.get(starter.side):
             continue
-        heads = tuple(x(plan, starter) for x in (versus_head, duel_head, ground_head))
+        makers = (versus_head, last_year_head, duel_head, ground_head)
+        heads = tuple(x(plan, starter) for x in makers)
         for fact in before:
             if fact.text.startswith(heads):
                 yield Fact("", f"試合前までの成績。{fact.text}", fact.sources)

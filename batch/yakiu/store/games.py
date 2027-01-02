@@ -16,12 +16,14 @@ from yakiu.domain.game import (
     GameRecord,
     InningRuns,
     Kind,
+    Outing,
     PitchingLine,
     PlateAppearance,
     ScheduledGame,
     Side,
     Status,
 )
+from yakiu.domain.season import COUNTED
 from yakiu.store.database import Cursor, Database, Row, day_of, transaction
 
 # ビジターが先に攻めるので、並びもビジターを先にする
@@ -269,6 +271,26 @@ def finished_between(database: Database, first: date, before: date) -> tuple[Gam
             )
         )
     return tuple(records)
+
+
+def outings_in(database: Database, season: int) -> tuple[Outing, ...]:
+    """その年の公式戦で、投手が投げた試合。投げた日の順。"""
+    with transaction(database) as cursor:
+        cursor.execute(
+            "SELECT t.game_id, t.side, t.line_no, t.player_id, t.name, t.decision, t.pitches, "
+            "t.batters, t.outs, t.hits, t.home_runs, t.walks, t.hit_by_pitch, t.strikeouts, "
+            "t.wild_pitches, t.balks, t.runs, t.earned_runs, g.home, g.visitor, g.competition "
+            "FROM pitching_lines t JOIN games g ON g.game_id = t.game_id "
+            "WHERE g.season = %s ORDER BY g.game_date, t.game_id, t.line_no",
+            (season,),
+        )
+        rows = cursor.fetchall()
+    return tuple(
+        Outing(season, str(row[19] if line.side is Side.HOME else row[18]), line)
+        for row in rows
+        if Competition(str(row[20])) in COUNTED
+        for line in (_pitching(row),)
+    )
 
 
 def _by_game(rows: Iterable[Row]) -> Mapping[str, Sequence[Row]]:

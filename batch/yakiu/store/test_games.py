@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
-from yakiu.domain.game import Competition, GameRecord, ScheduledGame, Status
+from yakiu.domain.game import Competition, GameRecord, Outing, ScheduledGame, Side, Status
 from yakiu.sources.npb_box import read_box
 from yakiu.store.database import Cursor, Value
 from yakiu.store.games import (
@@ -16,6 +16,7 @@ from yakiu.store.games import (
     finished_between,
     games_on,
     last_day,
+    outings_in,
     save_game,
     save_schedule,
     unsettled,
@@ -110,3 +111,15 @@ def test_記録を残し終えたその年の試合だけの得点を返す() ->
         GAME.key.game_id: FinalScore(Competition.REGULAR, home_runs=1, visitor_runs=0)
     }
     assert final_scores(database, DAY.year - 1) == {}
+
+
+def test_その年に投手が投げた公式戦だけを読む() -> None:
+    database = MemoryDatabase()
+    save_game(database, GAME)
+    climax = replace(GAME.key, game_date=NEXT, round_no=GAME.key.round_no + 1)
+    save_game(database, replace(GAME, key=climax, competition=Competition.CLIMAX))
+    rivals = {Side.VISITOR: GAME.key.home, Side.HOME: GAME.key.visitor}
+    found = outings_in(database, DAY.year)
+    assert len(found) == len(GAME.pitching)
+    assert set(found) == {Outing(DAY.year, rivals[x.side], x) for x in GAME.pitching}
+    assert outings_in(database, DAY.year - 1) == ()
