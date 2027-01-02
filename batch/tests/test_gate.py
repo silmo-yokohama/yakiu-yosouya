@@ -50,7 +50,10 @@ def test_ほかの部品は数えない() -> None:
 
 
 def _full_names(tree: ast.Module) -> dict[str, str]:
-    """取り込んだ名前から、元の長い名前を引く表。"""
+    """取り込んだ名前から、元の長い名前を引く表。
+
+    相対の取り込みは、どの層でも tests/test_layers.py が止めるので見ない。
+    """
     found: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
