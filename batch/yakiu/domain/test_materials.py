@@ -142,8 +142,17 @@ def test_先発の今日の相手との成績は2試合から書く() -> None:
     # 広島戦は12回で自責点2、阪神戦は6回で自責点4
     (fact,) = (x for x in found.facts if versus in x.text)
     assert "2試合に登板、0勝0敗、12回、防御率1.50" in fact.text
-    assert fact.text.endswith("ほかの相手には防御率6.00")
+    assert fact.text.endswith("ほかの相手には6回で防御率6.00")
     assert (fact.favors, fact.material) == (None, Material.STARTER)
+
+
+def test_ビジターの先発も書きほかの相手に投げていなければ比べない() -> None:
+    (fact,) = (
+        x
+        for x in _materials(*(record(y, "db", "c", (1, 0)) for y in (1, 8))).facts
+        if "広島の先発 先発乙の今季のDeNA戦: 2試合に登板" in x.text
+    )
+    assert "ほかの相手" not in fact.text
 
 
 def test_今日の相手にいたころの登板は相手との成績に数えない() -> None:

@@ -44,6 +44,8 @@ HOT_AT_BATS = 10
 FACED_AT_BATS = 5
 # その相手に1回投げただけでは、相性とは言わない
 VERSUS_OUTINGS = 2
+# ここまでの登板では、得意とも苦手とも言い切らない
+VERSUS_THIN = 3
 JINX_GAMES = 5
 SHOWN_BATTERS = 3
 # 公示を材料に載せる日数
@@ -288,7 +290,7 @@ def _starter_facts(
         era = _era(others)
         yield _Finding(
             f"{who}の今季の{_name(opponent)}戦: {_pitching_text(met)}"
-            + (f"。ほかの相手には防御率{era}" if era else "")
+            + (f"。ほかの相手には{_innings(others)}で防御率{era}" if era else "")
         )
     outings = _outings(starter, every)
     recent = [(game, line) for game, line in outings if line.line_no == 1][-STARTER_GAMES:]
@@ -307,12 +309,16 @@ def _starter_facts(
         yield _Finding(f"{who}: 前の登板から中{rest}日")
 
 
+def _innings(rows: Iterable[PitchingLine]) -> str:
+    return innings_text(sum(x.outs for x in rows))
+
+
 def _pitching_text(rows: Sequence[PitchingLine]) -> str:
     """投げた試合を合わせた成績。"""
     wins, losses = (sum(x.decision is y for x in rows) for y in (Decision.WIN, Decision.LOSS))
     era = _era(rows)
     return (
-        f"{len(rows)}試合に登板、{wins}勝{losses}敗、{innings_text(sum(x.outs for x in rows))}"
+        f"{len(rows)}試合に登板、{wins}勝{losses}敗、{_innings(rows)}"
         + (f"、防御率{era}" if era else "")
         + f"、{sum(x.strikeouts for x in rows)}奪三振"
     )
