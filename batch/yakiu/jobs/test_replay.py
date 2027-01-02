@@ -1,5 +1,5 @@
 # 仕様: PRC-replay
-# 設計: DAT-games, DAT-starters, DAT-moves
+# 設計: DAT-games, DAT-starters, DAT-moves, DAT-stories
 from dataclasses import replace
 from datetime import date, timedelta
 
@@ -8,12 +8,14 @@ from yakiu.domain.awards import Award
 from yakiu.domain.careers import Career, ClubYear
 from yakiu.domain.duels import Ledger, PitcherYear
 from yakiu.domain.game import GameRecord, MoveKind, Outing, RosterMove, Side, Starter
+from yakiu.domain.notes import Story
 from yakiu.jobs.replay import replay
 from yakiu.sources.npb_box import read_box
 from yakiu.store.awards import save_awards
 from yakiu.store.careers import save_career
 from yakiu.store.duels import save_season
 from yakiu.store.games import save_game
+from yakiu.store.notes import save_stories
 from yakiu.store.notices import save_moves, save_starters
 
 SINCE = date(2031, 1, 1)
@@ -104,3 +106,14 @@ def test_検算の合わない試合は理由が出る() -> None:
     database.raw.execute("UPDATE games SET home_runs = 9 WHERE game_date = ?", (DAY.isoformat(),))
     found = replay(database, DAY, since=SINCE)
     assert list(found.problems) == [f"{DAY.isoformat()}-kmm-ymn-05"]
+
+
+def test_その朝までに調べた因縁だけを入れる() -> None:
+    database, (before, today, _) = filled()
+    story = Story(today.key.game_id, "古巣との対決", ())
+    for one in (before, today):
+        game_id = one.key.game_id
+        save_stories(database, game_id, [Story(game_id, story.fact, ())], DAY)
+    assert replay(database, DAY, since=SINCE).morning.stories == (story,)
+    save_stories(database, today.key.game_id, [story], DAY + timedelta(days=1))
+    assert replay(database, DAY, since=SINCE).morning.stories == ()

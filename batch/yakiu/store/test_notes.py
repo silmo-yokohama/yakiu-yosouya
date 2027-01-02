@@ -86,5 +86,7 @@ def test_試合の因縁を出典ごと残し書き直すと新しくなる() ->
     new = Story("g1", "首位打者どうし", REASON.links)
     save_stories(database, "g1", [STORY], DAY)
     save_stories(database, "g1", [new], NEXT)
-    assert stories_of(database, "g1") == (new,)
-    assert stories_of(database, "g2") == ()
+    assert stories_of(database, "g1", NEXT) == (new,)
+    assert stories_of(database, "g2", NEXT) == ()
+    # あとから調べた分を、前の日の予想に混ぜない
+    assert stories_of(database, "g1", DAY) == ()

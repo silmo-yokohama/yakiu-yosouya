@@ -46,7 +46,7 @@ def test_頼んだ選手の理由とその日の試合の因縁と反省だけ�
     (move,) = moves_between(database, DAY, MORNING)
     assert move.reason == "右ひじの張り"
     assert without_kpt(database) == {}
-    assert [x.fact for x in stories_of(database, "g3")] == ["先発は去年まで相手の選手"]
+    assert [x.fact for x in stories_of(database, "g3", MORNING)] == ["先発は去年まで相手の選手"]
     rows = database.raw.execute("SELECT game_id, game_date, written_on FROM kpts").fetchall()
     assert rows == [("g1", DAY, MORNING)]
     # 受け取った分は、もう待っていない
@@ -60,8 +60,8 @@ def test_書き直したファイルから消えた因縁は残さない() -> No
     database = _database()
     for told in ("g3", "g4"):
         receive_notes(database, MORNING, {"g3", "g4"}, _reply(MORNING.isoformat(), told))
-    assert stories_of(database, "g3") == ()
-    assert len(stories_of(database, "g4")) == 1
+    assert stories_of(database, "g3", MORNING) == ()
+    assert len(stories_of(database, "g4", MORNING)) == 1
 
 
 def test_別の日のファイルや置かれていない朝は何も残さず続ける() -> None:

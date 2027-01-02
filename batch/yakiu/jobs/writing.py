@@ -14,7 +14,14 @@ from yakiu.domain.game import DayPlan, GameKey, GameRecord, Side
 from yakiu.domain.league import league_facts
 from yakiu.domain.lineup import Batter, predict_lineup
 from yakiu.domain.lineup import Matchup as Pairing
-from yakiu.domain.materials import absent_of, day_text, lineup_rows, materials_of
+from yakiu.domain.materials import (
+    absent_of,
+    day_text,
+    lineup_rows,
+    materials_of,
+    renumbered,
+    story_facts,
+)
 from yakiu.domain.odds import BIG_MARGIN, ScoreOdds
 from yakiu.domain.pick import MANY_RUNS, Swing, swing_guide, swings_of
 from yakiu.domain.recap import recap_of
@@ -139,6 +146,8 @@ def _prepare(
     materials = materials_of(
         plan, morning.past, morning.moves, found, lineups, earlier=morning.earlier
     )
+    told = (x for x in morning.stories if x.game_id == plan.key.game_id)
+    facts = renumbered((*materials.facts, *story_facts(told)))
     prediction = Prediction(
         game_id=plan.key.game_id,
         game_date=plan.key.game_date,
@@ -152,11 +161,11 @@ def _prepare(
         lineups=lineups,
         batters=lineup_rows(plan, lineups, morning.past),
         absent=absent_of(plan, morning.moves),
-        facts=materials.facts,
+        facts=facts,
         written=None,
     )
     brief = PredictionBrief(
-        _matchup(plan.key, plan.place), found.odds.chance, materials.facts, materials.edges
+        _matchup(plan.key, plan.place), found.odds.chance, facts, materials.edges
     )
     return prediction, brief, found.odds
 

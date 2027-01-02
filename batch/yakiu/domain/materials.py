@@ -32,6 +32,7 @@ from yakiu.domain.game import (
     leader,
 )
 from yakiu.domain.lineup import Batter, still_out
+from yakiu.domain.notes import Story
 from yakiu.domain.scoring import Score, score_of
 from yakiu.domain.season import COUNTED
 from yakiu.domain.source import Source
@@ -187,6 +188,12 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
         Fact(f"f{i}", x.text, NPB, x.favors, x.figure, x.material) for i, x in enumerate(found, 1)
     )
     return Materials(tuple(facts), edges)
+
+
+def story_facts(stories: Iterable[Story]) -> Iterator[Fact]:
+    """朝に調べた因縁。取得元の数字ではないので、スイッチで止める印は付けない。"""
+    for x in stories:
+        yield Fact("", f"因縁: {x.fact}", frozenset(), links=x.links)
 
 
 def _ordered(past: Iterable[GameRecord]) -> list[GameRecord]:
