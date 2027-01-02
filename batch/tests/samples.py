@@ -352,3 +352,24 @@ sqlite3.register_converter(
     "DATE", lambda raw: datetime.fromisoformat(raw.decode()).replace(tzinfo=UTC).date()
 )
 sqlite3.register_converter("BOOLEAN", lambda raw: raw == b"1")
+
+
+def navi_day_html(*games: tuple[int, str, str]) -> str:
+    """架空の、スポーツナビの1日の日程。試合の番号と、2球団の短い呼び名。"""
+    links = "".join(
+        f'<a href="/npb/game/{number}/index"><p>{home}</p><span>2</span><p>{visitor}</p></a>'
+        for number, home, visitor in games
+    )
+    return f'<!-- 架空の見本 --><div><a href="/npb/">見本</a>{links}</div>'
+
+
+def navi_at_bat_html(batter: str, pitcher: str, *pitches: tuple[str, str]) -> str:
+    """架空の、スポーツナビの1打席のページ。pitches は球種と球速。"""
+    rows = "".join(
+        f"<tr>{_cells([number, number + 40, kind, speed, '見本'])}</tr>"
+        for number, (kind, speed) in enumerate(pitches, 1)
+    )
+    heads = _cells(["投球数", "通算", "球種", "球速", "結果"], "th")
+    return f"""<!-- 架空の見本 --><div id="pitcherR"><a href="/p/1">{pitcher}</a></div>
+<div id="batter"><a href="/p/2">{batter}</a></div><table><tr><th>見本</th></tr></table>
+<table><tr>{heads}</tr>{rows}</table>"""

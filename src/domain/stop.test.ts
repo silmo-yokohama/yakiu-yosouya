@@ -49,6 +49,13 @@ test("BASEMENT だけを止めても、結果と順位表は残る", () => {
   );
 });
 
+test("スポーツナビを止めても、ほかは何も変わらず、止めた知らせも出ない", () => {
+  expect(withoutStopped(site, ["sportsnavi"])).toEqual(
+    withoutStopped(site, []),
+  );
+  expect(withoutStopped(site, ["npb", "sportsnavi"]).stopped).toEqual(["npb"]);
+});
+
 test("材料が欠けたら、並んだ数字と合わない合計を出さない", () => {
   const stopped = withoutStopped(site, ["basement"]);
   expect(stopped.games.every((game) => !game.prediction?.expected)).toBe(true);
@@ -63,9 +70,11 @@ test("その数字を使っていないファンの文は、止めても残る",
 });
 
 test("スイッチが読めないときと、値がないときは、止まっている側に倒す", () => {
-  expect(stoppedSources(null)).toEqual(["npb", "basement"]);
-  expect(stoppedSources({ npb: true })).toEqual(["basement"]);
-  expect(stoppedSources({ npb: true, basement: true })).toEqual([]);
+  expect(stoppedSources(null)).toEqual(["npb", "basement", "sportsnavi"]);
+  expect(stoppedSources({ npb: true })).toEqual(["basement", "sportsnavi"]);
+  expect(
+    stoppedSources({ npb: true, basement: true, sportsnavi: true }),
+  ).toEqual([]);
 });
 
 test("計算と逆にしたわけは、止めた材料だけを外して残す", () => {

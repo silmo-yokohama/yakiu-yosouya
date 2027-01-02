@@ -19,8 +19,8 @@ from yakiu.store.test_notes import KPT, REASON
 from yakiu.store.test_writings import LINE, NOW, PREDICTION
 from yakiu.store.writings import Review, save_comment, save_prediction, save_review
 
-# 取得元の数字ではないもの
-KEPT = {"source_switches", "ai_usage", "schema_migrations"}
+# 取得元の数字ではないものと、ほかの取得元のスイッチで消すもの
+KEPT = {"source_switches", "ai_usage", "schema_migrations", "source_pages"}
 
 
 def _counts(database: MemoryDatabase) -> dict[str, object]:
