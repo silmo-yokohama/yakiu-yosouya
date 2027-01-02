@@ -159,9 +159,6 @@ jobs:
       - name: 検証環境の入口を確かめる
         if: inputs.mode != 'delete'
         run: infra/ci/check-site.sh stg
-      - name: 検証環境の合言葉が変わっていたら、メールで知らせる
-        if: inputs.mode != 'delete'
-        run: infra/ci/mail-site.sh stg
       - name: 本番に当てる
         if: inputs.mode != 'delete'
         env:
@@ -170,6 +167,10 @@ jobs:
       - name: 本番の入口を確かめる
         if: inputs.mode != 'delete'
         run: infra/ci/check-site.sh prod
+      # メールの失敗で本番を止めないよう、両方を当て終えてから送る
+      - name: 検証環境の合言葉が変わっていたら、メールで知らせる
+        if: inputs.mode != 'delete'
+        run: infra/ci/mail-site.sh stg
       - name: 本番の合言葉が変わっていたら、メールで知らせる
         if: inputs.mode != 'delete'
         run: infra/ci/mail-site.sh prod

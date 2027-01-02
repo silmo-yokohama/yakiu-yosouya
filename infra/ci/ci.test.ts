@@ -560,14 +560,14 @@ esac`,
       .filter((line) => !line.startsWith("::add-mask::"))
       .join("\n");
 
-  it("変わった回は、押すだけで開く住所を送り、記録には出さない", () => {
+  it("変わってすぐの回は、押すだけで開く住所を送り、記録には出さない", () => {
     const { status, stdout, stderr, sent } = mail(new Date());
     expect(status).toBe(0);
     expect(sent).toContain("https://fan:架空の合言葉@sample.example/");
     expect(shown(stdout) + stderr).not.toMatch(/架空の合言葉|sample\.example/);
   });
 
-  it("変わっていない回は送らない", () => {
+  it("1時間より前に変わったきりなら送らない", () => {
     const { status, sent } = mail(new Date(Date.now() - 2 * 3600 * 1000));
     expect(status).toBe(0);
     expect(sent).toBeUndefined();

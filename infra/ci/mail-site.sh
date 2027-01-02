@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 設計: ARC-services, ARC-guards
-# 合言葉が変わった回だけ、住所と合言葉を SilMo さんへメールで送る。AWS に入れない出先のスマホからも開けるように
+# 合言葉が変わってから1時間のうちに当てた回だけ、住所と合言葉を SilMo さんへメールで送る。AWS に入れない出先のスマホからも開けるように
 # 公開の記録には、送ったかどうかだけを出す。構成を変える役割で動かす
 # 使い方: infra/ci/mail-site.sh <stg|prod>
 set -euo pipefail
@@ -8,7 +8,7 @@ set -euo pipefail
 place="$1"
 # shellcheck source=infra/ci/common.sh
 source "$(dirname "$0")/common.sh"
-# 入口の確かめで止まっても、1時間のうちに当て直せば送れる
+# 入口の確かめで止まっても当て直せば送れるよう、変わった回だけに絞らない
 recent_seconds=3600
 
 work="$(mktemp -d)"
@@ -24,7 +24,7 @@ ask() {
 ask ssm get-parameter --with-decryption --name "$(parameter_name "${place}" site-password)" --output json >"${work}/password.json"
 changed="$(date -d "$(jq -r .Parameter.LastModifiedDate "${work}/password.json")" +%s)"
 if (($(date +%s) - changed > recent_seconds)); then
-  echo "合言葉は変わっていないので、メールは送らない"
+  echo "合言葉はこの1時間に変わっていないので、メールは送らない"
   exit 0
 fi
 ask ssm get-parameter --name "$(parameter_name "${place}" site-url)" --output json >"${work}/url.json"

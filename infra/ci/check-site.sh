@@ -34,7 +34,7 @@ expect "合言葉なし" 401 "$(status "${url}")"
 expect "違う合言葉" 401 "$(status_with wrong)"
 # 変えたばかりの合言葉は、世界中の入口に行き渡るまで少しかかる。3分まで待つ
 for _ in {1..18}; do
-  answer="$(status_with "${password}")"
+  answer="$(status_with "${password}")" || true
   [ "${answer}" = 401 ] || break
   sleep 10
 done
