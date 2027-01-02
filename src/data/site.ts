@@ -5,10 +5,10 @@
 
 import { readFileSync } from "node:fs";
 
-import type { Site } from "../domain/site";
+import type { Site, Switches, WrittenSite } from "../domain/site";
 import { stoppedSources, withoutStopped } from "../domain/stop";
 import { SCENES, sampleSite } from "./sample";
-import type { Loaded, Scene } from "./sample";
+import type { Scene } from "./sample";
 
 /** 見たい場面の名前。例: SITE_SCENE=night npm run dev */
 export function sceneOf(name: string | undefined): Scene {
@@ -17,6 +17,11 @@ export function sceneOf(name: string | undefined): Scene {
   if (!found)
     throw new Error(`SITE_SCENE は ${SCENES.join("、")} のどれかにする`);
   return found;
+}
+
+interface Loaded {
+  readonly site: WrittenSite;
+  readonly switches: Switches;
 }
 
 let loaded: { from: string; data: Loaded } | undefined;

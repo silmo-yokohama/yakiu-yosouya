@@ -162,6 +162,22 @@ export interface ScoreOdds {
   readonly percent: number;
 }
 
+/** 抜けた選手。名前と日付は公示、理由は報道から（PRC-notes） */
+export interface Absence extends Sourced {
+  readonly side: Side;
+  readonly name: string;
+  readonly position: string;
+  readonly removedOn: IsoDate;
+  /** 分からなければ空 */
+  readonly reason: string | null;
+  /** 理由の出典。name は AI が書いた報道の名前、site は住所から取った入口の名前 */
+  readonly links: readonly {
+    readonly name: string;
+    readonly url: string;
+    readonly site: string;
+  }[];
+}
+
 export interface Prediction {
   readonly publishedAt: IsoMinute;
   /** AI が決めたスコア。AI が使えない日は空 */
@@ -181,6 +197,8 @@ export interface Prediction {
   readonly swing: Line | null;
   readonly includesLastSeason: boolean;
   readonly materials: readonly Material[];
+  /** 直近に抜けた選手 */
+  readonly absences: readonly Absence[];
   readonly sabermetrics: Sabermetrics | null;
   readonly writing: PredictionWriting | null;
 }
@@ -346,3 +364,13 @@ export interface Site {
   readonly preseason: Preseason | null;
   readonly stopped: readonly Source[];
 }
+
+/** 書き出したデータの形。あとから足した項目は、前に書き出したものにはない */
+export interface WrittenSite extends Omit<Site, "stopped" | "games"> {
+  readonly games: readonly WrittenGame[];
+}
+export interface WrittenGame extends Omit<Game, "prediction"> {
+  readonly prediction: WrittenPrediction | null;
+}
+export type WrittenPrediction = Omit<Prediction, "absences"> &
+  Partial<Pick<Prediction, "absences">>;

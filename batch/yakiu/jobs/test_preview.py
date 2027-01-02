@@ -12,6 +12,8 @@ import pytest
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, ScriptedClaude, home_win, schedule_html
 from tests.samples import schedule_row as row
+from yakiu.domain.game import MoveKind, RosterMove
+from yakiu.domain.notes import Absence, Link
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place
 from yakiu.jobs.backfill import Season
@@ -21,6 +23,8 @@ from yakiu.jobs.test_writing import CLEAN, PREDICTION
 from yakiu.jobs.writing import Studio
 from yakiu.sources.fetch import NPB_HOST
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE
+from yakiu.store.notes import save_absence
+from yakiu.store.notices import save_moves
 from yakiu.store.spending import book_for
 from yakiu.store.switches import set_enabled
 from yakiu.store.writings import comments_between, stored_on
@@ -31,6 +35,12 @@ GAMES = 5
 SAMPLE = Path(__file__).parents[3] / "src/data/sample/written.json"
 # リーグを引くために、記号だけは本物と同じものを使う
 CODES = {"kmm": "db", "ymn": "c"}
+
+
+LINKS = (
+    Link("架空の見本スポーツ", "https://sports.example.com/1", "sports.example.com"),
+    Link("架空の見本新聞", "https://news.example.org/2", "news.example.org"),
+)
 
 
 def _real(text: str) -> str:
@@ -63,6 +73,13 @@ class World:
     def __init__(self, *, enabled: bool = True) -> None:
         self.database = MemoryDatabase()
         set_enabled(self.database, Source.NPB, enabled=enabled)
+        # 理由が分かった選手と、分からない選手
+        gone = [
+            RosterMove(DAY, team, MoveKind.REMOVED, name, name, "投手")
+            for team, name in (("db", "架空の見本 太郎"), ("c", "架空の見本 次郎"))
+        ]
+        save_moves(self.database, gone)
+        save_absence(self.database, Absence(gone[0].player_id, "右ひじの張り", LINKS), DAY, DAY)
         self.put: list[str] = []
         self.asked: list[str] = []
         self.claude = ScriptedClaude()
@@ -188,7 +205,8 @@ def test_次の朝に反省を書いてもらう試合を頼む() -> None:
     (asked,) = [json.loads(x) for x in world.asked]
     assert asked["date"] == "2031-05-07"
     assert asked["games"] == json.loads(world.put[0])["site"]["games"]
-    assert asked["players"] == []
+    # 理由がもう分かった選手は頼まない
+    assert [x["name"] for x in asked["players"]] == ["架空の見本 次郎"]
 
 
 def test_もう一度動かすと同じ日を書き直す() -> None:

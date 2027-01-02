@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 import { sampleSite } from "../data/sample";
 import { stoppedSources, withoutStopped } from "./stop";
-import type { Source } from "./site";
+import type { Source, WrittenSite } from "./site";
 
 /** データの中に残っている、その取得元の印の数 */
 function remaining(data: unknown, source: Source): number {
@@ -77,4 +77,15 @@ test("計算と逆にしたわけは、止めた材料だけを外して残す",
   expect(
     stopped.games.flatMap((game) => game.prediction?.reversedBy ?? []),
   ).toEqual([]);
+});
+
+test("抜けた選手の項目を足す前に書き出したデータも読める", () => {
+  const text = JSON.stringify(site, (key, value: unknown) =>
+    key === "absences" ? undefined : value,
+  );
+  const old = JSON.parse(text) as WrittenSite;
+  const found = withoutStopped(old, []).games.flatMap(
+    (game) => game.prediction?.absences ?? [],
+  );
+  expect(found).toEqual([]);
 });

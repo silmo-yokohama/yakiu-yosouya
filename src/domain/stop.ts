@@ -15,6 +15,9 @@ import type {
   Source,
   Sourced,
   Switches,
+  WrittenGame,
+  WrittenPrediction,
+  WrittenSite,
 } from "./site";
 
 const SOURCES: readonly Source[] = ["npb", "basement"];
@@ -25,7 +28,7 @@ export function stoppedSources(switches: Partial<Switches> | null): Source[] {
 }
 
 export function withoutStopped(
-  site: Omit<Site, "stopped">,
+  site: WrittenSite,
   stopped: readonly Source[],
 ): Site {
   const ok = (item: Sourced) =>
@@ -45,13 +48,14 @@ export function withoutStopped(
     fans: { home: keep(w.fans.home), visitor: keep(w.fans.visitor) },
   });
 
-  const prediction = (p: Prediction): Prediction => {
+  const prediction = (p: WrittenPrediction): Prediction => {
     const materials = p.materials.filter(ok);
     const whole = materials.length === p.materials.length;
     const removed = p.materials.filter((m) => !ok(m)).map((m) => m.label);
     return {
       ...p,
       materials,
+      absences: (p.absences ?? []).filter(ok),
       // 並んだ材料を足しても合わない合計は出さない
       expected: whole ? p.expected : null,
       reversedBy: p.reversedBy.filter((label) => !removed.includes(label)),
@@ -72,7 +76,7 @@ export function withoutStopped(
     writing: r.writing && resultWriting(r.writing),
   });
 
-  const game = (g: Game): Game => ({
+  const game = (g: WrittenGame): Game => ({
     ...g,
     starters: npb ? g.starters : { home: null, visitor: null },
     prediction: g.prediction && prediction(g.prediction),
