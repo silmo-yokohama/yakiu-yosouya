@@ -1,13 +1,20 @@
 # 仕様: PRC-notes
-# 設計: DAT-absences, DAT-kpts
+# 設計: DAT-absences, DAT-stories, DAT-kpts
 import json
 from datetime import timedelta
 
 from tests.samples import DAY, MemoryDatabase
 from yakiu.domain.game import MoveKind, RosterMove
-from yakiu.domain.notes import Absence, Kpt, Link, Try, TryState
+from yakiu.domain.notes import Absence, Kpt, Link, Story, Try, TryState
 from yakiu.domain.scoring import Mark
-from yakiu.store.notes import save_absence, save_kpt, unexplained, without_kpt
+from yakiu.store.notes import (
+    save_absence,
+    save_kpt,
+    save_stories,
+    stories_of,
+    unexplained,
+    without_kpt,
+)
 from yakiu.store.notices import save_moves
 from yakiu.store.test_writings import NOW
 from yakiu.store.writings import Review, save_review
@@ -16,6 +23,8 @@ NEXT = DAY + timedelta(days=1)
 THIRD = DAY + timedelta(days=2)
 REASON = Absence("1", "右ひじの張り", (Link("架空新聞", "https://example.com/a", "example.com"),))
 KPT = Kpt("g1", ("先発の読み",), (), (Try("救援を重く見る", TryState.NEXT),))
+
+STORY = Story("g1", "古巣との対決", REASON.links)
 
 
 def _move(day: int, player_id: str, kind: MoveKind = MoveKind.REMOVED) -> RosterMove:
@@ -70,3 +79,12 @@ def test_反省のない試合だけを返し書き直すと新しくなる() ->
     assert without_kpt(database) == {"g2": DAY}
     (body,) = database.raw.execute("SELECT body FROM kpts").fetchone()
     assert json.loads(body) == {"keep": [], "problem": ["打線の読み"], "tries": []}
+
+
+def test_試合の因縁を出典ごと残し書き直すと新しくなる() -> None:
+    database = MemoryDatabase()
+    new = Story("g1", "首位打者どうし", REASON.links)
+    save_stories(database, "g1", [STORY], DAY)
+    save_stories(database, "g1", [new], NEXT)
+    assert stories_of(database, "g1") == (new,)
+    assert stories_of(database, "g2") == ()

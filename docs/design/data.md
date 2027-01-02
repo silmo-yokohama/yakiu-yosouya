@@ -17,6 +17,7 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 | `reviews`           | 採点と、答え合わせの文                                       | 同じ                         | `batch` の、答え合わせ                                     |
 | `league_comments`   | リーグごとの、順位表の一言                                   | 同じ                         | 同じ                                                       |
 | `absence_reasons`   | 離脱の理由と出典                                             | `batch`                      | `batch` の、朝の調べ物の取り込み。足すだけで、書き換えない |
+| `stories`           | その日の試合の因縁と出典                                     | `batch`                      | `batch` の、朝の調べ物の取り込み                           |
 | `kpts`              | 試合ごとの反省（KPT）                                        | `batch`                      | `batch` の、朝の調べ物の取り込み                           |
 | `set_aside`         | 再生で書き直す間、よけておく前の文                           | `batch`                      | `batch` の、再生                                           |
 | `ai_usage`          | AI を1回呼ぶごとの、使った量と額                             | `batch`                      | `batch` の、AI を呼ぶところ                                |
@@ -140,6 +141,18 @@ Aurora DSQL に置く。項目の名前と形の正本は [migrations](../../bat
 - `links` は出典の並びの JSON。形は [ARC-notes](architecture.md#arc-notes-朝の調べ物の-json-の形) の `links` に、入口の名前の `site` を足したもの
 - 朝の材料には、`found_on` がその日までの理由だけを、同じ選手の同じ日の抹消に付ける。昨季の再生に、あとから分かった理由を混ぜないため
 - 分からなかった選手は件がない。次の朝も、抜けて1週間のうちは調べる
+
+## DAT-stories 試合の因縁
+
+仕様: PRC-notes
+
+1件が、1試合ぶんの因縁。
+
+- `found_on` は、受け取った朝の日
+- `body` は並びの JSON。1つが `fact` と `links` で、`links` の形は [DAT-absences](#dat-absences-離脱の理由) と同じ
+- **書き直すとき:** 同じ朝のファイルをまた受け取ると、新しい方に入れ替える。新しいファイルに因縁のない試合は、件を消す。公開した予想の文は、あとから変わらない
+- 調べられなかった試合は件がない
+- 今は残すだけで、予想の材料にはまだ渡していない
 
 ## DAT-kpts 反省
 

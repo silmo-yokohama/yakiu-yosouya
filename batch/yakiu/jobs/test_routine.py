@@ -4,7 +4,7 @@ import json
 from datetime import timedelta
 
 from tests.samples import DAY, MemoryDatabase
-from yakiu.domain.game import MoveKind, RosterMove
+from yakiu.domain.game import GameKey, MoveKind, RosterMove, ScheduledGame, Status
 from yakiu.domain.notes import Kpt
 from yakiu.domain.scoring import Mark
 from yakiu.domain.source import Source
@@ -16,9 +16,13 @@ from yakiu.store.writings import Review, save_review
 
 MORNING = DAY + timedelta(days=7)
 ALL = dict.fromkeys(Source, True)
+SCHEDULE = [
+    ScheduledGame(GameKey(x, "db", "c", 5), "見本", "18:00", Status.SCHEDULED)
+    for x in (DAY, MORNING)
+]
 
 
-def test_反省のない試合と1週間に抜けた選手だけを頼む() -> None:
+def test_反省のない試合と1週間に抜けた選手とその朝の試合だけを頼む() -> None:
     database = MemoryDatabase()
     for game_id in ("g1", "g2"):
         save_review(database, Review(game_id, DAY, Mark.MISS, None), NOW)
@@ -29,7 +33,7 @@ def test_反省のない試合と1週間に抜けた選手だけを頼む() -> N
     ]
     save_moves(database, moves)
     games = [{"id": x, "home": "db"} for x in ("g1", "g2", "g3")]
-    assert json.loads(request_text(database, MORNING, games, ALL)) == {
+    assert json.loads(request_text(database, MORNING, games, SCHEDULE, ALL)) == {
         "date": "2031-05-10",
         "players": [
             {
@@ -39,6 +43,9 @@ def test_反省のない試合と1週間に抜けた選手だけを頼む() -> N
                 "position": "投手",
                 "removedOn": "2031-05-03",
             }
+        ],
+        "playing": [
+            {"gameId": "2031-05-10-db-c-05", "home": "DeNA", "visitor": "広島", "park": "見本"}
         ],
         "games": [{"id": "g2", "home": "db"}],
     }
@@ -54,7 +61,7 @@ def test_止めた取得元の数字が入った試合は頼まない() -> None:
     ]
     asked = {}
     for basement in (False, True):
-        text = request_text(database, MORNING, games, ALL | {Source.BASEMENT: basement})
+        text = request_text(database, MORNING, games, SCHEDULE, ALL | {Source.BASEMENT: basement})
         asked[basement] = [x["id"] for x in json.loads(text)["games"]]
     assert asked == {False: ["g1"], True: ["g1", "g2"]}
 
@@ -64,5 +71,5 @@ def test_NPB公式を止めたら印のない結果も選手も頼まない() ->
     save_review(database, Review("g1", DAY, Mark.MISS, None), NOW)
     save_moves(database, [RosterMove(DAY, "db", MoveKind.REMOVED, "1", "見本 太郎", "投手")])
     games = [{"id": "g1", "starters": {"home": "見本 次郎"}, "result": {"score": {}}}]
-    text = request_text(database, MORNING, games, ALL | {Source.NPB: False})
-    assert json.loads(text) == {"date": "2031-05-10", "players": [], "games": []}
+    text = request_text(database, MORNING, games, SCHEDULE, ALL | {Source.NPB: False})
+    assert json.loads(text) == {"date": "2031-05-10", "players": [], "playing": [], "games": []}

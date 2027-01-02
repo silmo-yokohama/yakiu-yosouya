@@ -9,12 +9,13 @@
 import json
 import re
 import unicodedata
-from collections.abc import Callable, Collection, Iterator
+from collections import Counter
+from collections.abc import Callable, Collection, Iterable, Iterator
 from datetime import date
 from http.client import HTTPException
 from itertools import combinations
 
-from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
+from yakiu.domain.notes import Absence, Kpt, Link, Notes, Story, Try, TryState
 from yakiu.domain.periods import has_only_periods
 from yakiu.sources.fetch import OK, Opener
 
@@ -24,6 +25,9 @@ NOTES_BRANCH = "morning-notes"
 # 大きさ、長さ、数の線は、ARC-notes の表のとおり
 MAX_BYTES = 200_000
 FACT_LETTERS = 60
+STORY_LETTERS = 100
+# 1試合の因縁の数の上限
+MAX_STORIES = 8
 NAME_LETTERS = 30
 URL_LETTERS = 300
 KPT_LETTERS = 200
@@ -58,28 +62,37 @@ def take_notes(day: date, opener: Opener) -> bytes | None:
 
 
 def read_notes(
-    body: bytes, day: date, *, players: Collection[str], games: Collection[str]
+    body: bytes,
+    day: date,
+    *,
+    players: Collection[str],
+    games: Collection[str],
+    playing: Collection[str],
 ) -> Notes | None:
     """day の朝に書かれたファイルを読む。ファイルごと捨てたら空。
 
-    players と games は、理由か反省を待っている選手と試合。
+    players と games は、理由か反省を待っている選手と試合。playing は、これから予想する試合。
     """
     if len(body) > MAX_BYTES:
         return None
     try:
         # 深い入れ子は RecursionError になる
-        whole = _table(json.loads(body), {"date", "absences", "kpt"})
+        whole = _table(json.loads(body), {"date", "absences", "stories", "kpt"})
         if whole["date"] != day.isoformat():
             return None
         absence_rows, kpt_rows = _list(whole["absences"]), _list(whole["kpt"])
+        story_rows = _list(whole["stories"])
     except (ValueError, RecursionError):
         return None
     absences = {x.player_id: x for x in _each(absence_rows, lambda row: _absence(row, players))}
+    stories = _few(_each(story_rows, lambda row: _story(row, playing)))
     kpts = {x.game_id: x for x in _each(kpt_rows, lambda row: _kpt(row, games))}
     return Notes(
         tuple(absences.values()),
+        stories,
         tuple(kpts.values()),
-        len(absence_rows) + len(kpt_rows) - len(absences) - len(kpts),
+        sum(map(len, (absence_rows, story_rows, kpt_rows)))
+        - sum(map(len, (absences, stories, kpts))),
     )
 
 
@@ -92,14 +105,36 @@ def _each[T](rows: list[object], read: Callable[[object], T]) -> Iterator[T]:
             continue
 
 
+def _few(stories: Iterable[Story]) -> tuple[Story, ...]:
+    """同じ文をまとめ、1試合ごとに先に書かれたものから上限まで残す。"""
+    kept: dict[tuple[str, str], Story] = {}
+    counts: Counter[str] = Counter()
+    for x in stories:
+        if (x.game_id, x.fact) not in kept and counts[x.game_id] < MAX_STORIES:
+            kept[x.game_id, x.fact] = x
+            counts[x.game_id] += 1
+    return tuple(kept.values())
+
+
 def _absence(row: object, players: Collection[str]) -> Absence:
     one = _table(row, {"playerId", "fact", "links"})
-    links = tuple(_link(x) for x in _list(one["links"], MAX_LINKS))
-    # 報道2か所で一致したときだけ、事実として書く（PRC-notes）
+    return Absence(_known(one["playerId"], players), _fact(one["fact"]), _links(one["links"]))
+
+
+def _story(row: object, playing: Collection[str]) -> Story:
+    one = _table(row, {"gameId", "fact", "links"})
+    # 年や勝敗の数が要るので、離脱の理由と違い、数は限らない
+    fact = _text(one["fact"], STORY_LETTERS)
+    return Story(_known(one["gameId"], playing), fact, _links(one["links"]))
+
+
+def _links(value: object) -> tuple[Link, ...]:
+    links = tuple(_link(x) for x in _list(value, MAX_LINKS))
+    # 2か所で一致したときだけ、事実として書く（PRC-notes）
     if not any(_apart(x.site, y.site) for x, y in combinations(links, 2)):
         message = "出典が2か所ない"
         raise _ShapeError(message)
-    return Absence(_known(one["playerId"], players), _fact(one["fact"]), links)
+    return links
 
 
 def _fact(value: object) -> str:

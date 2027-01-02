@@ -1,12 +1,12 @@
 # 仕様: PRC-notes, PRC-results, PRC-stop
 # 設計: ARC-notes, ARC-guards
-"""次の朝の予定タスクに頼むこと（離脱の理由と KPT）を、1つのファイルにする。"""
+"""次の朝の予定タスクに頼むこと（離脱の理由、試合の因縁、KPT）を、1つのファイルにする。"""
 
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date, timedelta
 
-from yakiu.domain.game import RosterMove
+from yakiu.domain.game import RosterMove, ScheduledGame
 from yakiu.domain.materials import MOVE_DAYS
 from yakiu.domain.source import Source
 from yakiu.domain.teams import SHORT_NAMES
@@ -16,14 +16,19 @@ from yakiu.store.notes import unexplained, without_kpt
 
 
 def request_text(
-    database: Database, morning: date, games: Sequence[Json], switches: Mapping[Source, bool]
+    database: Database,
+    morning: date,
+    games: Sequence[Json],
+    schedule: Iterable[ScheduledGame],
+    switches: Mapping[Source, bool],
 ) -> str:
     """morning の朝に読むファイル。games は、ページに出した試合で、KPT を頼むのはこの中だけ。
+    schedule は日程で、morning の日の試合だけ因縁を頼む。
 
     選手の一覧、先発、結果は、取得元の印がなくても NPB公式のもの。止まっていれば、何も頼まない。
     """
     if not switches[Source.NPB]:
-        return _text(morning, [], [])
+        return _text(morning, [], [], [])
     waiting = without_kpt(database)
     stopped = {x.value for x, enabled in switches.items() if not enabled}
     players: list[Mapping[str, str]] = [
@@ -36,8 +41,18 @@ def request_text(
         }
         for x in asked_players(database, morning)
     ]
+    playing = [
+        {
+            "gameId": x.key.game_id,
+            "home": SHORT_NAMES[x.key.home],
+            "visitor": SHORT_NAMES[x.key.visitor],
+            "park": x.place,
+        }
+        for x in schedule
+        if x.key.game_date == morning
+    ]
     asked = [x for x in games if x["id"] in waiting and not stopped & set(_sources_in(x))]
-    return _text(morning, players, asked)
+    return _text(morning, players, playing, asked)
 
 
 def asked_players(database: Database, morning: date) -> tuple[RosterMove, ...]:
@@ -48,9 +63,17 @@ def asked_players(database: Database, morning: date) -> tuple[RosterMove, ...]:
     return unexplained(database, morning - timedelta(days=MOVE_DAYS), morning)
 
 
-def _text(morning: date, players: Sequence[Json], games: Sequence[Json]) -> str:
+def _text(
+    morning: date, players: Sequence[Json], playing: Sequence[Json], games: Sequence[Json]
+) -> str:
     return json.dumps(
-        {"date": morning.isoformat(), "players": players, "games": games}, ensure_ascii=False
+        {
+            "date": morning.isoformat(),
+            "players": players,
+            "playing": playing,
+            "games": games,
+        },
+        ensure_ascii=False,
     )
 
 

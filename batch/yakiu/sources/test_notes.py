@@ -8,7 +8,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from yakiu.domain.notes import Absence, Kpt, Link, Notes, Try, TryState
+from yakiu.domain.notes import Absence, Kpt, Link, Notes, Story, Try, TryState
 from yakiu.sources.fetch import Reply
 from yakiu.sources.notes import read_notes, take_notes
 
@@ -26,16 +26,25 @@ KPT: dict[str, object] = {
     "try": [{"text": "救援の疲れを重く見る", "state": "試し中"}],
 }
 
+TODAY = "2031-05-04-db-c-05"
+STORY: dict[str, object] = {
+    "gameId": TODAY,
+    "fact": "見本太郎は2029年に首位打者、去年までの相手と対戦",
+    "links": LINKS,
+}
+
 
 def _read(body: object) -> Notes:
     text = json.dumps(body, ensure_ascii=False).encode()
-    notes = read_notes(text, DAY, players={"90000001", "90000002"}, games={GAME})
+    notes = read_notes(text, DAY, players={"90000001", "90000002"}, games={GAME}, playing={TODAY})
     assert notes is not None
     return notes
 
 
-def _file(absences: object = (), kpt: object = (), day: str = "2031-05-04") -> dict[str, object]:
-    return {"date": day, "absences": absences, "kpt": kpt}
+def _file(
+    absences: object = (), kpt: object = (), day: str = "2031-05-04", stories: object = ()
+) -> dict[str, object]:
+    return {"date": day, "absences": absences, "stories": stories, "kpt": kpt}
 
 
 def test_決めた形の理由と反省を読む() -> None:
@@ -45,6 +54,7 @@ def test_決めた形の理由と反省を読む() -> None:
     )
     assert _read(_file([ABSENCE], [KPT])) == Notes(
         (Absence("90000001", "右ひじの張り", links),),
+        (),
         (Kpt(GAME, ("先発の読み",), (), (Try("救援の疲れを重く見る", TryState.TRYING),)),),
     )
 
@@ -73,7 +83,7 @@ def _padded(size: int) -> bytes:
 
 
 def test_大きさの上限ちょうどなら読む() -> None:
-    notes = read_notes(_padded(200_000), DAY, players={"90000001"}, games=set())
+    notes = read_notes(_padded(200_000), DAY, players={"90000001"}, games=set(), playing=set())
     assert notes is not None
     assert len(notes.absences) == 1
 
@@ -89,8 +99,9 @@ def test_大きさの上限ちょうどなら読む() -> None:
         json.dumps(_file(day="2031-05-03")).encode(),
         json.dumps(_file(absences={})).encode(),
         json.dumps(_file(kpt=5)).encode(),
+        json.dumps(_file(stories="x")).encode(),
         json.dumps({**_file(), "memo": "x"}).encode(),
-        json.dumps({"date": "2031-05-04", "absences": []}).encode(),
+        json.dumps({"date": "2031-05-04", "absences": [], "kpt": []}).encode(),
     ],
     ids=[
         "途中",
@@ -101,12 +112,13 @@ def test_大きさの上限ちょうどなら読む() -> None:
         "別の日",
         "理由の形",
         "反省の形",
+        "因縁の形",
         "余分な項目",
         "足りない項目",
     ],
 )
 def test_ファイルの形が違えば何も受け取らない(body: bytes) -> None:
-    assert read_notes(body, DAY, players={"90000001"}, games=set()) is None
+    assert read_notes(body, DAY, players={"90000001"}, games=set(), playing=set()) is None
 
 
 def test_調べ物も反省もない日のファイルは読めたと返す() -> None:
@@ -209,7 +221,9 @@ def test_長さと数の上限ちょうどなら受け取る() -> None:
 def test_差し込みに使える文字と見えない文字の入った理由は捨てる(letter: str) -> None:
     row = {**ABSENCE, "fact": f"張り{letter}"}
     body = json.dumps(_file([row])).encode()
-    assert read_notes(body, DAY, players={"90000001"}, games=set()) == Notes(dropped=1)
+    assert read_notes(body, DAY, players={"90000001"}, games=set(), playing=set()) == Notes(
+        dropped=1
+    )
 
 
 @pytest.mark.parametrize(
@@ -256,3 +270,33 @@ def test_同じ選手が2つあれば後のほうを使い数に入れる() -> N
     notes = _read(_file([ABSENCE, {**ABSENCE, "fact": "腰の張り"}]))
     assert [x.fact for x in notes.absences] == ["腰の張り"]
     assert notes.dropped == 1
+
+
+def test_これから予想する試合の因縁を数ごと読む() -> None:
+    (story,) = _read(_file(stories=[STORY])).stories
+    assert story == Story(TODAY, str(STORY["fact"]), story.links)
+    assert [x.site for x in story.links] == ["news.example.com", "example.org"]
+
+
+@pytest.mark.parametrize(
+    "changed",
+    [
+        {"gameId": GAME},
+        {"fact": "あ" * 101},
+        {"fact": "<b>古巣</b>"},
+        {"links": LINKS[:1]},
+        {"memo": "x"},
+    ],
+)
+def test_形の違う因縁だけを捨てる(changed: dict[str, object]) -> None:
+    notes = _read(_file(stories=[{**STORY, **changed}, STORY]))
+    assert [x.fact for x in notes.stories] == [STORY["fact"]]
+    assert notes.dropped == 1
+
+
+def test_因縁は同じ文をまとめ先に書かれた8つまで使う() -> None:
+    rows = [STORY, STORY, *({**STORY, "fact": f"架空の因縁その{x}"} for x in range(8))]
+    notes = _read(_file(stories=rows))
+    assert len(notes.stories) == 8
+    assert notes.stories[-1].fact == "架空の因縁その6"
+    assert notes.dropped == 2
