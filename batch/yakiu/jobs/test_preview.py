@@ -172,6 +172,13 @@ def test_選んだ日の試合を全部出す() -> None:
     assert len(json.loads(world.put[0])["site"]["games"]) == GAMES - 1
 
 
+def test_前の年のページの形が違っても予想は書く() -> None:
+    copies = Copies()
+    copies.files["/games/2023/schedule_03_detail.html"] = "<p>形の違うページ</p>"
+    done = World().preview(*REPLIES, copies=copies)
+    assert len(done.predictions.written) == 1
+
+
 def test_日を選んで書かせると前に書いた日と一緒に出す() -> None:
     world = World()
     earlier, last = (DAY + timedelta(days=x) for x in (GAMES - 3, GAMES - 2))

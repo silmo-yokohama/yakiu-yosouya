@@ -12,7 +12,7 @@ from tests.samples import DAY, TEAMS, MemoryDatabase, claude_reply, home_win
 from yakiu.domain.source import Source
 from yakiu.domain.usage import Place, Usage
 from yakiu.jobs import work
-from yakiu.jobs.backfill import Library, Progress, Shelf
+from yakiu.jobs.backfill import Library, Progress, SeasonError, Shelf
 from yakiu.jobs.gate import Gate, OverBudgetError
 from yakiu.jobs.ingest import Outcome
 from yakiu.jobs.preview import Shown
@@ -243,10 +243,12 @@ def test_記録集めが途中で止まってもそれまでに残せなかっ�
     assert "更新に失敗した（prod）" in second
 
 
-def test_相手別の勝敗を読めなくても試合の記録は集める(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("error", [PageError("見出しが違う"), SeasonError("858に足りない")])
+def test_相手別の勝敗を読めなくても試合の記録は集める(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
     def broken(_database: Database, _page: object) -> int:
-        message = "表の見出しが違う"
-        raise PageError(message)
+        raise error
 
     monkeypatch.setattr(work, "collect_duels", broken)
     monkeypatch.setattr(work, "collect", lambda *_: Progress(3, 1, []))
@@ -254,7 +256,7 @@ def test_相手別の勝敗を読めなくても試合の記録は集める(monk
     answer = run(office.desk, {"job": "backfill"})
     assert isinstance(answer, dict)
     assert (answer["全部の残り"], answer["相手別の勝敗の残りの年"]) == (3, None)
-    assert office.alerts == ["相手別の勝敗を読めない（prod） 表の見出しが違う"]
+    assert office.alerts == [f"相手別の勝敗を読めない（prod） {error}"]
 
 
 def test_前の年の相手別の勝敗を試合より先に集める(monkeypatch: pytest.MonkeyPatch) -> None:

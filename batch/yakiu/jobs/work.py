@@ -11,10 +11,10 @@ from datetime import UTC, date, datetime, timedelta
 from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR
 from yakiu.domain.usage import Place
+from yakiu.jobs.aside import take_aside
 from yakiu.jobs.backfill import (
     LAST_SEASON,
     Library,
-    SeasonError,
     Shelf,
     collect,
     tell_new_problems,
@@ -26,7 +26,6 @@ from yakiu.jobs.pitches import take_pitches
 from yakiu.jobs.preview import preview
 from yakiu.jobs.writing import Studio
 from yakiu.sources.npb_schedule import schedule_path
-from yakiu.sources.page import PageError
 from yakiu.store.copies import ROUTINE_FILE, SITE_FILE, SWITCHES_FILE
 from yakiu.store.database import Database
 from yakiu.store.forget import forget_records
@@ -172,12 +171,11 @@ def _backfill(desk: Desk, _: Event) -> Answer:
 
 
 def _duels(desk: Desk, database: Database, library: Library) -> int | None:
-    """相手別の勝敗を集め、残りの年の数を返す。形が違って読めなければ知らせ、試合の記録は止めない。"""
-    try:
-        return collect_duels(database, library.page)
-    except (PageError, SeasonError) as error:
-        desk.alert(f"相手別の勝敗を読めない（{desk.gate.here}）", str(error))
-        return None
+    """相手別の勝敗を集め、残りの年の数を返す。"""
+    title = f"相手別の勝敗を読めない（{desk.gate.here}）"
+    return take_aside(
+        lambda: collect_duels(database, library.page), lambda why: desk.alert(title, why)
+    )
 
 
 def _claude(desk: Desk, _: Event) -> Answer:
