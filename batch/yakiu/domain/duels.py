@@ -179,7 +179,7 @@ def _span(seasons: Collection[int]) -> str:
 
 
 def standing(won: int, lost: int) -> str:
-    """「キラー」「苦手」と呼んでよいほうを、AI に数えさせずに伝える。"""
+    """どちらが多いかを、AI に比べさせずに伝える。「キラー」と呼ぶ根拠には足りない。"""
     if won == lost:
         return "五分"
     return "勝ち越し" if won > lost else "負け越し"
