@@ -198,6 +198,24 @@ def _read_group(reader: _Reader, number: str, game: GameRecord, spots: Sequence[
             return
 
 
+def known_pitches(database: Database, game: GameRecord) -> Mapping[Spot, Sequence[Pitch]]:
+    """もう読んである打席だけ。スポーツナビには読みに行かない。止めているときは空。"""
+    week = page_of(database, _SOURCE, week_path(game.key.game_date))
+    if not is_enabled(database, _SOURCE) or not week or not week.found:
+        return {}
+    games = json.loads(week.found).get(game.key.game_date.isoformat(), {})
+    number = games.get(_pair_text(pair_of(game.key)))
+    if not number:
+        return {}
+    pages = {
+        spot: page_of(database, _SOURCE, at_bat_path(number, spot))
+        for spots in spots_to_read(game)
+        for spot in spots
+    }
+    found = {spot: pitches_from(page) for spot, page in pages.items() if page}
+    return {spot: pitches for spot, pitches in found.items() if pitches}
+
+
 def pitches_from(page: Page) -> tuple[Pitch, ...] | None:
     """残してある1打席ぶん。使えないページなら空。"""
     if page.state is not State.READ or not page.found:

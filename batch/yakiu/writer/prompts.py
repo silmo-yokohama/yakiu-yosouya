@@ -16,6 +16,7 @@ from yakiu.domain.pick import MANY_RUNS, REVERSE_BELOW, REVERSE_MATERIALS
 from yakiu.domain.writing import Fact
 from yakiu.writer.style import (
     COMMENT_LIMIT,
+    EXTRA_LIMIT,
     PREDICTION_LIMIT,
     RESULT_LIMIT,
     Passage,
@@ -125,6 +126,10 @@ body か fan_home、fan_visitor で、いちばん珍しいものに触れる
 - アウトの数は「無死」か「1死」「2死」と書く
 - fan_home、fan_visitor: 結果を見たファンの一言。60字まで。両方を同じくらいの長さにし、\
 この試合の数字か場面を1つ入れる。相手をけなさない
+- extra: おまけの一言。「おまけの一言に使う材料」に番号があるときだけ、\
+その中のいちばん面白い話を1つ、{EXTRA_LIMIT}字以内で書く。なければ、文を空にする。\
+決勝点の球なら球種か球速を、イマキュレートイニングなら9球で3人を片づけたすごさを話す。\
+打たれた投手を責めない。その番号の材料は、extra のほかの文では使わず、facts にも入れない
 - 書き出しを「もう使った書き出し」と変える
 - 「今日もう書いた答え合わせ」は、ほかの試合の文。同じ言い回しを避けるためだけに見る。\
 読みの外れの認め方、場面の切り出し方、ほめ方、締め方を、どれも変える。\

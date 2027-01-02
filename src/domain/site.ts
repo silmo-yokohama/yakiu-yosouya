@@ -213,6 +213,8 @@ export interface ResultWriting {
   readonly headline: Line | null;
   readonly points: readonly CheckPoint[];
   readonly body: Line | null;
+  /** スポーツナビの1球ごとの記録を使った、おまけの一言 */
+  readonly extra: Line | null;
   readonly fans: Pair<Line | null>;
 }
 
@@ -369,8 +371,14 @@ export interface Site {
 export interface WrittenSite extends Omit<Site, "stopped" | "games"> {
   readonly games: readonly WrittenGame[];
 }
-export interface WrittenGame extends Omit<Game, "prediction"> {
+export interface WrittenGame extends Omit<Game, "prediction" | "result"> {
   readonly prediction: WrittenPrediction | null;
+  readonly result: WrittenResult | null;
 }
+export interface WrittenResult extends Omit<Result, "writing"> {
+  readonly writing: WrittenResultWriting | null;
+}
+export type WrittenResultWriting = Omit<ResultWriting, "extra"> &
+  Partial<Pick<ResultWriting, "extra">>;
 export type WrittenPrediction = Omit<Prediction, "absences"> &
   Partial<Pick<Prediction, "absences">>;

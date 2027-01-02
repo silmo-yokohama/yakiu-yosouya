@@ -78,6 +78,7 @@ REVIEW: dict[str, object] = {
     "headline": _cited("すまん、外した"),
     "points": [{"label": "接戦の読みは外れ", "hit": False, "facts": ["f2"]}],
     "body": _cited("外れや。1-6は草"),
+    "extra": {"text": "", "facts": []},
     "fan_home": _cited("1-6はつらい"),
     "fan_visitor": _cited("6点取ったぞ"),
 }
