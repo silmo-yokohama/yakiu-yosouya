@@ -161,10 +161,12 @@ def test_先発の今日の相手との成績は2試合から書く() -> None:
         ((Decision.WIN, Decision.NONE), "勝敗は勝ち越し"),
         ((Decision.LOSS, Decision.NONE), "勝敗は負け越し"),
         ((Decision.WIN, Decision.LOSS), "勝敗は五分"),
+        # 勝ち負けが付いていなければ、五分とも言わない
+        ((Decision.NONE, Decision.NONE), None),
     ],
 )
 def test_今季の相手との勝敗も勝ち越しかをプログラムが書く(
-    decisions: tuple[Decision, Decision], found: str
+    decisions: tuple[Decision, Decision], found: str | None
 ) -> None:
     games = []
     for day, decision in zip((1, 8), decisions, strict=True):
@@ -174,7 +176,7 @@ def test_今季の相手との勝敗も勝ち越しかをプログラムが書�
         )
         games.append(replace(game, pitching=tuple(lines)))
     (fact,) = (x for x in _materials(*games).facts if "先発甲の今季の広島戦" in x.text)
-    assert found in fact.text
+    assert found in fact.text if found else "勝敗は" not in fact.text
 
 
 def test_ビジターの先発も書きほかの相手に投げていなければ比べない() -> None:
