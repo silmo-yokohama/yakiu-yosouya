@@ -6,9 +6,10 @@ AI に計算させないため、文に出す数字は全部ここで出す。�
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 
+from yakiu.domain.awards import Award, awards_text
 from yakiu.domain.duels import Ledger, duel_text, ground_text, meeting_text, standing
 from yakiu.domain.estimate import Material
 from yakiu.domain.forecast import Forecast
@@ -119,7 +120,15 @@ class _Finding:
     material: Material | None = None
 
 
-NO_PAST = Ledger()
+@dataclass(frozen=True, slots=True)
+class Earlier:
+    """前の年までの記録。話だけに使い、計算には入れない。その試合の年の分は使わない。"""
+
+    ledger: Ledger = field(default_factory=Ledger)
+    awards: tuple[Award, ...] = ()
+
+
+NOTHING_EARLIER = Earlier()
 
 
 def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録のため
@@ -129,9 +138,9 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
     forecast: Forecast,
     lineups: Mapping[Side, Sequence[Batter]],
     *,
-    ledger: Ledger = NO_PAST,
+    earlier: Earlier = NOTHING_EARLIER,
 ) -> Materials:
-    """past と moves には、前の日までの分だけを渡す。ledger は、この試合の年より前だけを使う。"""
+    """past と moves には、前の日までの分だけを渡す。"""
     # 「直近」は公式戦に限らず、終わった順に数える。「今季」の成績は公式戦だけにする
     every = _ordered(past)
     games = [x for x in every if x.competition in COUNTED]
@@ -143,15 +152,17 @@ def materials_of(  # noqa: PLR0913 材料の元が、それぞれ別の記録の
             replace(x, material=Material.STARTER)
             for x in (
                 *_starter_facts(plan, starter, games, every),
-                *_duel_facts(plan, starter, ledger),
+                *_duel_facts(plan, starter, earlier.ledger),
+                *_starter_awards(plan, starter, earlier.awards),
                 *_faced_facts(starter, batters, games),
             )
         )
     for side in Side:
         found += _hot_facts(plan.key.team_of(side), lineups.get(side, ()), every)
+        found += _batter_awards(plan, side, lineups.get(side, ()), earlier.awards)
     for material, one in (
         (Material.MATCHUP, _meeting(plan, games)),
-        (Material.MATCHUP, _old_meeting(plan, ledger)),
+        (Material.MATCHUP, _old_meeting(plan, earlier.ledger)),
         (Material.FORM, _form(plan, every)),
         (Material.BULLPEN, _bullpen(plan, every)),
         (Material.JINX, _weekday(plan, games)),
@@ -353,6 +364,23 @@ def _duel_facts(plan: DayPlan, starter: Starter, ledger: Ledger) -> Iterator[_Fi
         yield _Finding(f"{duel_head(plan, starter)}: {text}")
     if text := ground_text(ledger, season, own, starter.name, plan.place):
         yield _Finding(f"{ground_head(plan, starter)}: {text}")
+
+
+def _starter_awards(plan: DayPlan, starter: Starter, awards: Sequence[Award]) -> Iterator[_Finding]:
+    text = awards_text(awards, plan.key.game_date.year, starter.player_id or "")
+    if text:
+        own = plan.key.team_of(starter.side)
+        yield _Finding(f"{starter_head(own, starter.name)}の表彰歴: {text}")
+
+
+def _batter_awards(
+    plan: DayPlan, side: Side, batters: Sequence[Batter], awards: Sequence[Award]
+) -> Iterator[_Finding]:
+    """予測したスタメンの中の、賞を受けた選手。"""
+    team = _name(plan.key.team_of(side))
+    for batter in batters:
+        if text := awards_text(awards, plan.key.game_date.year, batter.player_id):
+            yield _Finding(f"{team}の{batter.name}の表彰歴: {text}")
 
 
 def _old_meeting(plan: DayPlan, ledger: Ledger) -> _Finding | None:

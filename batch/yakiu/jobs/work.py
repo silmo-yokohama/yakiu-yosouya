@@ -12,6 +12,7 @@ from yakiu.domain.source import Source
 from yakiu.domain.spend import DOLLAR
 from yakiu.domain.usage import Place
 from yakiu.jobs.aside import take_aside
+from yakiu.jobs.awards import collect_awards
 from yakiu.jobs.backfill import (
     LAST_SEASON,
     Library,
@@ -151,7 +152,8 @@ def _backfill(desk: Desk, _: Event) -> Answer:
     try:
         database = desk.gate.open()
         # 枚数が少なく、早く終わるので先に読む。合わせて1日の枚数までなのは、library が数える
-        years_left = _duels(desk, database, library)
+        years_left = _aside(desk, "相手別の勝敗", lambda: collect_duels(database, library.page))
+        awards_left = _aside(desk, "表彰", lambda: collect_awards(database, library.page))
         done = collect(database, library, outcome)
     finally:
         # 途中で止まった回でも、そこまでに残せなかった試合を知らせる
@@ -167,15 +169,14 @@ def _backfill(desk: Desk, _: Event) -> Answer:
         "全部の残り": done.left,
         "公式の結果と合わない試合": len(done.differing),
         "相手別の勝敗の残りの年": years_left,
+        "表彰の残りの年": awards_left,
     }
 
 
-def _duels(desk: Desk, database: Database, library: Library) -> int | None:
-    """相手別の勝敗を集め、残りの年の数を返す。"""
-    title = f"相手別の勝敗を読めない（{desk.gate.here}）"
-    return take_aside(
-        lambda: collect_duels(database, library.page), lambda why: desk.alert(title, why)
-    )
+def _aside(desk: Desk, what: str, take: Callable[[], int]) -> int | None:
+    """話に使う分を集め、残りの年の数を返す。"""
+    title = f"{what}を読めない（{desk.gate.here}）"
+    return take_aside(take, lambda why: desk.alert(title, why))
 
 
 def _claude(desk: Desk, _: Event) -> Answer:

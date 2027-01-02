@@ -242,6 +242,20 @@ def pitchers_html(team: str, *rows: tuple[str, int, int], year: int = DAY.year) 
 <table><tr>{_cells(["選手", "登板", "勝利", "敗北", "セーブ"], "th")}</tr>{body}</table>"""
 
 
+def award_html(player: str, title: str, *details: str) -> str:
+    """架空の、表彰選手1人ぶん。"""
+    lines = "".join(f'<dd class="comment">{x}</dd>' for x in details)
+    return f"""<a href="https://npb.jp/bis/players/{player}.html"><div><h6>{title}</h6>
+<dl><dt class="name">見本 太郎</dt><dd class="team">（見本）</dd>{lines}
+<dd class="team_img_1"><img src="見本.gif"></dd></dl></div></a>"""
+
+
+def awards_html(year: int, *winners: str) -> str:
+    """架空の「表彰選手」のページ。"""
+    return f"""<!-- 架空の見本 --><h3><span>{year}年度 表彰選手（見本リーグ）</span></h3>
+<h6>最優秀監督賞</h6><a href="/bis/teams/見本.html"><h6>優秀監督賞</h6></a>{"".join(winners)}"""
+
+
 def starters_html(day: date, *units: str) -> str:
     """架空の「予告先発」のページ。"""
     body = "".join(units) or "試合が予定されていません。"

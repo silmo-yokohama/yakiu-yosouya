@@ -120,6 +120,7 @@ SilMo さんが、環境ごとに1回だけ置く。鍵ではないが、リポ�
 
 - **出る数字:** 取ったページ、残した試合、残りの試合。残りが0で、「公式の結果と合わない試合」も0なら終わり。合わない試合の番号は、メールで届く
 - **「相手別の勝敗の残りの年」:** 前の年の勝敗を、まだ集め終えていない年の数。0なら終わり。空なら、ページの形が読み方と違う。メールの中身を見て、[npb_pitchers.py](../../batch/yakiu/sources/npb_pitchers.py) か [npb_schedule.py](../../batch/yakiu/sources/npb_schedule.py) を直す
+- **「表彰の残りの年」:** 読み方は上と同じ。直すのは [npb_awards.py](../../batch/yakiu/sources/npb_awards.py)
 - **「読めない言葉」が出た:** [npb_result.py](../../batch/yakiu/sources/npb_result.py) に言葉を足す PR を出す。入ったあとの回が、写しから残す。取り直さない
 - **`FetchError` で止まった:** その日はもう動かさない。次の日も同じなら、そこでやめて SilMo さんへ伝える
 - **`PageError` で止まった:** ページの形が、読み方と違う。読み方を直す PR を出すまで、その試合から先へ進まない

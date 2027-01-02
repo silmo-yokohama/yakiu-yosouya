@@ -3,10 +3,13 @@
 from datetime import date, timedelta
 
 from tests.samples import DAY, TEAMS, MemoryDatabase, home_win
+from yakiu.domain.awards import Award
 from yakiu.domain.duels import Ledger, PitcherYear
 from yakiu.domain.game import GameRecord, MoveKind, RosterMove, Side, Starter
+from yakiu.domain.materials import Earlier
 from yakiu.jobs.replay import replay
 from yakiu.sources.npb_box import read_box
+from yakiu.store.awards import save_awards
 from yakiu.store.duels import save_season
 from yakiu.store.games import save_game
 from yakiu.store.notices import save_moves, save_starters
@@ -45,11 +48,13 @@ def test_その日より後の記録を使わない() -> None:
     assert found.problems == {}
 
 
-def test_前の年までの試合の結果を朝の材料に入れる() -> None:
+def test_前の年までの試合の結果と表彰を朝の材料に入れる() -> None:
     database, _ = filled()
     ledger = Ledger((), (PitcherYear(DAY.year - 1, "kmm", "見本 太郎", sure=True),))
+    award = Award(DAY.year - 1, "1", "見本賞")
     save_season(database, ledger)
-    assert replay(database, DAY, since=SINCE).morning.ledger == ledger
+    save_awards(database, [award])
+    assert replay(database, DAY, since=SINCE).morning.earlier == Earlier(ledger, (award,))
 
 
 def test_後の記録があってもなくても朝の材料は同じ() -> None:

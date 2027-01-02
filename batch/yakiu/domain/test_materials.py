@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import pytest
 
 from tests.records import OPENING, play, record
+from yakiu.domain.awards import Award
 from yakiu.domain.duels import Ledger, PastGame, PitcherYear
 from yakiu.domain.estimate import Estimate, Material, Part
 from yakiu.domain.forecast import Forecast
@@ -25,6 +26,7 @@ from yakiu.domain.game import (
 )
 from yakiu.domain.lineup import Batter
 from yakiu.domain.materials import (
+    Earlier,
     Materials,
     absent_of,
     day_text,
@@ -193,7 +195,7 @@ def test_前の年までの勝敗を話の材料に入れる() -> None:
     year = OPENING.year - 1
     won = PastGame("g", date(year, 5, 1), "db", "c", PLAN.place, 2, 1, "先発甲", "別の 投手")
     ledger = Ledger((won, won), (PitcherYear(year, "db", "先発甲", sure=True),))
-    found = materials_of(PLAN, (), (), FORECAST, {}, ledger=ledger)
+    found = materials_of(PLAN, (), (), FORECAST, {}, earlier=Earlier(ledger))
     facts = [x for x in found.facts if "前の年まで" in x.text]
     assert [x.text.split(": ")[0] for x in facts] == [
         "DeNAの先発 先発甲の前の年までの広島戦",
@@ -204,6 +206,25 @@ def test_前の年までの勝敗を話の材料に入れる() -> None:
     # 計算と逆にする理由には使わない
     assert {x.favors for x in facts} == {None}
     assert found.edges == materials_of(PLAN, (), (), FORECAST, {}).edges
+
+
+def test_先発とスタメンの表彰歴を話の材料に入れる() -> None:
+    year = OPENING.year - 1
+    plan = replace(PLAN, starters=tuple(replace(x, player_id="1") for x in PLAN.starters[:1]))
+    awards = (Award(year, "1", "最多勝利投手賞"), Award(year, "2", "首位打者賞", "初受賞"))
+    lineups = {
+        Side.HOME: [Batter("2", "見本打者", doubtful=False)],
+        Side.VISITOR: [Batter("3", "賞なし", doubtful=False)],
+    }
+    found = materials_of(plan, (), (), FORECAST, lineups, earlier=Earlier(awards=awards))
+    facts = [x for x in found.facts if "表彰歴" in x.text]
+    assert [x.text for x in facts] == [
+        f"DeNAの先発 先発甲の表彰歴: {year}年 最多勝利投手賞",
+        f"DeNAの見本打者の表彰歴: {year}年 首位打者賞（初受賞）",
+    ]
+    # 計算と逆にする理由には使わない
+    assert {(x.favors, x.figure) for x in facts} == {(None, None)}
+    assert found.edges == materials_of(plan, (), (), FORECAST, lineups).edges
 
 
 def test_今日の相手にいたころの登板は相手との成績に数えない() -> None:
